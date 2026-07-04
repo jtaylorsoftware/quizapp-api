@@ -1,4 +1,5 @@
-import { Inject } from './injection'
+import { Constructor } from './common'
+import { Inject, registerAbstraction } from './injection'
 
 export interface ServiceConfig {}
 
@@ -16,6 +17,14 @@ export default function Service(config?: ServiceConfig) {
     class _ServiceInternal extends constructor implements ServiceBase {
       readonly config?: ServiceConfig = config
     }
+
+    const abstraction = Object.getPrototypeOf(constructor.prototype)
+      ?.constructor as Constructor | undefined
+
+    if (abstraction && abstraction !== Object) {
+      registerAbstraction(abstraction, _ServiceInternal)
+    }
+
     Inject(_ServiceInternal)
     return _ServiceInternal
   }

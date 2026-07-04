@@ -8,14 +8,14 @@ import * as validators from 'middleware/validation/result'
 import { Controller, Get, Post } from 'express-di'
 
 import { ResultType } from 'models/result'
-import ResultService from 'services/v2/result'
+import { IResultServiceV2 } from 'services/v2/result'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
 @Controller({
   root: '/api/v2/results',
 })
 export default class ResultControllerV2 {
-  constructor(private resultService: ResultService) {}
+  constructor(private resultService: IResultServiceV2) {}
 
   /**
    * Gets a user's or all results for a quiz as listings or full

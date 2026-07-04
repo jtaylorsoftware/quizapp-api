@@ -4,15 +4,64 @@ import DbService from 'services/db'
 import Quiz from 'models/quiz'
 import Repository from './repository'
 
+/**
+ * Abstraction layer for quiz data access.
+ */
+export abstract class IQuizRepository {
+  abstract findById(id: string | ObjectId): Promise<WithId<Quiz> | null>
+
+  abstract insert(quiz: Quiz): Promise<ObjectId>
+
+  abstract update(id: string | ObjectId, quiz: Partial<Quiz>): Promise<void>
+
+  abstract delete(id: string | ObjectId): Promise<void>
+
+  /**
+   * Adds a quiz result to a quiz
+   * @param quiz quiz id
+   * @param result
+   */
+  abstract addResult(
+    quiz: string | ObjectId,
+    result: string | ObjectId
+  ): Promise<void>
+
+  /**
+   * Gets all quizzes created by the user with `_id` equal to `user`.
+   *
+   * @param user id of the user to search by - quizzes with a `user` field
+   * equal to this value will be returned.
+   */
+  abstract findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]>
+
+  /**
+   * Deletes all quizzes created by the user with `_id` equal to `user`.
+   *
+   * @param user id of the user to search by - quizzes with a `user` field
+   * equal to this value will be deleted.
+   *
+   * @returns Count deleted.
+   */
+  abstract deleteByUserId(user: string | ObjectId): Promise<number>
+
+  /**
+   * Removes a result from the quiz's list of results
+   * @param quiz quiz id
+   * @param result
+   */
+  abstract removeResult(
+    quiz: string | ObjectId,
+    result: string | ObjectId
+  ): Promise<void>
+}
+
 @Service()
-export default class QuizRepository {
+export default class QuizRepository extends IQuizRepository {
   private _repoBase!: Repository<Quiz>
   private collection!: Collection<Quiz>
 
-  constructor(private db: DbService) {}
-
-  get repo(): Repository<Quiz> {
-    return this._repoBase
+  constructor(private db: DbService) {
+    super()
   }
 
   onInit() {
@@ -20,11 +69,22 @@ export default class QuizRepository {
     this.collection = this.db.quizzes
   }
 
-  /**
-   * Adds a quiz result to a quiz
-   * @param quiz quiz id
-   * @param result
-   */
+  async findById(id: string | ObjectId): Promise<WithId<Quiz> | null> {
+    return this._repoBase.findById(id)
+  }
+
+  async insert(quiz: Quiz): Promise<ObjectId> {
+    return this._repoBase.insert(quiz)
+  }
+
+  async update(id: string | ObjectId, quiz: Partial<Quiz>): Promise<void> {
+    await this._repoBase.update(id, quiz)
+  }
+
+  async delete(id: string | ObjectId): Promise<void> {
+    await this._repoBase.delete(id)
+  }
+
   async addResult(
     quiz: string | ObjectId,
     result: string | ObjectId
@@ -45,12 +105,6 @@ export default class QuizRepository {
     )
   }
 
-  /**
-   * Gets all quizzes created by the user with `_id` equal to `user`.
-   *
-   * @param user id of the user to search by - quizzes with a `user` field
-   * equal to this value will be returned.
-   */
   async findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]> {
     if (!ObjectId.isValid(user)) {
       // TODO throw
@@ -63,14 +117,6 @@ export default class QuizRepository {
       .toArray()
   }
 
-  /**
-   * Deletes all quizzes created by the user with `_id` equal to `user`.
-   *
-   * @param user id of the user to search by - quizzes with a `user` field
-   * equal to this value will be deleted.
-   *
-   * @returns Count deleted.
-   */
   async deleteByUserId(user: string | ObjectId): Promise<number> {
     if (!ObjectId.isValid(user)) {
       // TODO throw
@@ -84,11 +130,6 @@ export default class QuizRepository {
     ).deletedCount
   }
 
-  /**
-   * Removes a result from the quiz's list of results
-   * @param quiz quiz id
-   * @param result
-   */
   async removeResult(
     quiz: string | ObjectId,
     result: string | ObjectId

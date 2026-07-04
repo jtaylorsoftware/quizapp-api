@@ -4,15 +4,109 @@ import DbService from 'services/db'
 import User from 'models/user'
 import Repository from './repository'
 
+/**
+ * Abstraction layer for user data access.
+ */
+export abstract class IUserRepository {
+  abstract findById(id: string | ObjectId): Promise<WithId<User> | null>
+
+  abstract insert(user: User): Promise<ObjectId>
+
+  abstract delete(id: string | ObjectId): Promise<void>
+
+  /**
+   * Updates a user's quizzes
+   * @param user User or ID of User to modify
+   * @param quiz Quiz or ID a Quiz to add
+   */
+  abstract addQuiz(
+    user: string | ObjectId,
+    quiz: string | ObjectId
+  ): Promise<void>
+
+  /**
+   * Updates a user's quiz results
+   * @param user User or ID of User to modify
+   * @param result quiz result or ID of quiz result
+   */
+  abstract addResult(
+    user: string | ObjectId,
+    result: string | ObjectId
+  ): Promise<void>
+
+  /**
+   * Remove a quiz from User's quizzes
+   * @param user User or ID of User to modify
+   * @param quiz Quiz or ID a Quiz to remove
+   */
+  abstract removeQuiz(
+    user: string | ObjectId,
+    quiz: string | ObjectId
+  ): Promise<void>
+
+  /**
+   * Remove a user's quiz result
+   * @param user User or ID of User to modify
+   * @param result Result or ID a Result to remove
+   */
+  abstract removeResult(
+    user: string | ObjectId,
+    result: string | ObjectId
+  ): Promise<void>
+
+  /**
+   * Returns an array of usernames with the given ids
+   * @param ids
+   * @returns Usernames corresponding to the given ids
+   */
+  abstract getUsernames(ids: Array<string | ObjectId>): Promise<string[]>
+
+  /**
+   * Returns an array of ids from usernames
+   * @param usernames
+   * @returns ids of users with related usernames
+   */
+  abstract getUserIds(usernames: string[]): Promise<ObjectId[]>
+
+  /**
+   * Finds a single user by email
+   * @param email
+   * @returns User entity without sensitive information
+   */
+  abstract findByEmail(email: string): Promise<WithId<User> | null>
+
+  /**
+   * Finds a single user by username
+   * @param username
+   * @returns User entity without sensitive information
+   */
+  abstract findByUsername(username: string): Promise<WithId<User> | null>
+
+  /**
+   * Updates a user's email
+   * @param user User or User ID to update
+   * @param email Email to replace current
+   */
+  abstract updateEmail(user: string | ObjectId, email: string): Promise<void>
+
+  /**
+   * Updates a user's password
+   * @param user User or User ID to update
+   * @param password password to replace current
+   */
+  abstract updatePassword(
+    user: string | ObjectId,
+    password: string
+  ): Promise<void>
+}
+
 @Service()
-export default class UserRepository {
+export default class UserRepository extends IUserRepository {
   private _repoBase!: Repository<User>
   private collection!: Collection<User>
 
-  constructor(private db: DbService) {}
-
-  get repo(): Repository<User> {
-    return this._repoBase
+  constructor(private db: DbService) {
+    super()
   }
 
   onInit() {
@@ -20,11 +114,18 @@ export default class UserRepository {
     this.collection = this.db.users
   }
 
-  /**
-   * Updates a user's quizzes
-   * @param user User or ID of User to modify
-   * @param quiz Quiz or ID a Quiz to add
-   */
+  async findById(id: string | ObjectId): Promise<WithId<User> | null> {
+    return this._repoBase.findById(id)
+  }
+
+  async insert(user: User): Promise<ObjectId> {
+    return this._repoBase.insert(user)
+  }
+
+  async delete(id: string | ObjectId): Promise<void> {
+    await this._repoBase.delete(id)
+  }
+
   async addQuiz(
     user: string | ObjectId,
     quiz: string | ObjectId
@@ -44,11 +145,6 @@ export default class UserRepository {
     )
   }
 
-  /**
-   * Updates a user's quiz results
-   * @param user User or ID of User to modify
-   * @param result quiz result or ID of quiz result
-   */
   async addResult(
     user: string | ObjectId,
     result: string | ObjectId
@@ -69,11 +165,6 @@ export default class UserRepository {
     )
   }
 
-  /**
-   * Remove a quiz from User's quizzes
-   * @param user User or ID of User to modify
-   * @param quiz Quiz or ID a Quiz to remove
-   */
   async removeQuiz(
     user: string | ObjectId,
     quiz: string | ObjectId
@@ -94,11 +185,6 @@ export default class UserRepository {
     )
   }
 
-  /**
-   * Remove a user's quiz result
-   * @param user User or ID of User to modify
-   * @param result Result or ID a Result to remove
-   */
   async removeResult(
     user: string | ObjectId,
     result: string | ObjectId
@@ -119,10 +205,6 @@ export default class UserRepository {
     )
   }
 
-  /**
-   * Returns an array of usernames with the given ids
-   * @param ids
-   */
   async getUsernames(ids: Array<string | ObjectId>): Promise<string[]> {
     const objectIds = ids
       .filter((id) => ObjectId.isValid(id))
@@ -133,11 +215,6 @@ export default class UserRepository {
       .toArray()
   }
 
-  /**
-   * Returns an array of ids from usernames
-   * @param usernames
-   * @returns ids of users with related usernames
-   */
   async getUserIds(usernames: string[]): Promise<ObjectId[]> {
     return await this.collection
       .find({ username: { $in: usernames } })
@@ -145,29 +222,14 @@ export default class UserRepository {
       .toArray()
   }
 
-  /**
-   * Finds a single user by id
-   * @param email
-   * @returns User entity without sensitive information
-   */
   async findByEmail(email: string): Promise<WithId<User> | null> {
     return await this.collection.findOne({ email })
   }
 
-  /**
-   * Finds a single user by username
-   * @param username
-   * @returns User entity without sensitive information
-   */
   async findByUsername(username: string): Promise<WithId<User> | null> {
     return await this.collection.findOne({ username })
   }
 
-  /**
-   * Updates a user's email
-   * @param user User or User ID to update
-   * @param email Email to replace current
-   */
   async updateEmail(user: string | ObjectId, email: string): Promise<void> {
     if (!ObjectId.isValid(user)) {
       // TODO throw
@@ -177,11 +239,6 @@ export default class UserRepository {
     await this.collection.findOneAndUpdate({ _id }, { $set: { email } })
   }
 
-  /**
-   * Updates a user's password
-   * @param user User or User ID to update
-   * @param password password to replace current
-   */
   async updatePassword(
     user: string | ObjectId,
     password: string

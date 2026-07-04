@@ -9,9 +9,9 @@ import { Controller, Delete, Get, Post, Put } from 'express-di'
 
 import { QuizType } from 'models/quiz'
 import { ResultType } from 'models/result'
-import QuizService from 'services/v2/quiz'
-import ResultService from 'services/v2/result'
-import UserService, { UserRegistrationData } from 'services/v2/user'
+import { IQuizServiceV2 } from 'services/v2/quiz'
+import { IResultServiceV2 } from 'services/v2/result'
+import { IUserServiceV2, UserRegistrationData } from 'services/v2/user'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
 type UserParams = {
@@ -23,9 +23,9 @@ type UserParams = {
 })
 export default class UserControllerV2 {
   constructor(
-    private quizService: QuizService,
-    private resultService: ResultService,
-    private userService: UserService
+    private quizService: IQuizServiceV2,
+    private resultService: IResultServiceV2,
+    private userService: IUserServiceV2
   ) {}
 
   /**

@@ -4,15 +4,78 @@ import DbService from 'services/db'
 import Result from 'models/result'
 import Repository from './repository'
 
+/**
+ * Abstraction layer for result data access.
+ */
+export abstract class IResultRepository {
+  abstract findById(id: string | ObjectId): Promise<WithId<Result> | null>
+
+  abstract insert(result: Result): Promise<ObjectId>
+
+  abstract delete(id: string | ObjectId): Promise<void>
+
+  /**
+   * Finds a quiz result by the user id and quiz id
+   * @param userId Id of user that has the result
+   * @param quizId Id of quiz that the result is for
+   */
+  abstract findByUserAndQuizId(
+    userId: string | ObjectId,
+    quizId: string | ObjectId
+  ): Promise<Result | null>
+
+  /**
+   * Finds all quiz results with the given quiz id
+   * @param quizId Id of quiz that the result is for
+   */
+  abstract findAllByQuizId(quizId: string | ObjectId): Promise<Result[]>
+
+  /**
+   * Gets all quiz results for the user with `_id` equal to `user`.
+   *
+   * @param user id of the user to search by - results with a `user` field
+   * equal to this value will be returned.
+   */
+  abstract findByUserId(user: string | ObjectId): Promise<WithId<Result>[]>
+
+  /**
+   * Deletes all quiz results for the user with `_id` equal to `user`.
+   *
+   * @param user id of the user to search by - results with a `user` field
+   * equal to this value will be deleted.
+   *
+   * @returns Count deleted.
+   */
+  abstract deleteByUserId(user: string | ObjectId): Promise<number>
+
+  /**
+   * Deletes all quiz results for the quiz with `_id` equal to `quiz`.
+   *
+   * @param quiz id of the quiz to search by - results with a `quiz` field
+   * equal to this value will be deleted.
+   *
+   * @returns Count deleted.
+   */
+  abstract deleteByQuizId(quiz: string | ObjectId): Promise<number>
+
+  /**
+   * Deletes quiz results by their `quiz` value.
+   *
+   * @param quizIds IDs of the quizzes to search by - results with a `quiz` field
+   * equal to any of these values will be deleted.
+   *
+   * @returns Count deleted.
+   */
+  abstract deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number>
+}
+
 @Service()
-export default class ResultRepository {
+export default class ResultRepository extends IResultRepository {
   private _repoBase!: Repository<Result>
   private collection!: Collection<Result>
 
-  constructor(private db: DbService) {}
-
-  get repo(): Repository<Result> {
-    return this._repoBase
+  constructor(private db: DbService) {
+    super()
   }
 
   onInit() {
@@ -20,11 +83,18 @@ export default class ResultRepository {
     this.collection = this.db.results
   }
 
-  /**
-   * Finds a quiz result by the user id and quiz id
-   * @param userId Id of user that has the result
-   * @param quizId Id of quiz that the result is for
-   */
+  async findById(id: string | ObjectId): Promise<WithId<Result> | null> {
+    return this._repoBase.findById(id)
+  }
+
+  async insert(result: Result): Promise<ObjectId> {
+    return this._repoBase.insert(result)
+  }
+
+  async delete(id: string | ObjectId): Promise<void> {
+    await this._repoBase.delete(id)
+  }
+
   async findByUserAndQuizId(
     userId: string | ObjectId,
     quizId: string | ObjectId
@@ -39,10 +109,6 @@ export default class ResultRepository {
     })
   }
 
-  /**
-   * Finds all quiz results with the given quiz id
-   * @param quizId Id of quiz that the result is for
-   */
   async findAllByQuizId(quizId: string | ObjectId): Promise<Result[]> {
     if (!ObjectId.isValid(quizId)) {
       // TODO throw
@@ -55,12 +121,6 @@ export default class ResultRepository {
       .toArray()
   }
 
-  /**
-   * Gets all quiz results for the user with `_id` equal to `user`.
-   *
-   * @param user id of the user to search by - results with a `user` field
-   * equal to this value will be returned.
-   */
   async findByUserId(user: string | ObjectId): Promise<WithId<Result>[]> {
     if (!ObjectId.isValid(user)) {
       // TODO throw
@@ -73,14 +133,6 @@ export default class ResultRepository {
       .toArray()
   }
 
-  /**
-   * Deletes all quiz results for the user with `_id` equal to `user`.
-   *
-   * @param user id of the user to search by - results with a `user` field
-   * equal to this value will be deleted.
-   *
-   * @returns Count deleted.
-   */
   async deleteByUserId(user: string | ObjectId): Promise<number> {
     if (!ObjectId.isValid(user)) {
       // TODO throw
@@ -94,14 +146,6 @@ export default class ResultRepository {
     ).deletedCount
   }
 
-  /**
-   * Deletes all quiz results for the quiz with `_id` equal to `quiz`.
-   *
-   * @param quiz id of the quiz to search by - results with a `quiz` field
-   * equal to this value will be deleted.
-   *
-   * @returns Count deleted.
-   */
   async deleteByQuizId(quiz: string | ObjectId): Promise<number> {
     if (!ObjectId.isValid(quiz)) {
       // TODO throw
@@ -115,14 +159,6 @@ export default class ResultRepository {
     ).deletedCount
   }
 
-  /**
-   * Deletes quiz results by their `quiz` value.
-   *
-   * @param quizIds IDs of the quizzes to search by - results with a `quiz` field
-   * equal to any of these values will be deleted.
-   *
-   * @returns Count deleted.
-   */
   async deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number> {
     if (quizIds.some((id) => !ObjectId.isValid(id))) {
       // TODO throw

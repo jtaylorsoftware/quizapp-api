@@ -1,12 +1,12 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import UserRepository from 'repositories/user'
+import { IUserRepository } from 'repositories/user'
 import User, { PublicUserView, UserWithoutPassword } from 'models/user'
 import { Service } from 'express-di'
 import { ObjectId } from 'mongodb'
 import { ServiceError, ValidationError } from 'services/v2/errors'
-import QuizRepository from 'repositories/quiz'
-import ResultRepository from 'repositories/result'
+import { IQuizRepository } from 'repositories/quiz'
+import { IResultRepository } from 'repositories/result'
 import { Payload } from 'middleware/auth'
 
 export type UserRegistrationData = Omit<
@@ -14,113 +14,79 @@ export type UserRegistrationData = Omit<
   '_id' | 'date' | 'quizzes' | 'results'
 >
 
-@Service()
-export default class UserServiceV2 {
-  constructor(
-    private userRepo: UserRepository,
-    private quizRepo: QuizRepository,
-    private resultRepo: ResultRepository
-  ) {}
-
+/**
+ * Provides user and user auth logic, including managing a user's created
+ * quizzes and their quiz results (primarily cleaning up references when
+ * the user is deleted).
+ */
+export abstract class IUserServiceV2 {
   /**
    * Gets a user's data from their id
    */
-  async getUserById(
+  abstract getUserById(
     userId: string | ObjectId
-  ): Promise<UserWithoutPassword | null> {
-    const user = await this.userRepo.repo.findById(userId)
-    if (user) {
-      const { password, ...userData } = user
-      return userData
-    }
-    return null
-  }
+  ): Promise<UserWithoutPassword | null>
 
   /**
    * Gets a {@link PublicUserView user's public data}.
    */
-  async getPublicUserById(
+  abstract getPublicUserById(
     userId: string | ObjectId
-  ): Promise<PublicUserView | null> {
-    const user = await this.userRepo.repo.findById(userId)
-    if (user) {
-      const { email, date, results, password, ...userData } = user
-      return userData
-    }
-    return null
-  }
+  ): Promise<PublicUserView | null>
 
   /**
    * Returns a list of usernames with matching user ids
    */
-  async getUsernamesFromIds(
+  abstract getUsernamesFromIds(
     userIds: Array<string | ObjectId>
-  ): Promise<string[]> {
-    return await this.userRepo.getUsernames(userIds)
-  }
+  ): Promise<string[]>
 
   /**
    * Returns a list of user ids with matching usernames
    */
-  async getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]> {
-    return await this.userRepo.getUserIds(usernames)
-  }
+  abstract getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]>
 
   /**
    * Gets user's quizzes
    */
-  async getUserQuizzes(userId: string | ObjectId): Promise<ObjectId[]> {
-    const user = <User>await this.userRepo.repo.findById(userId)
-    return user.quizzes
-  }
+  abstract getUserQuizzes(userId: string | ObjectId): Promise<ObjectId[]>
 
   /**
    * Gets user's results
    */
-  async getUserResults(userId: string | ObjectId): Promise<ObjectId[]> {
-    const user = <User>await this.userRepo.repo.findById(userId)
-    return user.results
-  }
+  abstract getUserResults(userId: string | ObjectId): Promise<ObjectId[]>
 
   /**
    * Adds a quiz to user's list of created quizzes
    */
-  async addQuiz(
+  abstract addQuiz(
     userId: string | ObjectId,
     quizId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.addQuiz(userId, quizId)
-  }
+  ): Promise<void>
 
   /**
    * Removes a user's quiz
    */
-  async removeQuiz(
+  abstract removeQuiz(
     userId: string | ObjectId,
     quizId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.removeQuiz(userId, quizId)
-  }
+  ): Promise<void>
 
   /**
-   * Adds a a quiz result to user's results
+   * Adds a quiz result to user's results
    */
-  async addResult(
+  abstract addResult(
     userId: string | ObjectId,
     resultId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.addResult(userId, resultId)
-  }
+  ): Promise<void>
 
   /**
    * Removes a user's quiz result
    */
-  async removeResult(
+  abstract removeResult(
     userId: string | ObjectId,
     resultId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.removeResult(userId, resultId)
-  }
+  ): Promise<void>
 
   /**
    * Authorizes a user, ensuring they exist and present valid credentials.
@@ -128,6 +94,130 @@ export default class UserServiceV2 {
    * @returns A tuple, where first value is JWT with user id payload if authorized, and
    * the second value being ValidationError if unauthorized.
    */
+  abstract authorizeUser(
+    username: string,
+    password: string
+  ): Promise<[string | null, ValidationError | null]>
+
+  /**
+   * Updates the user's email.
+   *
+   * @return tuple containing success status and an ValidationError explaining what
+   * went wrong if the call failed.
+   */
+  abstract changeUserEmail(
+    userId: string | ObjectId,
+    email: string
+  ): Promise<[boolean, ValidationError | null]>
+
+  /**
+   * Updates the user's password.
+   */
+  abstract changeUserPassword(
+    userId: string | ObjectId,
+    password: string
+  ): Promise<void>
+
+  /**
+   * Registers a new user.
+   *
+   * @returns A tuple, where first value is JWT with user id payload if successful, and
+   * the second value being array of ValidationError if registration failed.
+   */
+  abstract registerUser(
+    data: UserRegistrationData
+  ): Promise<[string | null, ValidationError[] | null]>
+
+  /**
+   * Deletes the user and cleans up any data they have ever created, including their
+   * quizzes and the results for those quizzes.
+   *
+   * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
+   * calls to delete in a short timespan).
+   */
+  abstract deleteUser(userId: string): Promise<void>
+}
+
+@Service()
+export default class UserServiceV2 extends IUserServiceV2 {
+  constructor(
+    private userRepo: IUserRepository,
+    private quizRepo: IQuizRepository,
+    private resultRepo: IResultRepository
+  ) {
+    super()
+  }
+
+  async getUserById(
+    userId: string | ObjectId
+  ): Promise<UserWithoutPassword | null> {
+    const user = await this.userRepo.findById(userId)
+    if (user) {
+      const { password, ...userData } = user
+      return userData
+    }
+    return null
+  }
+
+  async getPublicUserById(
+    userId: string | ObjectId
+  ): Promise<PublicUserView | null> {
+    const user = await this.userRepo.findById(userId)
+    if (user) {
+      const { email, date, results, password, ...userData } = user
+      return userData
+    }
+    return null
+  }
+
+  async getUsernamesFromIds(
+    userIds: Array<string | ObjectId>
+  ): Promise<string[]> {
+    return await this.userRepo.getUsernames(userIds)
+  }
+
+  async getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]> {
+    return await this.userRepo.getUserIds(usernames)
+  }
+
+  async getUserQuizzes(userId: string | ObjectId): Promise<ObjectId[]> {
+    const user = <User>await this.userRepo.findById(userId)
+    return user.quizzes
+  }
+
+  async getUserResults(userId: string | ObjectId): Promise<ObjectId[]> {
+    const user = <User>await this.userRepo.findById(userId)
+    return user.results
+  }
+
+  async addQuiz(
+    userId: string | ObjectId,
+    quizId: string | ObjectId
+  ): Promise<void> {
+    await this.userRepo.addQuiz(userId, quizId)
+  }
+
+  async removeQuiz(
+    userId: string | ObjectId,
+    quizId: string | ObjectId
+  ): Promise<void> {
+    await this.userRepo.removeQuiz(userId, quizId)
+  }
+
+  async addResult(
+    userId: string | ObjectId,
+    resultId: string | ObjectId
+  ): Promise<void> {
+    await this.userRepo.addResult(userId, resultId)
+  }
+
+  async removeResult(
+    userId: string | ObjectId,
+    resultId: string | ObjectId
+  ): Promise<void> {
+    await this.userRepo.removeResult(userId, resultId)
+  }
+
   async authorizeUser(
     username: string,
     password: string
@@ -173,12 +263,6 @@ export default class UserServiceV2 {
     }
   }
 
-  /**
-   * Updates the user's email.
-   *
-   * @return tuple containing success status and an ValidationError explaining what
-   * went wrong if the call failed.
-   */
   async changeUserEmail(
     userId: string | ObjectId,
     email: string
@@ -198,9 +282,6 @@ export default class UserServiceV2 {
     ]
   }
 
-  /**
-   * Updates the user's password.
-   */
   async changeUserPassword(
     userId: string | ObjectId,
     password: string
@@ -210,12 +291,6 @@ export default class UserServiceV2 {
     await this.userRepo.updatePassword(userId, encryptedPass)
   }
 
-  /**
-   * Registers a new user.
-   *
-   * @returns A tuple, where first value is JWT with user id payload if successful, and
-   * the second value being array of ValidationError if registration failed.
-   */
   async registerUser({
     email,
     username,
@@ -251,7 +326,7 @@ export default class UserServiceV2 {
       const salt = await bcrypt.genSalt(10)
       user.password = await bcrypt.hash(password, salt)
 
-      const userId = await this.userRepo.repo.insert(user)
+      const userId = await this.userRepo.insert(user)
 
       // The JWT will contain the user's id, username, and role.
       const payload: Payload = {
@@ -269,15 +344,8 @@ export default class UserServiceV2 {
     }
   }
 
-  /**
-   * Deletes the user and cleans up any data they have ever created, including their
-   * quizzes and the results for those quizzes.
-   *
-   * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
-   * calls to delete in a short timespan).
-   */
   async deleteUser(userId: string): Promise<void> {
-    const user = await this.userRepo.repo.findById(userId)
+    const user = await this.userRepo.findById(userId)
     if (user == null) {
       throw new ServiceError(404)
     }
@@ -292,6 +360,6 @@ export default class UserServiceV2 {
     await this.resultRepo.deleteIfQuizIdIn(user.quizzes)
     await this.quizRepo.deleteByUserId(userId)
 
-    await this.userRepo.repo.delete(userId)
+    await this.userRepo.delete(userId)
   }
 }

@@ -8,7 +8,14 @@ import {
 } from 'mongodb'
 import Model from '../models/model'
 
-export default class Repository<T extends Model> {
+export interface IRepository<T extends Model> {
+  insert(doc: T): Promise<ObjectId>
+  findById(id: string | ObjectId): Promise<WithId<T> | null>
+  delete(id: string | ObjectId): Promise<void>
+  update(id: string | ObjectId, entity: Partial<T>): Promise<void>
+}
+
+export default class Repository<T extends Model> implements IRepository<T> {
   constructor(private _collection: Collection<T>) {}
 
   /**

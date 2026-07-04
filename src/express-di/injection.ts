@@ -1,6 +1,26 @@
 import DefaultMap from './defaultmap'
 import { Constructor } from './common'
 
+const abstractionBindings = new Map<Constructor, Constructor>()
+
+function getBinding(target: Constructor): Constructor {
+  return abstractionBindings.get(target) ?? target
+}
+
+export function registerAbstraction(
+  abstraction: Constructor,
+  implementation: Constructor
+) {
+  const existing = abstractionBindings.get(abstraction)
+  if (existing != null && existing !== implementation) {
+    throw new Error(
+      `Cannot register ${implementation.name} for ${abstraction.name}: ${existing.name} is already bound.`
+    )
+  }
+
+  abstractionBindings.set(abstraction, implementation)
+}
+
 /**
  * Marks a class as needing dependency injection. A class
  * that requires injected properties in its constructor
@@ -35,30 +55,35 @@ function resolveDependencies(
   target: Constructor,
   dependencies: DependencyGraph
 ) {
-  if (dependencies.has(target)) return
-  dependencies.set(target, new Set<Constructor>())
+  const resolvedTarget = getBinding(target)
+  if (dependencies.has(resolvedTarget)) return
+  dependencies.set(resolvedTarget, new Set<Constructor>())
 
   const targetDependencies =
-    (Reflect.getMetadata('design:paramtypes', target) as Constructor[]) || []
+    (Reflect.getMetadata('design:paramtypes', resolvedTarget) as
+      | Constructor[]
+      | undefined) || []
 
   for (const dep of targetDependencies) {
+    const resolvedDep = getBinding(dep)
+
     // Check if the dep returned by Reflect.getMetadata is undefined | null, indicating circular dependency.
     // (Reflect.getMetadata seems to pick up circular dependencies on its own with any number of intermediate nodes)
-    if (dep == null) {
+    if (resolvedDep == null) {
       throw new Error(
-        `Could not get metadata for ${target.name} - possible circular dependency exists involving ${target.name}'s dependencies.`
+        `Could not get metadata for ${resolvedTarget.name} - possible circular dependency exists involving ${resolvedTarget.name}'s dependencies.`
       )
     }
 
     // Check if noinject type is being used as a dependency
-    if ('noinject' in dep.prototype) {
+    if ('noinject' in resolvedDep.prototype) {
       throw new TypeError(
-        `Cannot use noinject types as dependencies (${target.name} -> _${dep.name}_).`
+        `Cannot use noinject types as dependencies (${resolvedTarget.name} -> _${resolvedDep.name}_).`
       )
     }
 
-    dependencies.get(target).add(dep)
-    resolveDependencies(dep, dependencies)
+    dependencies.get(resolvedTarget).add(resolvedDep)
+    resolveDependencies(resolvedDep, dependencies)
   }
 }
 
@@ -81,24 +106,36 @@ function injectImpl(
   target: Constructor,
   cache: InjectionCache
 ): InjectionCache {
-  if (cache.has(target)) {
+  const resolvedTarget = getBinding(target)
+
+  if (cache.has(resolvedTarget)) {
+    if (target !== resolvedTarget && !cache.has(target)) {
+      cache.set(target, cache.get(resolvedTarget))
+    }
     return cache
   }
 
   // Get dependencies of the target
   const params =
-    (Reflect.getMetadata('design:paramtypes', target) as Constructor[]) || []
+    (Reflect.getMetadata('design:paramtypes', resolvedTarget) as
+      | Constructor[]
+      | undefined) || []
 
   // Get dependencies of the target's dependencies
   const injections = params.map((param) => {
-    if (param == null) {
+    const resolvedParam = getBinding(param)
+
+    if (resolvedParam == null) {
       throw new Error('Null parameter received for dependency injection.')
     }
-    injectImpl(param, cache)
-    return cache.get(param)
+    injectImpl(resolvedParam, cache)
+    return cache.get(resolvedParam)
   })
 
-  cache.set(target, new target(...injections))
+  cache.set(resolvedTarget, new resolvedTarget(...injections))
+  if (target !== resolvedTarget) {
+    cache.set(target, cache.get(resolvedTarget))
+  }
   return cache
 }
 

@@ -17,18 +17,27 @@ import Result, {
 } from 'models/result'
 import moment from 'moment'
 import { ObjectId, WithId } from 'mongodb'
-import QuizRepository from 'repositories/quiz'
-import ResultRepository from 'repositories/result'
-import UserRepository from 'repositories/user'
+import { IQuizRepository } from 'repositories/quiz'
+import { IResultRepository } from 'repositories/result'
+import { IUserRepository } from 'repositories/user'
 import { ServiceError, ValidationError } from 'services/v2/errors'
 
-@Service()
-export default class ResultServiceV2 {
-  constructor(
-    private quizRepo: QuizRepository,
-    private resultRepo: ResultRepository,
-    private userRepo: UserRepository
-  ) {}
+/**
+ * Provides access to quiz results associated with users and quizzes,
+ * and the ability to grade quizzes and create a result.
+ */
+export abstract class IResultServiceV2 {
+  /**
+   * Gets all {@link Result quiz results} for the user with id `userId`.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   *
+   * @return A list of quiz results for the user.
+   */
+  abstract getAllResultsByUserAsListing(
+    userId: string,
+    requestUserId: string
+  ): Promise<ResultType<'listing'>[]>
 
   /**
    * Gets all {@link Result quiz results} for the user with id `userId`.
@@ -37,6 +46,80 @@ export default class ResultServiceV2 {
    *
    * @return A list of quiz results for the user.
    */
+  abstract getAllResultsByUserAsFull(
+    userId: string,
+    requestUserId: string
+  ): Promise<ResultType<'full'>[]>
+
+  /**
+   * Gets a single user's full quiz result for a quiz with the given id.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
+  abstract getFullUserResultForQuiz(
+    userId: string,
+    quizId: string,
+    requestUserId: string
+  ): Promise<ResultWithExtras | null>
+
+  /**
+   * Gets a single user's full quiz result for a quiz with the given id.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
+  abstract getUserResultListingForQuiz(
+    userId: string,
+    quizId: string,
+    requestUserId: string
+  ): Promise<ResultListing | null>
+
+  /**
+   * Gets all full quiz results for a quiz with the given id.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
+  abstract getAllFullResultsForQuiz(
+    quizId: string,
+    requestUserId: string
+  ): Promise<ResultWithExtras[]>
+
+  /**
+   * Gets all quiz result listings for a quiz with the given id.
+   * @throws ServiceError(403) If `requestUser` has insufficient permission to view the results.
+   */
+  abstract getAllResultListingForQuiz(
+    quizId: string,
+    requestUserId: string
+  ): Promise<ResultListing[]>
+
+  /**
+   * Attempt to grade a Quiz and persist it as a Result.
+   *
+   * @throws ServiceError(404) if the Quiz does not exist.
+   * @throws ServiceError(403) if the user represented by `userId` cannot
+   * view this Quiz (not public and not in allowedUsers).
+   *
+   * @param answers Ungraded answers to a Quiz.
+   * @param userId id of the user submitting answers.
+   * @param quizId id of the Quiz being answered.
+   */
+  abstract createResult(
+    answers: Answer[],
+    userId: string,
+    quizId: string
+  ): Promise<[ObjectId | null, ValidationError[]]>
+}
+
+@Service()
+export default class ResultServiceV2 extends IResultServiceV2 {
+  constructor(
+    private quizRepo: IQuizRepository,
+    private resultRepo: IResultRepository,
+    private userRepo: IUserRepository
+  ) {
+    super()
+  }
+
   async getAllResultsByUserAsListing(
     userId: string,
     requestUserId: string
@@ -49,7 +132,7 @@ export default class ResultServiceV2 {
           const extras = await this.getExtrasForResult(result)
 
           // Look up the quiz to check if results have been published
-          const quiz = await this.quizRepo.repo.findById(result.quiz)
+          const quiz = await this.quizRepo.findById(result.quiz)
           if (quiz == null) {
             throw new ServiceError(404)
           }
@@ -70,13 +153,6 @@ export default class ResultServiceV2 {
     )
   }
 
-  /**
-   * Gets all {@link Result quiz results} for the user with id `userId`.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   *
-   * @return A list of quiz results for the user.
-   */
   async getAllResultsByUserAsFull(
     userId: string,
     requestUserId: string
@@ -89,7 +165,7 @@ export default class ResultServiceV2 {
           const extras = await this.getExtrasForResult(result)
 
           // Look up the quiz to check if results have been published
-          const quiz = await this.quizRepo.repo.findById(result.quiz)
+          const quiz = await this.quizRepo.findById(result.quiz)
           if (quiz == null) {
             throw new ServiceError(404)
           }
@@ -118,7 +194,7 @@ export default class ResultServiceV2 {
     if (username == null) {
       throw new Error(`Unable to find user with id ${result.user}`)
     }
-    const quiz = await this.quizRepo.repo.findById(result.quiz)
+    const quiz = await this.quizRepo.findById(result.quiz)
     if (quiz == null) {
       throw new Error(`Unable to find quiz with id ${result.quiz}`)
     }
@@ -130,11 +206,6 @@ export default class ResultServiceV2 {
     }
   }
 
-  /**
-   * Gets a single user's full quiz result for a quiz with the given id.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   */
   async getFullUserResultForQuiz(
     userId: string,
     quizId: string,
@@ -149,7 +220,7 @@ export default class ResultServiceV2 {
     }
 
     // Look up the quiz to check if results have been published
-    const quiz = await this.quizRepo.repo.findById(quizId)
+    const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new ServiceError(404)
     }
@@ -170,11 +241,6 @@ export default class ResultServiceV2 {
     }
   }
 
-  /**
-   * Gets a single user's full quiz result for a quiz with the given id.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   */
   async getUserResultListingForQuiz(
     userId: string,
     quizId: string,
@@ -189,7 +255,7 @@ export default class ResultServiceV2 {
     }
 
     // Look up the quiz to check if results have been published
-    const quiz = await this.quizRepo.repo.findById(quizId)
+    const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new ServiceError(404)
     }
@@ -211,16 +277,11 @@ export default class ResultServiceV2 {
     }
   }
 
-  /**
-   * Gets all full quiz results for a quiz with the given id.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   */
   async getAllFullResultsForQuiz(
     quizId: string,
     requestUserId: string
   ): Promise<ResultWithExtras[]> {
-    const quiz = await this.quizRepo.repo.findById(quizId)
+    const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new ServiceError(404)
     }
@@ -242,15 +303,11 @@ export default class ResultServiceV2 {
     )
   }
 
-  /**
-   * Gets all quiz result listings for a quiz with the given id.
-   * @throws ServiceError(403) If `requestUser` has insufficient permission to view the results.
-   */
   async getAllResultListingForQuiz(
     quizId: string,
     requestUserId: string
   ): Promise<ResultListing[]> {
-    const quiz = await this.quizRepo.repo.findById(quizId)
+    const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new ServiceError(404)
     }
@@ -284,17 +341,6 @@ export default class ResultServiceV2 {
     return isResultOwner || isQuizOwner
   }
 
-  /**
-   * Attempt to grade a Quiz and persist it as a Result.
-   *
-   * @throws ServiceError(404) if the Quiz does not exist.
-   * @throws ServiceError(403) if the user represented by `userId` cannot
-   * view this Quiz (not public and not in allowedUsers).
-   *
-   * @param answers Ungraded answers to a Quiz.
-   * @param userId id of the user submitting answers.
-   * @param quizId id of the Quiz being answered.
-   */
   async createResult(
     answers: Answer[],
     userId: string,
@@ -312,7 +358,7 @@ export default class ResultServiceV2 {
     }
 
     // Check if quiz exists
-    const quiz = await this.quizRepo.repo.findById(quizId)
+    const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new ServiceError(404)
     }
@@ -342,7 +388,7 @@ export default class ResultServiceV2 {
       const duplicateResult: any /* boolean */ = await async.some(
         quiz.results,
         async (resultId: ObjectId) => {
-          const result = <Result>await this.resultRepo.repo.findById(resultId)
+          const result = <Result>await this.resultRepo.findById(resultId)
           return result && result.user.equals(userId)
         }
       )
@@ -450,7 +496,7 @@ export default class ResultServiceV2 {
     // Check if there were errors encountered during grading
     // and return them instead of saving the result if so
     if (errors.length === 0) {
-      const resultId = await this.resultRepo.repo.insert(
+      const resultId = await this.resultRepo.insert(
         new Result(
           new ObjectId(userId),
           quiz._id as ObjectId,
