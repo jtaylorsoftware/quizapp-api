@@ -5,7 +5,7 @@ import authenticate from 'middleware/auth'
 import resolveErrors from 'middleware/validation/resolve-errors-v2'
 import * as validators from 'middleware/validation/result'
 
-import { Controller, Get, Inject, Post } from 'express-di'
+import { Controller, Get, Post } from 'express-di'
 
 import { ResultType } from 'models/result'
 import ResultService from 'services/v2/result'

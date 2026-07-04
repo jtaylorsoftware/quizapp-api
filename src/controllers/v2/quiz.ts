@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 import { query } from 'express-validator'
 
-import { Controller, Delete, Get, Inject, Post, Put } from 'express-di'
+import { Controller, Delete, Get, Post, Put } from 'express-di'
 
 import authenticate from 'middleware/auth'
 import * as validators from 'middleware/validation/quiz'

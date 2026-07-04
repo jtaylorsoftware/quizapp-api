@@ -5,7 +5,7 @@ import authenticate from 'middleware/auth'
 import resolveErrors from 'middleware/validation/resolve-errors-v2'
 import * as validators from 'middleware/validation/user'
 
-import { Controller, Delete, Get, Inject, Post, Put } from 'express-di'
+import { Controller, Delete, Get, Post, Put } from 'express-di'
 
 import { QuizType } from 'models/quiz'
 import { ResultType } from 'models/result'
