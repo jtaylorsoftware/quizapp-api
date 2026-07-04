@@ -10,7 +10,8 @@
     "experimentalDecorators": true,
     "module": "commonjs",
     "paths": {
-      "*": ["./src/*"]
+      "*": ["./src/*"],
+      "@test-helpers/*": ["./src/__tests__/helpers/*"]
     },
     "emitDecoratorMetadata": true,
     "inlineSourceMap": true,
@@ -19,5 +20,5 @@
     "types": ["node", "jest"]
   },
   "include": ["src/**/*", "e2e/**/*"],
-  "exclude": ["./client", "./build"]
+  "exclude": ["./build"]
 }

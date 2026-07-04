@@ -15,5 +15,11 @@
     "strict": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "build", "e2e", "src/**/*.test.ts"]
+  "exclude": [
+    "node_modules",
+    "build",
+    "e2e",
+    "src/**/*.test.ts",
+    "src/**/__tests__/**"
+  ]
 }

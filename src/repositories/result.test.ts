@@ -1,0 +1,155 @@
+import { Collection, ObjectId } from 'mongodb'
+import type DbService from 'services/db'
+import Result from 'models/result'
+import { GradedAnswer } from 'models/answertypes'
+import ResultRepository from './result'
+import {
+  MongoMemoryContext,
+  startMongoMemoryServer,
+  stopMongoMemoryServer,
+} from '@test-helpers/mongo-memory'
+
+describe('ResultRepository', () => {
+  let mongo: MongoMemoryContext
+  let results: Collection<Result>
+  let repository: ResultRepository
+
+  beforeAll(async () => {
+    mongo = await startMongoMemoryServer('result-repository-tests')
+    results = mongo.db.collection<Result>('results')
+  })
+
+  afterAll(async () => {
+    await stopMongoMemoryServer(mongo)
+  })
+
+  beforeEach(async () => {
+    await results.deleteMany({})
+    const dbServiceLike: Pick<DbService, 'results'> = {
+      results,
+    }
+
+    repository = new ResultRepository(dbServiceLike as DbService)
+    repository.onInit()
+  })
+
+  function createResult(
+    user: ObjectId,
+    quiz: ObjectId,
+    quizOwner: ObjectId
+  ): Result {
+    const answers: GradedAnswer[] = [
+      {
+        type: 'MultipleChoice',
+        choice: 0,
+        isCorrect: true,
+      },
+    ]
+    return new Result(user, quiz, quizOwner, answers, 1)
+  }
+
+  it('finds a result by user and quiz id', async () => {
+    const user = new ObjectId()
+    const quiz = new ObjectId()
+    const owner = new ObjectId()
+    await results.insertOne(createResult(user, quiz, owner))
+
+    const found = await repository.findByUserAndQuizId(user, quiz)
+    expect(found).not.toBeNull()
+    expect(found?.user.toString()).toEqual(user.toString())
+    expect(found?.quiz.toString()).toEqual(quiz.toString())
+  })
+
+  it('returns null for invalid ids in findByUserAndQuizId', async () => {
+    const found = await repository.findByUserAndQuizId('bad-id', new ObjectId())
+    expect(found).toBeNull()
+  })
+
+  it('finds all results by quiz id and returns [] for invalid quiz id', async () => {
+    const quiz = new ObjectId()
+    const owner = new ObjectId()
+    await results.insertMany([
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+
+    const found = await repository.findAllByQuizId(quiz)
+    expect(found).toHaveLength(2)
+
+    const invalid = await repository.findAllByQuizId('bad-id')
+    expect(invalid).toEqual([])
+  })
+
+  it('finds results by user id and returns [] for invalid user id', async () => {
+    const user = new ObjectId()
+    const owner = new ObjectId()
+    await results.insertMany([
+      createResult(user, new ObjectId(), owner),
+      createResult(user, new ObjectId(), owner),
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+
+    const found = await repository.findByUserId(user)
+    expect(found).toHaveLength(2)
+
+    const invalid = await repository.findByUserId('bad-id')
+    expect(invalid).toEqual([])
+  })
+
+  it('deletes results by user id', async () => {
+    const user = new ObjectId()
+    const owner = new ObjectId()
+    await results.insertMany([
+      createResult(user, new ObjectId(), owner),
+      createResult(user, new ObjectId(), owner),
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+
+    const deletedCount = await repository.deleteByUserId(user)
+    expect(deletedCount).toEqual(2)
+  })
+
+  it('deletes results by quiz id', async () => {
+    const quiz = new ObjectId()
+    const owner = new ObjectId()
+    await results.insertMany([
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+
+    const deletedCount = await repository.deleteByQuizId(quiz)
+    expect(deletedCount).toEqual(2)
+  })
+
+  it('deletes results when quiz id is in list and returns 0 for invalid ids', async () => {
+    const owner = new ObjectId()
+    const quiz1 = new ObjectId()
+    const quiz2 = new ObjectId()
+    const quiz3 = new ObjectId()
+
+    await results.insertMany([
+      createResult(new ObjectId(), quiz1, owner),
+      createResult(new ObjectId(), quiz2, owner),
+      createResult(new ObjectId(), quiz3, owner),
+    ])
+
+    const deletedCount = await repository.deleteIfQuizIdIn([quiz1, quiz2])
+    expect(deletedCount).toEqual(2)
+
+    const invalidDeletedCount = await repository.deleteIfQuizIdIn([
+      quiz3.toString(),
+      'bad-id',
+    ])
+    expect(invalidDeletedCount).toEqual(0)
+
+    const remaining = await results.countDocuments({})
+    expect(remaining).toEqual(1)
+  })
+
+  it('returns 0 for invalid ids in delete methods', async () => {
+    expect(await repository.deleteByUserId('bad-id')).toEqual(0)
+    expect(await repository.deleteByQuizId('bad-id')).toEqual(0)
+  })
+})
