@@ -1,17 +1,15 @@
 import { Collection, Filter, ObjectId, WithId } from 'mongodb'
-import { Inject, Service } from 'express-di'
+import { Service } from 'express-di'
 import DbService from 'services/db'
 import Result from 'models/result'
 import Repository from './repository'
 
-@Inject
-export default class ResultRepository extends Service() {
+@Service()
+export default class ResultRepository {
   private _repoBase!: Repository<Result>
   private collection!: Collection<Result>
 
-  constructor(private db: DbService) {
-    super()
-  }
+  constructor(private db: DbService) {}
 
   get repo(): Repository<Result> {
     return this._repoBase

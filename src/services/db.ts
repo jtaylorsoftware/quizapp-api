@@ -1,5 +1,5 @@
 import { Collection, Db, MongoClient } from 'mongodb'
-import { Inject, Service } from 'express-di'
+import { Service } from 'express-di'
 import connectToDb, { DbConnection } from 'database/db'
 import Quiz from 'models/quiz'
 import User from 'models/user'
@@ -21,8 +21,8 @@ async function tryConnectToDb(): Promise<DbConnection> {
   throw error
 }
 
-@Inject
-export default class DbService extends Service() {
+@Service()
+export default class DbService {
   quizzes!: Collection<Quiz>
   users!: Collection<User>
   results!: Collection<Result>

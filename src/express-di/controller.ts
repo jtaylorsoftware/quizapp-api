@@ -1,6 +1,6 @@
-import { Router, RouterOptions } from 'express'
-import { DisableInjection } from './injection'
-import { RequestHandler, Route } from './route'
+import { type RequestHandler, Router, RouterOptions } from 'express'
+import { DisableInjection, Inject } from './injection'
+import { Route } from './route'
 
 export interface ControllerConfig {
   root?: string
@@ -10,26 +10,42 @@ export interface ControllerConfig {
 export interface ControllerBase {
   readonly router: Router
   readonly config?: ControllerConfig
+  readonly onInit?: Function
+  readonly routes: Route[]
+  readonly bindRoutes: (instance: ControllerBase) => void
 }
 
+/**
+ * Decorates a controller class so it gets its own router, route registry,
+ * and bind helper.
+ */
 export default function Controller(config?: ControllerConfig) {
-  class _ControllerInternal implements ControllerBase {
-    router = Router(config?.routerOptions)
-    config = config
-  }
-  Object.defineProperty(_ControllerInternal.prototype, 'routes', {
-    value: new Array<RequestHandler>(),
-  })
-  Object.defineProperty(_ControllerInternal.prototype, 'bindRoutes', {
-    value: function <T extends _ControllerInternal>(instance: T) {
-      // @ts-ignore
-      instance['routes'].forEach((route: Route) => {
-        const boundCallbacks = route.callbacks.map((cb) => cb.bind(instance))
-        // @ts-ignore
-        instance.router[route.method](route.url, boundCallbacks)
-      })
-    },
-  })
+  return function <T extends { new (...args: any[]): {} }>(constructor: T) {
+    const existingRoutes = ((constructor as any).prototype?.routes ??
+      []) as Route[]
 
-  return DisableInjection(_ControllerInternal)
+    class _ControllerInternal extends constructor implements ControllerBase {
+      router = Router(config?.routerOptions)
+      config = config
+      readonly routes!: Route[]
+      readonly bindRoutes!: (instance: ControllerBase) => void
+    }
+
+    Object.defineProperty(_ControllerInternal.prototype, 'routes', {
+      value: [...existingRoutes],
+    })
+    Object.defineProperty(_ControllerInternal.prototype, 'bindRoutes', {
+      value: function <T extends _ControllerInternal>(instance: T) {
+        instance.routes.forEach((route: Route) => {
+          const boundCallbacks = route.callbacks.map((cb) =>
+            cb.bind(instance)
+          ) as RequestHandler[]
+
+          instance.router.route(route.url)[route.method](...boundCallbacks)
+        })
+      },
+    })
+    Inject(_ControllerInternal)
+    return DisableInjection(_ControllerInternal)
+  }
 }

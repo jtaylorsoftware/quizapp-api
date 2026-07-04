@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import UserRepository from 'repositories/user'
 import User, { PublicUserView, UserWithoutPassword } from 'models/user'
-import { Inject, Service } from 'express-di'
+import { Service } from 'express-di'
 import { ObjectId } from 'mongodb'
 import { ServiceError, ValidationError } from 'services/v2/errors'
 import QuizRepository from 'repositories/quiz'
@@ -14,15 +14,13 @@ export type UserRegistrationData = Omit<
   '_id' | 'date' | 'quizzes' | 'results'
 >
 
-@Inject
-export default class UserServiceV2 extends Service() {
+@Service()
+export default class UserServiceV2 {
   constructor(
     private userRepo: UserRepository,
     private quizRepo: QuizRepository,
     private resultRepo: ResultRepository
-  ) {
-    super()
-  }
+  ) {}
 
   /**
    * Gets a user's data from their id
@@ -222,7 +220,7 @@ export default class UserServiceV2 extends Service() {
     email,
     username,
     password,
-    role
+    role,
   }: UserRegistrationData): Promise<[string | null, ValidationError[] | null]> {
     const errors: ValidationError[] = []
 

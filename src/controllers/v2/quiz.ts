@@ -15,13 +15,11 @@ type QuizParams = {
   id: string
 }
 
-@Inject
-export default class QuizControllerV2 extends Controller({
+@Controller({
   root: '/api/v2/quizzes',
-}) {
-  constructor(private quizService: QuizService) {
-    super()
-  }
+})
+export default class QuizControllerV2 {
+  constructor(private quizService: QuizService) {}
 
   /**
    * Returns a quiz's data as a listing or full format only if the request user

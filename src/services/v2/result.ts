@@ -1,6 +1,6 @@
 import async from 'async'
 
-import { Inject, Service } from 'express-di'
+import { Service } from 'express-di'
 import {
   Answer,
   FillInGradedAnswer,
@@ -22,15 +22,13 @@ import ResultRepository from 'repositories/result'
 import UserRepository from 'repositories/user'
 import { ServiceError, ValidationError } from 'services/v2/errors'
 
-@Inject
-export default class ResultServiceV2 extends Service() {
+@Service()
+export default class ResultServiceV2 {
   constructor(
     private quizRepo: QuizRepository,
     private resultRepo: ResultRepository,
     private userRepo: UserRepository
-  ) {
-    super()
-  }
+  ) {}
 
   /**
    * Gets all {@link Result quiz results} for the user with id `userId`.

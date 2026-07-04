@@ -10,21 +10,19 @@ import QuizRepository from 'repositories/quiz'
 import ResultRepository from 'repositories/result'
 import UserRepository from 'repositories/user'
 
-import { Inject, Service } from 'express-di'
+import { Service } from 'express-di'
 import { isValidExpiration } from 'middleware/validation/quiz'
 import { Question } from 'models/questiontypes'
 import { ObjectId, WithId } from 'mongodb'
 import { ServiceError, ValidationError } from 'services/v2/errors'
 
-@Inject
-export default class QuizServiceV2 extends Service() {
+@Service()
+export default class QuizServiceV2 {
   constructor(
     private quizRepo: QuizRepository,
     private userRepo: UserRepository,
     private resultsRepo: ResultRepository
-  ) {
-    super()
-  }
+  ) {}
 
   /**
    * Gets all {@link Quiz quizzes} created by `userId` as listings format.

@@ -18,35 +18,32 @@ import UserServiceV2 from 'services/v2/user'
 import { ServiceError } from 'services/v2/errors'
 
 export default async function () {
-  const app = <App>(
-    await bootstrap(
-      App,
-      [QuizControllerV2, ResultControllerV2, UserControllerV2],
-      [
-        DbService,
+  const container = await bootstrap(
+    App,
+    [QuizControllerV2, ResultControllerV2, UserControllerV2],
+    [
+      DbService,
 
-        UserRepository,
-        QuizRepository,
-        ResultRepository,
+      UserRepository,
+      QuizRepository,
+      ResultRepository,
 
-        UserServiceV2,
-        QuizServiceV2,
-        ResultServiceV2,
-      ]
-    )
+      UserServiceV2,
+      QuizServiceV2,
+      ResultServiceV2,
+    ]
   )
+  const app = container.application
 
-  // TODO Integrate into express-di
   app.ex.use(serviceErrorHandler)
   app.ex.use(errorHandler)
 
-  const client = app.dbClient
-  return { app: app.ex, client, config: app.config }
+  const dbClient = container.get(DbService).db.client
+  return { app: app.ex, client: dbClient, config: app.config }
 }
 
 const debug = require('debug')('middleware:errorHandler')
 
-// TODO Integrate into express-di
 function serviceErrorHandler(
   err: Error,
   req: Request,

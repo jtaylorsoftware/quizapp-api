@@ -1,7 +1,7 @@
-import express, { Express } from 'express'
+import express, { Express, type RequestHandler } from 'express'
 import helmet, { HelmetOptions } from 'helmet'
-import { DisableInjection } from './injection'
-import { RequestHandler, Route } from './route'
+import { Inject, DisableInjection } from './injection'
+import { Route } from './route'
 import cors, { CorsOptions, CorsOptionsDelegate } from 'cors'
 import swaggerUi from 'swagger-ui-express'
 import YAML from 'yaml'
@@ -22,60 +22,77 @@ export interface ApplicationConfig {
 export interface ApplicationBase {
   readonly ex: Express
   readonly config?: ApplicationConfig
+  readonly onInit?: Function
+  readonly routes: Route[]
+  readonly bindRoutes: (instance: ApplicationBase) => void
 }
 
+/**
+ * Designates a class as the Express application root.
+ */
 export default function Application(config?: ApplicationConfig) {
-  class _ApplicationInternal implements ApplicationBase {
-    ex = express()
-    config = config
+  return function <T extends { new (...args: any[]): {} }>(constructor: T) {
+    class _ApplicationInternal extends constructor implements ApplicationBase {
+      ex = express()
+      config = config
+      readonly routes!: Route[]
+      readonly bindRoutes!: (instance: ApplicationBase) => void
 
-    constructor() {
-      this.ex.use(helmet(config?.helmetOptions))
-      this.ex.use(cors(config?.corsConfig))
-      this.ex.use(express.json())
+      constructor(...args: any[]) {
+        super(...args)
 
-      if (config?.openApi != null) {
-        try {
-          const document = YAML.parse(
-            fs.readFileSync(config.openApi.documentPath, 'utf8')
-          )
-          this.ex.use(
-            config.openApi.path,
-            swaggerUi.serve,
-            swaggerUi.setup(document)
-          )
-        } catch (err) {
-          console.error(
-            `Could not open OpenAPI document ${config.openApi.documentPath}: `,
-            err
-          )
+        this.ex.use(helmet(config?.helmetOptions))
+        this.ex.use(cors(config?.corsConfig))
+        this.ex.use(express.json())
+
+        if (config?.openApi != null) {
+          try {
+            const document = YAML.parse(
+              fs.readFileSync(config.openApi.documentPath, 'utf8')
+            )
+            this.ex.use(
+              config.openApi.path,
+              swaggerUi.serve,
+              swaggerUi.setup(document)
+            )
+          } catch (err) {
+            console.error(
+              `Could not open OpenAPI document ${config.openApi.documentPath}: `,
+              err
+            )
+          }
         }
-      }
 
-      // @ts-ignore
-      this.ex.use((error, req, res, next) => {
-        // noinspection SuspiciousTypeOfGuard
-        if (error instanceof SyntaxError) {
-          res.status(400).json({ errors: [{ message: 'Invalid JSON format' }] })
-        } else {
-          return next()
-        }
-      })
-    }
-  }
-
-  Object.defineProperty(_ApplicationInternal.prototype, 'routes', {
-    value: new Array<RequestHandler>(),
-  })
-  Object.defineProperty(_ApplicationInternal.prototype, 'bindRoutes', {
-    value: function <T extends _ApplicationInternal>(instance: T) {
-      // @ts-ignore
-      instance['routes'].forEach((route: Route) => {
-        const boundCallbacks = route.callbacks.map((cb) => cb.bind(instance))
         // @ts-ignore
-        instance.ex[route.method](route.url, boundCallbacks)
-      })
-    },
-  })
-  return DisableInjection(_ApplicationInternal)
+        this.ex.use((error, req, res, next) => {
+          // noinspection SuspiciousTypeOfGuard
+          if (error instanceof SyntaxError) {
+            res
+              .status(400)
+              .json({ errors: [{ message: 'Invalid JSON format' }] })
+          } else {
+            return next()
+          }
+        })
+      }
+    }
+
+    Object.defineProperty(_ApplicationInternal.prototype, 'routes', {
+      value: new Array<Route>(),
+    })
+    Object.defineProperty(_ApplicationInternal.prototype, 'bindRoutes', {
+      value: function <T extends _ApplicationInternal>(instance: T) {
+        instance.routes.forEach((route: Route) => {
+          const boundCallbacks = route.callbacks.map((cb) =>
+            cb.bind(instance)
+          ) as RequestHandler[]
+
+          instance.ex.route(route.url)[route.method](...boundCallbacks)
+        })
+      },
+    })
+
+    Inject(_ApplicationInternal)
+    return DisableInjection(_ApplicationInternal)
+  }
 }

@@ -1,6 +1,6 @@
 import { MongoClient } from 'mongodb'
 
-import { Application, Inject, OpenApiConfig } from 'express-di'
+import { Application, OpenApiConfig } from 'express-di'
 import DbService from 'services/db'
 import path from 'path'
 
@@ -12,8 +12,7 @@ const openApiOptions: OpenApiConfig | undefined =
       }
     : undefined
 
-@Inject
-export class App extends Application({
+@Application({
   name: 'QuizApp',
   helmetOptions: {
     contentSecurityPolicy: false,
@@ -23,13 +22,12 @@ export class App extends Application({
       process.env.NODE_ENV == 'production' ? process.env.ALLOWED_ORIGIN : '*',
   },
   openApi: openApiOptions,
-}) {
+})
+export class App {
   // Stored in App so that bootstrap can return this reference easily to main
   dbClient!: MongoClient
 
-  constructor(private db: DbService) {
-    super()
-  }
+  constructor(private db: DbService) {}
 
   onInit() {
     this.dbClient = this.db.client

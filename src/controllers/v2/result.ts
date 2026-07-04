@@ -11,13 +11,11 @@ import { ResultType } from 'models/result'
 import ResultService from 'services/v2/result'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
-@Inject
-export default class ResultControllerV2 extends Controller({
+@Controller({
   root: '/api/v2/results',
-}) {
-  constructor(private resultService: ResultService) {
-    super()
-  }
+})
+export default class ResultControllerV2 {
+  constructor(private resultService: ResultService) {}
 
   /**
    * Gets a user's or all results for a quiz as listings or full

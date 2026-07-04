@@ -18,17 +18,15 @@ type UserParams = {
   id: string
 }
 
-@Inject
-export default class UserControllerV2 extends Controller({
+@Controller({
   root: '/api/v2/users',
-}) {
+})
+export default class UserControllerV2 {
   constructor(
     private quizService: QuizService,
     private resultService: ResultService,
     private userService: UserService
-  ) {
-    super()
-  }
+  ) {}
 
   /**
    * Returns an authenticated user's info without sensitive info.
