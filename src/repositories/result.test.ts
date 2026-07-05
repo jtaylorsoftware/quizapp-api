@@ -3,6 +3,7 @@ import type DbService from 'services/db'
 import Result from 'models/result'
 import { GradedAnswer } from 'models/answertypes'
 import ResultRepository from './result'
+import { InvalidObjectIdError } from './errors'
 import {
   MongoMemoryContext,
   startMongoMemoryServer,
@@ -60,12 +61,13 @@ describe('ResultRepository', () => {
     expect(found?.quiz.toString()).toEqual(quiz.toString())
   })
 
-  it('returns null for invalid ids in findByUserAndQuizId', async () => {
-    const found = await repository.findByUserAndQuizId('bad-id', new ObjectId())
-    expect(found).toBeNull()
+  it('throws for invalid ids in findByUserAndQuizId', async () => {
+    await expect(
+      repository.findByUserAndQuizId('bad-id', new ObjectId())
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
   })
 
-  it('finds all results by quiz id and returns [] for invalid quiz id', async () => {
+  it('finds all results by quiz id and throws for invalid quiz id', async () => {
     const quiz = new ObjectId()
     const owner = new ObjectId()
     await results.insertMany([
@@ -77,11 +79,12 @@ describe('ResultRepository', () => {
     const found = await repository.findAllByQuizId(quiz)
     expect(found).toHaveLength(2)
 
-    const invalid = await repository.findAllByQuizId('bad-id')
-    expect(invalid).toEqual([])
+    await expect(repository.findAllByQuizId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 
-  it('finds results by user id and returns [] for invalid user id', async () => {
+  it('finds results by user id and throws for invalid user id', async () => {
     const user = new ObjectId()
     const owner = new ObjectId()
     await results.insertMany([
@@ -93,8 +96,9 @@ describe('ResultRepository', () => {
     const found = await repository.findByUserId(user)
     expect(found).toHaveLength(2)
 
-    const invalid = await repository.findByUserId('bad-id')
-    expect(invalid).toEqual([])
+    await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 
   it('deletes results by user id', async () => {
@@ -123,7 +127,7 @@ describe('ResultRepository', () => {
     expect(deletedCount).toEqual(2)
   })
 
-  it('deletes results when quiz id is in list and returns 0 for invalid ids', async () => {
+  it('deletes results when quiz id is in list and throws for invalid ids', async () => {
     const owner = new ObjectId()
     const quiz1 = new ObjectId()
     const quiz2 = new ObjectId()
@@ -138,18 +142,20 @@ describe('ResultRepository', () => {
     const deletedCount = await repository.deleteIfQuizIdIn([quiz1, quiz2])
     expect(deletedCount).toEqual(2)
 
-    const invalidDeletedCount = await repository.deleteIfQuizIdIn([
-      quiz3.toString(),
-      'bad-id',
-    ])
-    expect(invalidDeletedCount).toEqual(0)
+    await expect(
+      repository.deleteIfQuizIdIn([quiz3.toString(), 'bad-id'])
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
 
     const remaining = await results.countDocuments({})
     expect(remaining).toEqual(1)
   })
 
-  it('returns 0 for invalid ids in delete methods', async () => {
-    expect(await repository.deleteByUserId('bad-id')).toEqual(0)
-    expect(await repository.deleteByQuizId('bad-id')).toEqual(0)
+  it('throws for invalid ids in delete methods', async () => {
+    await expect(repository.deleteByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+    await expect(repository.deleteByQuizId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 })

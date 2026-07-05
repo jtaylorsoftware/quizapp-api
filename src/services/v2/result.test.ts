@@ -126,7 +126,7 @@ describe('ResultServiceV2', () => {
         quizId.toString(),
         new ObjectId().toString()
       )
-    ).rejects.toMatchObject({ code: 403 })
+    ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
   it('returns full results for quiz owner only', async () => {
@@ -165,7 +165,7 @@ describe('ResultServiceV2', () => {
         quizId.toString(),
         new ObjectId().toString()
       )
-    ).rejects.toMatchObject({ code: 403 })
+    ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
   it('returns validation error when userId is invalid in createResult', async () => {
@@ -186,7 +186,7 @@ describe('ResultServiceV2', () => {
     expect(quizRepo.findById).not.toHaveBeenCalled()
   })
 
-  it('throws 404 and 403 from createResult when quiz is missing or forbidden', async () => {
+  it('throws typed errors from createResult when quiz is missing or forbidden', async () => {
     const userId = new ObjectId().toString()
     const quizId = new ObjectId().toString()
 
@@ -194,7 +194,7 @@ describe('ResultServiceV2', () => {
     await expect(
       service.createResult([], userId, quizId)
     ).rejects.toMatchObject({
-      code: 404,
+      name: 'NotFoundError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(
@@ -207,8 +207,29 @@ describe('ResultServiceV2', () => {
     )
     await expect(
       service.createResult([], userId, quizId)
+    ).rejects.toMatchObject({ name: 'PermissionError' })
+  })
+
+  it('throws invariant errors for dangling result references', async () => {
+    const quizId = new ObjectId()
+    const ownerId = new ObjectId()
+    const userId = new ObjectId()
+    const result = createResultEntity({
+      quiz: quizId,
+      quizOwner: ownerId,
+      user: userId,
+    })
+
+    resultRepo.findByUserId.mockResolvedValueOnce([result])
+    userRepo.getUsernames
+      .mockResolvedValueOnce(['owner'])
+      .mockResolvedValueOnce(['student'])
+    quizRepo.findById.mockResolvedValueOnce(null)
+
+    await expect(
+      service.getAllResultsByUserAsListing(userId.toString(), userId.toString())
     ).rejects.toMatchObject({
-      code: 403,
+      name: 'ServiceInvariantError',
     })
   })
 

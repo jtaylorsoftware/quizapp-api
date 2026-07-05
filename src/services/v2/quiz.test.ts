@@ -123,7 +123,7 @@ describe('QuizServiceV2', () => {
     await expect(
       service.getQuizListing(quiz._id.toString(), new ObjectId().toString())
     ).rejects.toMatchObject({
-      code: 403,
+      name: 'PermissionError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(quiz)
@@ -166,11 +166,11 @@ describe('QuizServiceV2', () => {
     await expect(
       service.getQuizForm(new ObjectId().toString(), viewerId.toString())
     ).rejects.toMatchObject({
-      code: 403,
+      name: 'PermissionError',
     })
   })
 
-  it('creates quiz when user exists and throws 400 when user is missing', async () => {
+  it('creates quiz when user exists and throws not found when user is missing', async () => {
     const ownerId = new ObjectId()
     const upload = createUploadData({ allowedUsers: ['alice'] })
 
@@ -178,7 +178,7 @@ describe('QuizServiceV2', () => {
     await expect(
       service.createQuiz(upload, ownerId.toString())
     ).rejects.toMatchObject({
-      code: 400,
+      name: 'ServiceInvariantError',
     })
 
     userRepo.findById.mockResolvedValueOnce(
@@ -222,7 +222,7 @@ describe('QuizServiceV2', () => {
         createUploadData()
       )
     ).rejects.toMatchObject({
-      code: 404,
+      name: 'NotFoundError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(original)
@@ -233,7 +233,7 @@ describe('QuizServiceV2', () => {
         createUploadData()
       )
     ).rejects.toMatchObject({
-      code: 403,
+      name: 'PermissionError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(original)
@@ -292,7 +292,7 @@ describe('QuizServiceV2', () => {
     await expect(
       service.deleteQuiz(quizId.toString(), ownerId.toString())
     ).rejects.toMatchObject({
-      code: 404,
+      name: 'NotFoundError',
     })
 
     const quiz = createQuizEntity({
@@ -304,7 +304,7 @@ describe('QuizServiceV2', () => {
     await expect(
       service.deleteQuiz(quizId.toString(), otherUserId.toString())
     ).rejects.toMatchObject({
-      code: 403,
+      name: 'PermissionError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(quiz)

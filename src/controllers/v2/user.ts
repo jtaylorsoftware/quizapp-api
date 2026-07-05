@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from 'express'
+import { Request, Response } from 'express'
 import { check, query } from 'express-validator'
 
 import authenticate from 'middleware/auth'
@@ -32,18 +32,12 @@ export default class UserControllerV2 {
    * Returns an authenticated user's info without sensitive info.
    */
   @Get('/me', [authenticate({ allowedRoles: ALLOWED_ROLES_ANY })])
-  async getUserData(req: Request, res: Response, next: NextFunction) {
-    try {
-      const user = await this.userService.getUserById(req.user!.id)
-      if (!user) {
-        res.status(401).end()
-        return next()
-      }
-      res.json(user)
-    } catch (error) {
-      return next(error)
+  async getUserData(req: Request, res: Response) {
+    const user = await this.userService.getUserById(req.user!.id)
+    if (!user) {
+      return res.status(401).end()
     }
-    return next()
+    return res.json(user)
   }
 
   /**
@@ -57,21 +51,16 @@ export default class UserControllerV2 {
       .optional(),
     resolveErrors,
   ])
-  async getUsersQuizzes(req: Request, res: Response, next: NextFunction) {
+  async getUsersQuizzes(req: Request, res: Response) {
     const { format } = req.query
     const { id: userId } = req.user!
-    try {
-      let quizzes: QuizType<'full'>[] | QuizType<'listing'>[] // list must be all same type
-      if (!format || format === 'full') {
-        quizzes = await this.quizService.getFullQuizzesByUser(userId)
-      } else {
-        quizzes = await this.quizService.getQuizzesByUserAsListing(userId)
-      }
-      res.json(quizzes)
-    } catch (error) {
-      return next(error)
+    let quizzes: QuizType<'full'>[] | QuizType<'listing'>[] // list must be all same type
+    if (!format || format === 'full') {
+      quizzes = await this.quizService.getFullQuizzesByUser(userId)
+    } else {
+      quizzes = await this.quizService.getQuizzesByUserAsListing(userId)
     }
-    return next()
+    return res.json(quizzes)
   }
 
   /**
@@ -84,28 +73,23 @@ export default class UserControllerV2 {
       .optional(),
     resolveErrors,
   ])
-  async getUsersResults(req: Request, res: Response, next: NextFunction) {
+  async getUsersResults(req: Request, res: Response) {
     const { format } = req.query
     const { id: userId } = req.user!
     const requestUser = userId
-    try {
-      let results: ResultType<'full'>[] | ResultType<'listing'>[] // list must be all same type
-      if (!format || format === 'full') {
-        results = await this.resultService.getAllResultsByUserAsFull(
-          userId,
-          requestUser
-        )
-      } else {
-        results = await this.resultService.getAllResultsByUserAsListing(
-          userId,
-          requestUser
-        )
-      }
-      res.json(results)
-    } catch (error) {
-      return next(error)
+    let results: ResultType<'full'>[] | ResultType<'listing'>[] // list must be all same type
+    if (!format || format === 'full') {
+      results = await this.resultService.getAllResultsByUserAsFull(
+        userId,
+        requestUser
+      )
+    } else {
+      results = await this.resultService.getAllResultsByUserAsListing(
+        userId,
+        requestUser
+      )
     }
-    return next()
+    return res.json(results)
   }
 
   /**
@@ -116,20 +100,14 @@ export default class UserControllerV2 {
     validators.checkEmail,
     resolveErrors,
   ])
-  async changeUserEmail(req: Request, res: Response, next: NextFunction) {
+  async changeUserEmail(req: Request, res: Response) {
     const user = req.user!.id
     const { email } = req.body
-    try {
-      const [success, err] = await this.userService.changeUserEmail(user, email)
-      if (!success) {
-        res.status(409).json({ errors: [err] })
-        return next()
-      }
-      res.status(204).end()
-    } catch (error) {
-      return next(error)
+    const [success, err] = await this.userService.changeUserEmail(user, email)
+    if (!success) {
+      return res.status(409).json({ errors: [err] })
     }
-    return next()
+    return res.status(204).end()
   }
 
   /**
@@ -140,31 +118,21 @@ export default class UserControllerV2 {
     validators.checkPassword,
     resolveErrors,
   ])
-  async changeUserPassword(req: Request, res: Response, next: NextFunction) {
+  async changeUserPassword(req: Request, res: Response) {
     const user = req.user!.id
     const { password } = req.body
-    try {
-      await this.userService.changeUserPassword(user, password)
-      res.status(204).end()
-    } catch (error) {
-      return next(error)
-    }
-    return next()
+    await this.userService.changeUserPassword(user, password)
+    return res.status(204).end()
   }
 
   /**
    * Deletes a user
    */
   @Delete('/me', [authenticate({ allowedRoles: ALLOWED_ROLES_ANY })])
-  async deleteUser(req: Request, res: Response, next: NextFunction) {
+  async deleteUser(req: Request, res: Response) {
     const userId = req.user!.id
-    try {
-      await this.userService.deleteUser(userId)
-      res.status(204).end()
-    } catch (error) {
-      return next(error)
-    }
-    return next()
+    await this.userService.deleteUser(userId)
+    return res.status(204).end()
   }
 
   /**
@@ -174,20 +142,13 @@ export default class UserControllerV2 {
   @Get('/:id')
   async getUserById(
     req: Request<UserParams>,
-    res: Response,
-    next: NextFunction
+    res: Response
   ) {
-    try {
-      const userData = await this.userService.getPublicUserById(req.params.id)
-      if (userData == null) {
-        res.status(404).end()
-        return next()
-      }
-      res.json(userData)
-    } catch (error) {
-      return next(error)
+    const userData = await this.userService.getPublicUserById(req.params.id)
+    if (userData == null) {
+      return res.status(404).end()
     }
-    return next()
+    return res.json(userData)
   }
 
   /**
@@ -204,22 +165,17 @@ export default class UserControllerV2 {
     }),
     resolveErrors,
   ])
-  async authorizeUser(req: Request, res: Response, next: NextFunction) {
+  async authorizeUser(req: Request, res: Response) {
     const { username, password } = req.body
-    try {
-      const [token, err] = await this.userService.authorizeUser(
-        username,
-        password
-      )
-      if (token == null) {
-        return res.status(400).json({ errors: [err] })
-      }
-
-      res.json({ token })
-    } catch (error) {
-      return next(error)
+    const [token, err] = await this.userService.authorizeUser(
+      username,
+      password
+    )
+    if (token == null) {
+      return res.status(400).json({ errors: [err] })
     }
-    return next()
+
+    return res.json({ token })
   }
 
   /**
@@ -233,31 +189,24 @@ export default class UserControllerV2 {
   ])
   async registerUser(
     req: Request<{}, {}, UserRegistrationData>,
-    res: Response,
-    next: NextFunction
+    res: Response
   ) {
     const { username, email, password, role } = req.body
-    try {
-      const [token, errors] = await this.userService.registerUser({
-        username,
-        email,
-        password,
-        role,
-      })
+    const [token, errors] = await this.userService.registerUser({
+      username,
+      email,
+      password,
+      role,
+    })
 
-      if (token == null) {
-        if (errors != null) {
-          res.status(409).json({ errors: [...errors] })
-        } else {
-          res.status(400).end()
-        }
-        return next()
+    if (token == null) {
+      if (errors != null) {
+        return res.status(409).json({ errors: [...errors] })
+      } else {
+        return res.status(400).end()
       }
-
-      res.json({ token })
-    } catch (error) {
-      return next(error)
     }
-    return next()
+
+    return res.json({ token })
   }
 }

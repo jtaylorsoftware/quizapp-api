@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from 'express'
+import { Request, Response } from 'express'
 import { query } from 'express-validator'
 
 import authenticate from 'middleware/auth'
@@ -7,6 +7,7 @@ import * as validators from 'middleware/validation/result'
 
 import { Controller, Get, Post } from 'express-di'
 
+import { formatErrorResponse } from 'errors/response'
 import { ResultType } from 'models/result'
 import { IResultServiceV2 } from 'services/v2/result'
 import { ALLOWED_ROLES_ANY } from 'models/user'
@@ -29,7 +30,7 @@ export default class ResultControllerV2 {
     query('user').exists().optional(),
     resolveErrors,
   ])
-  async getResult(req: Request, res: Response, next: NextFunction) {
+  async getResult(req: Request, res: Response) {
     const { id: userId } = req.user!
     const { format, user: queryUser, quiz: quizId } = req.query
     const requestUser = userId
@@ -37,55 +38,49 @@ export default class ResultControllerV2 {
       !(typeof quizId === 'string') ||
       (queryUser != null && !(typeof queryUser === 'string'))
     ) {
-      res.status(400).end()
-      return next()
+      return res
+        .status(400)
+        .json(formatErrorResponse([{ message: 'Query parameters must be strings' }]))
     }
 
-    try {
-      if (!queryUser) {
-        // No user specified in query, so return all for quiz if user owns quiz
-        let results: ResultType<'full'>[] | ResultType<'listing'>[] // must be list of same type
-        if (!format || format === 'full') {
-          results = await this.resultService.getAllFullResultsForQuiz(
-            quizId,
-            requestUser
-          )
-        } else {
-          results = await this.resultService.getAllResultListingForQuiz(
-            quizId,
-            requestUser
-          )
-        }
-        res.json({ results })
+    if (!queryUser) {
+      // No user specified in query, so return all for quiz if user owns quiz
+      let results: ResultType<'full'>[] | ResultType<'listing'>[] // must be list of same type
+      if (!format || format === 'full') {
+        results = await this.resultService.getAllFullResultsForQuiz(
+          quizId,
+          requestUser
+        )
       } else {
-        // User and quiz both specified, so return a single result for that user
-
-        let result: ResultType<'full' | 'listing'> | null
-        if (!format || format === 'full') {
-          result = await this.resultService.getFullUserResultForQuiz(
-            queryUser,
-            quizId,
-            requestUser
-          )
-        } else {
-          result = await this.resultService.getUserResultListingForQuiz(
-            queryUser,
-            quizId,
-            requestUser
-          )
-        }
-
-        if (result == null) {
-          res.status(404).end()
-          return next()
-        }
-
-        res.json(result)
+        results = await this.resultService.getAllResultListingForQuiz(
+          quizId,
+          requestUser
+        )
       }
-    } catch (error) {
-      next(error)
+      return res.json({ results })
     }
-    return next()
+
+    // User and quiz both specified, so return a single result for that user
+    let result: ResultType<'full' | 'listing'> | null
+    if (!format || format === 'full') {
+      result = await this.resultService.getFullUserResultForQuiz(
+        queryUser,
+        quizId,
+        requestUser
+      )
+    } else {
+      result = await this.resultService.getUserResultListingForQuiz(
+        queryUser,
+        quizId,
+        requestUser
+      )
+    }
+
+    if (result == null) {
+      return res.status(404).end()
+    }
+
+    return res.json(result)
   }
 
   /**
@@ -97,32 +92,27 @@ export default class ResultControllerV2 {
     query('quiz', 'Quiz id is required').exists(),
     resolveErrors,
   ])
-  async postResult(req: Request, res: Response, next: NextFunction) {
+  async postResult(req: Request, res: Response) {
     const { id: userId } = req.user!
     const { answers } = req.body
     const { quiz: quizId } = req.query
 
     if (!(typeof quizId === 'string')) {
-      res.status(400).end()
-      return next()
+      return res
+        .status(400)
+        .json(formatErrorResponse([{ field: 'quiz', message: 'Quiz id must be a string' }]))
     }
 
-    try {
-      const [resultId, errors] = await this.resultService.createResult(
-        answers,
-        userId,
-        quizId
-      )
+    const [resultId, errors] = await this.resultService.createResult(
+      answers,
+      userId,
+      quizId
+    )
 
-      if (!resultId) {
-        res.status(400).json({ errors: [...errors] })
-        return next()
-      }
-
-      res.json({ id: resultId })
-    } catch (error) {
-      next(error)
+    if (!resultId) {
+      return res.status(400).json({ errors: [...errors] })
     }
-    return next()
+
+    return res.json({ id: resultId })
   }
 }

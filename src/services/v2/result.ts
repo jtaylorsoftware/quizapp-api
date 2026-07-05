@@ -20,7 +20,12 @@ import { ObjectId, WithId } from 'mongodb'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { IUserRepository } from 'repositories/user'
-import { ServiceError, ValidationError } from 'services/v2/errors'
+import {
+  NotFoundError,
+  PermissionError,
+  ServiceInvariantError,
+  ValidationError,
+} from 'services/v2/errors'
 
 /**
  * Provides access to quiz results associated with users and quizzes,
@@ -134,7 +139,9 @@ export default class ResultServiceV2 extends IResultServiceV2 {
           // Look up the quiz to check if results have been published
           const quiz = await this.quizRepo.findById(result.quiz)
           if (quiz == null) {
-            throw new ServiceError(404)
+            throw new ServiceInvariantError(
+              'Result references a quiz that could not be found'
+            )
           }
           if (!quiz.publishResults) {
             const { answers, score, ...rest } = result
@@ -167,7 +174,9 @@ export default class ResultServiceV2 extends IResultServiceV2 {
           // Look up the quiz to check if results have been published
           const quiz = await this.quizRepo.findById(result.quiz)
           if (quiz == null) {
-            throw new ServiceError(404)
+            throw new ServiceInvariantError(
+              'Result references a quiz that could not be found'
+            )
           }
           if (!quiz.publishResults) {
             const { answers, score, ...rest } = result
@@ -188,15 +197,15 @@ export default class ResultServiceV2 extends IResultServiceV2 {
   private async getExtrasForResult(result: Result): Promise<ResultExtras> {
     const [ownerUsername] = await this.userRepo.getUsernames([result.quizOwner])
     if (ownerUsername == null) {
-      throw new Error(`Unable to find user with id ${result.quizOwner}`)
+      throw new ServiceInvariantError('Quiz owner user could not be found')
     }
     const [username] = await this.userRepo.getUsernames([result.user])
     if (username == null) {
-      throw new Error(`Unable to find user with id ${result.user}`)
+      throw new ServiceInvariantError('Result user could not be found')
     }
     const quiz = await this.quizRepo.findById(result.quiz)
     if (quiz == null) {
-      throw new Error(`Unable to find quiz with id ${result.quiz}`)
+      throw new ServiceInvariantError('Result quiz could not be found')
     }
 
     return {
@@ -213,16 +222,20 @@ export default class ResultServiceV2 extends IResultServiceV2 {
   ): Promise<ResultWithExtras | null> {
     const result = await this.resultRepo.findByUserAndQuizId(userId, quizId)
     if (result == null) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Result could not be found')
     }
     if (!this.canUserViewResult(requestUserId, result)) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to view this result'
+      )
     }
 
     // Look up the quiz to check if results have been published
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
-      throw new ServiceError(404)
+      throw new ServiceInvariantError(
+        'Result exists for a quiz that could not be found'
+      )
     }
 
     const extras = await this.getExtrasForResult(result)
@@ -248,16 +261,20 @@ export default class ResultServiceV2 extends IResultServiceV2 {
   ): Promise<ResultListing | null> {
     const result = await this.resultRepo.findByUserAndQuizId(userId, quizId)
     if (result == null) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Result could not be found')
     }
     if (!this.canUserViewResult(requestUserId, result)) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to view this result'
+      )
     }
 
     // Look up the quiz to check if results have been published
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
-      throw new ServiceError(404)
+      throw new ServiceInvariantError(
+        'Result exists for a quiz that could not be found'
+      )
     }
 
     const extras = await this.getExtrasForResult(result)
@@ -283,12 +300,14 @@ export default class ResultServiceV2 extends IResultServiceV2 {
   ): Promise<ResultWithExtras[]> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Quiz could not be found')
     }
 
     // Ensure that the request user owns the quiz in order to get all results for it
     if (quiz.user.toString() !== requestUserId) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to view these results'
+      )
     }
 
     const results = await this.resultRepo.findAllByQuizId(quizId)
@@ -309,12 +328,14 @@ export default class ResultServiceV2 extends IResultServiceV2 {
   ): Promise<ResultListing[]> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Quiz could not be found')
     }
 
     // Ensure that the request user owns the quiz in order to get all results for it
     if (quiz.user.toString() !== requestUserId) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to view these results'
+      )
     }
 
     const results = await this.resultRepo.findAllByQuizId(quizId)
@@ -360,12 +381,14 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     // Check if quiz exists
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Quiz could not be found')
     }
 
     // Check if user has permission to view and answer quiz
     if (!this.canUserViewQuiz(userId, quiz)) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to answer this quiz'
+      )
     }
 
     // Check if the quiz has already expired

@@ -3,6 +3,7 @@ import type DbService from 'services/db'
 import Quiz from 'models/quiz'
 import { MultipleChoiceQuestion } from 'models/questiontypes'
 import QuizRepository from './quiz'
+import { InvalidObjectIdError } from './errors'
 import {
   MongoMemoryContext,
   startMongoMemoryServer,
@@ -67,19 +68,23 @@ describe('QuizRepository', () => {
     expect(afterRemove?.results).toEqual([])
   })
 
-  it('does nothing for invalid ids in add/remove result', async () => {
+  it('throws for invalid ids in add/remove result', async () => {
     const ownerId = new ObjectId()
     const quiz = createQuiz(ownerId)
     const inserted = await quizzes.insertOne(quiz)
 
-    await repository.addResult('bad-id', new ObjectId())
-    await repository.removeResult(inserted.insertedId, 'bad-id')
+    await expect(repository.addResult('bad-id', new ObjectId())).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+    await expect(
+      repository.removeResult(inserted.insertedId, 'bad-id')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
 
     const stored = await quizzes.findOne({ _id: inserted.insertedId })
     expect(stored?.results).toEqual([])
   })
 
-  it('finds quizzes by user id and returns empty for invalid id', async () => {
+  it('finds quizzes by user id and throws for invalid id', async () => {
     const ownerId = new ObjectId()
     const otherOwnerId = new ObjectId()
 
@@ -92,8 +97,9 @@ describe('QuizRepository', () => {
     const byOwner = await repository.findByUserId(ownerId)
     expect(byOwner).toHaveLength(2)
 
-    const invalid = await repository.findByUserId('bad-id')
-    expect(invalid).toEqual([])
+    await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 
   it('deletes quizzes by user id and returns deleted count', async () => {
@@ -113,11 +119,12 @@ describe('QuizRepository', () => {
     expect(remaining).toEqual(1)
   })
 
-  it('returns zero when deleteByUserId receives invalid id', async () => {
+  it('throws when deleteByUserId receives invalid id', async () => {
     await quizzes.insertOne(createQuiz(new ObjectId()))
 
-    const deletedCount = await repository.deleteByUserId('bad-id')
-    expect(deletedCount).toEqual(0)
+    await expect(repository.deleteByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
 
     const remaining = await quizzes.countDocuments({})
     expect(remaining).toEqual(1)

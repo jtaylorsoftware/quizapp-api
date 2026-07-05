@@ -1,31 +1,26 @@
-// Common error type used by Services returned when some function fails in a predictable way.
-export type ValidationError = {
-  // The name causing the error, or null for a general error.
-  field?: string
+export type { ValidationError } from 'errors/response'
 
-  // If field is a collection, contains the index in the collection.
-  index?: number
-
-  // Associated message describing the error.
-  message?: string
-
-  // The value that caused the error, or null if a general error or the value is omitted for security.
-  value?: any
-
-  // If applicable, the expected value for this field.
-  expected?: any
+abstract class BaseServiceError extends Error {
+  constructor(public readonly detail: string) {
+    super(detail)
+    this.name = new.target.name
+  }
 }
 
-/**
- * An Error type thrown by Services when processing of a request
- * could absolutely not continue.
- */
-export class ServiceError extends Error {
-  constructor(
-    public code: number,
-    public reason?: string
-  ) {
-    super(`status: ${code}, reason: ${reason ?? 'could not process request'}`)
-    this.name = this.constructor.name
+export class PermissionError extends BaseServiceError {
+  constructor(detail = 'You do not have permission to access this resource') {
+    super(detail)
+  }
+}
+
+export class NotFoundError extends BaseServiceError {
+  constructor(detail = 'Requested resource was not found') {
+    super(detail)
+  }
+}
+
+export class ServiceInvariantError extends BaseServiceError {
+  constructor(detail = 'Request could not be processed') {
+    super(detail)
   }
 }

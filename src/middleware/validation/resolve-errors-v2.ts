@@ -1,7 +1,11 @@
-import { validationResult, ValidationError } from 'express-validator'
+import {
+  validationResult,
+  ValidationError as ExpressValidationError,
+} from 'express-validator'
 import { Request, Response, NextFunction } from 'express'
+import { formatErrorResponse, ValidationError } from 'errors/response'
 
-function errorFormatter(error: ValidationError) {
+function errorFormatter(error: ExpressValidationError): ValidationError {
   if (error.type === 'field') {
     return {
       field: error.path,
@@ -20,7 +24,7 @@ function errorFormatter(error: ValidationError) {
 export default function (req: Request, res: Response, next: NextFunction) {
   const errors = validationResult(req).formatWith(errorFormatter)
   if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() })
+    return res.status(400).json(formatErrorResponse(errors.array()))
   }
   return next()
 }

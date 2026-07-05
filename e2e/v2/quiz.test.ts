@@ -1,7 +1,7 @@
 import request from 'supertest'
 
 import express from 'express'
-import mongo from 'mongodb'
+import mongo, { ObjectId } from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
 import Quiz from 'models/quiz'
@@ -532,7 +532,11 @@ describe('/api/v2/quizzes', () => {
     })
 
     it('if quiz does not exist returns error 404', async () => {
-      await deleteQuiz('abc', token).expect(404)
+      await deleteQuiz(new ObjectId().toHexString(), token).expect(404)
+    })
+
+    it('if quiz id is invalid returns error 400', async () => {
+      await deleteQuiz('invalid-id', token).expect(400)
     })
 
     it('if user does not own quiz returns error 403', async () => {

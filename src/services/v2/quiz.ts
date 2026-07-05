@@ -14,7 +14,12 @@ import { Service } from 'express-di'
 import { isValidExpiration } from 'middleware/validation/quiz'
 import { Question } from 'models/questiontypes'
 import { ObjectId, WithId } from 'mongodb'
-import { ServiceError, ValidationError } from 'services/v2/errors'
+import {
+  NotFoundError,
+  PermissionError,
+  ServiceInvariantError,
+  ValidationError,
+} from 'services/v2/errors'
 
 /**
  * Provides access to quizzes in listing and full format, and
@@ -224,7 +229,7 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     }
 
     if (!this.canUserViewQuiz(userId, quiz)) {
-      throw new ServiceError(403)
+      throw new PermissionError('You do not have permission to view this quiz')
     }
 
     return this.convertToForm(quiz)
@@ -236,7 +241,7 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
   ): Promise<ObjectId> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {
-      throw new ServiceError(400)
+      throw new ServiceInvariantError('Quiz owner user could not be found')
     }
 
     const {
@@ -291,11 +296,11 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
   ): Promise<ValidationError[]> {
     const original = await this.quizRepo.findById(quizId)
     if (!original) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Quiz could not be found')
     }
 
     if (!QuizServiceV2.userOwnsQuiz(userId, original)) {
-      throw new ServiceError(403)
+      throw new PermissionError('You do not have permission to edit this quiz')
     }
 
     const validationErrors = QuizServiceV2.validateQuizEdits(edits, original)
@@ -331,11 +336,13 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     const quiz = await this.quizRepo.findById(quizId)
 
     if (!quiz) {
-      throw new ServiceError(404)
+      throw new NotFoundError('Quiz could not be found')
     }
 
     if (!QuizServiceV2.userOwnsQuiz(userId, quiz)) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to delete this quiz'
+      )
     }
 
     // Clean up references to this quiz in results
@@ -364,7 +371,9 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     }
     const isQuizOwner = userId === quiz.user.toString()
     if (!isQuizOwner) {
-      throw new ServiceError(403)
+      throw new PermissionError(
+        'You do not have permission to access this quiz'
+      )
     }
 
     return quiz
@@ -404,7 +413,7 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     const quizForm: QuizForm = { ...form }
 
     if (questions.length === 0) {
-      throw new ServiceError(500, `quiz ${quiz._id} has no questions`)
+      throw new ServiceInvariantError('Quiz has no questions')
     }
 
     quizForm.questions = new Array(questions.length)

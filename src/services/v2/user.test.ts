@@ -273,13 +273,13 @@ describe('UserServiceV2', () => {
     expect(userRepo.insert).toHaveBeenCalledTimes(1)
   })
 
-  it('throws 404 when deleting missing user and cascades cleanup when deleting existing user', async () => {
+  it('throws not found when deleting missing user and cascades cleanup when deleting existing user', async () => {
     userRepo.findById.mockResolvedValueOnce(null)
 
     await expect(
       service.deleteUser(new ObjectId().toString())
     ).rejects.toMatchObject({
-      code: 404,
+      name: 'NotFoundError',
     })
 
     const userId = new ObjectId().toString()

@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from 'express'
+import { Request, Response } from 'express'
 import { query } from 'express-validator'
 
 import { Controller, Delete, Get, Post, Put } from 'express-di'
@@ -32,30 +32,25 @@ export default class QuizControllerV2 {
       .optional(),
     resolveErrors,
   ])
-  async getQuiz(req: Request<QuizParams>, res: Response, next: NextFunction) {
+  async getQuiz(req: Request<QuizParams>, res: Response) {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
     const { format } = req.query
-    try {
-      if (!format || format === 'full') {
-        const quiz = await this.quizService.getFullQuiz(quizId, userId)
-        if (quiz == null) {
-          res.status(404).end()
-        } else {
-          res.json(quiz)
-        }
+    if (!format || format === 'full') {
+      const quiz = await this.quizService.getFullQuiz(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
       } else {
-        const quiz = await this.quizService.getQuizListing(quizId, userId)
-        if (quiz == null) {
-          res.status(404).end()
-        } else {
-          res.json(quiz)
-        }
+        return res.json(quiz)
       }
-    } catch (error) {
-      return next(error)
+    } else {
+      const quiz = await this.quizService.getQuizListing(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      } else {
+        return res.json(quiz)
+      }
     }
-    return next()
   }
 
   /**
@@ -64,22 +59,16 @@ export default class QuizControllerV2 {
   @Get('/:id/form', [authenticate({ allowedRoles: ALLOWED_ROLES_ANY })])
   async getQuizForm(
     req: Request<QuizParams>,
-    res: Response,
-    next: NextFunction
+    res: Response
   ) {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
-    try {
-      const form = await this.quizService.getQuizForm(quizId, userId)
-      if (form == null) {
-        res.status(404).end()
-      } else {
-        res.json(form)
-      }
-    } catch (error) {
-      return next(error)
+    const form = await this.quizService.getQuizForm(quizId, userId)
+    if (form == null) {
+      return res.status(404).end()
+    } else {
+      return res.json(form)
     }
-    return next()
   }
 
   /**
@@ -95,7 +84,7 @@ export default class QuizControllerV2 {
     validators.checkQuestions,
     resolveErrors,
   ])
-  async createQuiz(req: Request, res: Response, next: NextFunction) {
+  async createQuiz(req: Request, res: Response) {
     const { id: userId } = req.user!
     const {
       title,
@@ -108,23 +97,18 @@ export default class QuizControllerV2 {
       ...rest
     } = req.body
     const expiration = new Date(req.body.expiration).toISOString()
-    try {
-      const quizData: QuizUploadData = {
-        title,
-        expiration,
-        isPublic,
-        questions,
-        allowedUsers,
-        showCorrectAnswers,
-        allowMultipleResponses,
-        publishResults,
-      }
-      const quizId = await this.quizService.createQuiz(quizData, userId)
-      res.json({ id: quizId })
-    } catch (error) {
-      return next(error)
+    const quizData: QuizUploadData = {
+      title,
+      expiration,
+      isPublic,
+      questions,
+      allowedUsers,
+      showCorrectAnswers,
+      allowMultipleResponses,
+      publishResults,
     }
-    return next()
+    const quizId = await this.quizService.createQuiz(quizData, userId)
+    return res.json({ id: quizId })
   }
 
   /**
@@ -139,7 +123,7 @@ export default class QuizControllerV2 {
     validators.checkQuestions,
     resolveErrors,
   ])
-  async editQuiz(req: Request<QuizParams>, res: Response, next: NextFunction) {
+  async editQuiz(req: Request<QuizParams>, res: Response) {
     const { user } = req
     const {
       title,
@@ -152,26 +136,20 @@ export default class QuizControllerV2 {
     } = req.body
     const { id: quizId } = req.params
 
-    try {
-      const edits: QuizUploadData = {
-        title,
-        expiration,
-        isPublic,
-        publishResults,
-        questions,
-        allowedUsers,
-      }
-      const errors = await this.quizService.updateQuiz(quizId, user!.id, edits)
-      if (errors.length === 0) {
-        res.status(204).end()
-      } else {
-        res.status(409).json({ errors })
-      }
-    } catch (error) {
-      return next(error)
+    const edits: QuizUploadData = {
+      title,
+      expiration,
+      isPublic,
+      publishResults,
+      questions,
+      allowedUsers,
     }
-
-    return next()
+    const errors = await this.quizService.updateQuiz(quizId, user!.id, edits)
+    if (errors.length === 0) {
+      return res.status(204).end()
+    } else {
+      return res.status(409).json({ errors })
+    }
   }
 
   /**
@@ -180,18 +158,12 @@ export default class QuizControllerV2 {
   @Delete('/:id', [authenticate({ allowedRoles: ['teacher'] })])
   async deleteQuiz(
     req: Request<QuizParams>,
-    res: Response,
-    next: NextFunction
+    res: Response
   ) {
     const { user } = req
     const { id: quizId } = req.params
 
-    try {
-      await this.quizService.deleteQuiz(quizId, user!.id)
-      res.status(204).end()
-    } catch (error) {
-      return next(error)
-    }
-    return next()
+    await this.quizService.deleteQuiz(quizId, user!.id)
+    return res.status(204).end()
   }
 }

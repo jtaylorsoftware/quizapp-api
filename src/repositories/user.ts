@@ -3,6 +3,7 @@ import { Service } from 'express-di'
 import DbService from 'services/db'
 import User from 'models/user'
 import Repository from './repository'
+import { toObjectId, toObjectIds } from './objectid'
 
 /**
  * Abstraction layer for user data access.
@@ -130,11 +131,8 @@ export default class UserRepository extends IUserRepository {
     user: string | ObjectId,
     quiz: string | ObjectId
   ): Promise<void> {
-    if (!ObjectId.isValid(user) || !ObjectId.isValid(quiz)) {
-      return
-    }
-    const _id: ObjectId = new ObjectId(user)
-    const quizId: ObjectId = new ObjectId(quiz)
+    const _id = toObjectId(user)
+    const quizId = toObjectId(quiz)
     await this.collection.updateOne(
       { _id },
       {
@@ -149,12 +147,8 @@ export default class UserRepository extends IUserRepository {
     user: string | ObjectId,
     result: string | ObjectId
   ): Promise<void> {
-    if (!ObjectId.isValid(user) || !ObjectId.isValid(result)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(user)
-    const resultId: ObjectId = new ObjectId(result)
+    const _id = toObjectId(user)
+    const resultId = toObjectId(result)
     await this.collection.updateOne(
       { _id },
       {
@@ -169,12 +163,8 @@ export default class UserRepository extends IUserRepository {
     user: string | ObjectId,
     quiz: string | ObjectId
   ): Promise<void> {
-    if (!ObjectId.isValid(user) || !ObjectId.isValid(quiz)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(user)
-    const quizId: ObjectId = new ObjectId(quiz)
+    const _id = toObjectId(user)
+    const quizId = toObjectId(quiz)
     await this.collection.updateOne(
       { _id },
       {
@@ -189,12 +179,8 @@ export default class UserRepository extends IUserRepository {
     user: string | ObjectId,
     result: string | ObjectId
   ): Promise<void> {
-    if (!ObjectId.isValid(user) || !ObjectId.isValid(result)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(user)
-    const resultId: ObjectId = new ObjectId(result)
+    const _id = toObjectId(user)
+    const resultId = toObjectId(result)
     await this.collection.updateOne(
       { _id },
       {
@@ -206,9 +192,7 @@ export default class UserRepository extends IUserRepository {
   }
 
   async getUsernames(ids: Array<string | ObjectId>): Promise<string[]> {
-    const objectIds = ids
-      .filter((id) => ObjectId.isValid(id))
-      .map((id) => new ObjectId(id))
+    const objectIds = toObjectIds(ids)
     return await this.collection
       .find({ _id: { $in: objectIds } })
       .map((user) => user.username)
@@ -231,11 +215,7 @@ export default class UserRepository extends IUserRepository {
   }
 
   async updateEmail(user: string | ObjectId, email: string): Promise<void> {
-    if (!ObjectId.isValid(user)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(user)
+    const _id = toObjectId(user)
     await this.collection.findOneAndUpdate({ _id }, { $set: { email } })
   }
 
@@ -243,11 +223,7 @@ export default class UserRepository extends IUserRepository {
     user: string | ObjectId,
     password: string
   ): Promise<void> {
-    if (!ObjectId.isValid(user)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(user)
+    const _id = toObjectId(user)
     await this.collection.findOneAndUpdate({ _id }, { $set: { password } })
   }
 }

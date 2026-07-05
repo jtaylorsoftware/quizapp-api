@@ -7,6 +7,7 @@ import {
   UpdateFilter,
 } from 'mongodb'
 import Model from '../models/model'
+import { toObjectId } from './objectid'
 
 export interface IRepository<T extends Model> {
   insert(doc: T): Promise<ObjectId>
@@ -36,11 +37,8 @@ export default class Repository<T extends Model> implements IRepository<T> {
    * @returns Quiz data
    */
   async findById(id: string | ObjectId): Promise<WithId<T> | null> {
-    if (!ObjectId.isValid(id)) {
-      // TODO throw
-      return null
-    }
-    return this._collection.findOne({ _id: new ObjectId(id) } as Filter<T>)
+    const _id = toObjectId(id)
+    return this._collection.findOne({ _id } as Filter<T>)
   }
 
   /**
@@ -48,11 +46,8 @@ export default class Repository<T extends Model> implements IRepository<T> {
    * @param id
    */
   async delete(id: string | ObjectId): Promise<void> {
-    if (!ObjectId.isValid(id)) {
-      // TODO throw
-      return
-    }
-    await this._collection.deleteOne({ _id: new ObjectId(id) } as Filter<T>)
+    const _id = toObjectId(id)
+    await this._collection.deleteOne({ _id } as Filter<T>)
   }
 
   /**
@@ -61,13 +56,10 @@ export default class Repository<T extends Model> implements IRepository<T> {
    * @param entity document to replace current values
    */
   async update(id: string | ObjectId, entity: Partial<T>): Promise<void> {
-    if (!ObjectId.isValid(id)) {
-      // TODO throw
-      return
-    }
+    const entityId = toObjectId(id)
     const { _id, ...doc } = entity
     await this._collection.findOneAndUpdate(
-      { _id: new ObjectId(id) } as Filter<T>,
+      { _id: entityId } as Filter<T>,
       { $set: { ...doc } } as UpdateFilter<T>
     )
   }

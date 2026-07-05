@@ -3,6 +3,7 @@ import { Service } from 'express-di'
 import DbService from 'services/db'
 import Result from 'models/result'
 import Repository from './repository'
+import { toObjectId, toObjectIds } from './objectid'
 
 /**
  * Abstraction layer for result data access.
@@ -99,73 +100,52 @@ export default class ResultRepository extends IResultRepository {
     userId: string | ObjectId,
     quizId: string | ObjectId
   ): Promise<Result | null> {
-    if (!ObjectId.isValid(userId) || !ObjectId.isValid(quizId)) {
-      // TODO throw
-      return null
-    }
+    const resolvedUserId = toObjectId(userId)
+    const resolvedQuizId = toObjectId(quizId)
     return await this.collection.findOne({
-      user: new ObjectId(userId),
-      quiz: new ObjectId(quizId),
+      user: resolvedUserId,
+      quiz: resolvedQuizId,
     })
   }
 
   async findAllByQuizId(quizId: string | ObjectId): Promise<Result[]> {
-    if (!ObjectId.isValid(quizId)) {
-      // TODO throw
-      return []
-    }
+    const resolvedQuizId = toObjectId(quizId)
     return await this.collection
       .find({
-        quiz: new ObjectId(quizId),
+        quiz: resolvedQuizId,
       })
       .toArray()
   }
 
   async findByUserId(user: string | ObjectId): Promise<WithId<Result>[]> {
-    if (!ObjectId.isValid(user)) {
-      // TODO throw
-      return []
-    }
+    const userId = toObjectId(user)
 
     // TODO paging
-    return this.collection
-      .find({ user: new ObjectId(user) } as Filter<Result>)
-      .toArray()
+    return this.collection.find({ user: userId } as Filter<Result>).toArray()
   }
 
   async deleteByUserId(user: string | ObjectId): Promise<number> {
-    if (!ObjectId.isValid(user)) {
-      // TODO throw
-      return 0
-    }
+    const userId = toObjectId(user)
 
     return (
       await this.collection.deleteMany({
-        user: new ObjectId(user),
+        user: userId,
       } as Filter<Result>)
     ).deletedCount
   }
 
   async deleteByQuizId(quiz: string | ObjectId): Promise<number> {
-    if (!ObjectId.isValid(quiz)) {
-      // TODO throw
-      return 0
-    }
+    const quizId = toObjectId(quiz)
 
     return (
       await this.collection.deleteMany({
-        quiz: new ObjectId(quiz),
+        quiz: quizId,
       } as Filter<Result>)
     ).deletedCount
   }
 
   async deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number> {
-    if (quizIds.some((id) => !ObjectId.isValid(id))) {
-      // TODO throw
-      return 0
-    }
-
-    const ids = quizIds.map((id) => new ObjectId(id))
+    const ids = toObjectIds(quizIds)
 
     return (
       await this.collection.deleteMany({

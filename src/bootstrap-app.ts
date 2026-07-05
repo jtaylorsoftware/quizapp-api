@@ -15,7 +15,13 @@ import UserRepository from 'repositories/user'
 import QuizServiceV2 from 'services/v2/quiz'
 import ResultServiceV2 from 'services/v2/result'
 import UserServiceV2 from 'services/v2/user'
-import { ServiceError } from 'services/v2/errors'
+import { formatErrorResponse } from 'errors/response'
+import { InvalidObjectIdError } from 'repositories/errors'
+import {
+  ServiceInvariantError,
+  NotFoundError,
+  PermissionError,
+} from 'services/v2/errors'
 
 export default async function () {
   const container = await bootstrap(
@@ -35,7 +41,6 @@ export default async function () {
   )
   const app = container.application
 
-  app.ex.use(serviceErrorHandler)
   app.ex.use(errorHandler)
 
   const dbClient = container.get(DbService).db.client
@@ -44,20 +49,6 @@ export default async function () {
 
 const debug = require('debug')('middleware:errorHandler')
 
-function serviceErrorHandler(
-  err: Error,
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  debug(`${req.method.toUpperCase()} ${req.path} => ${err.stack}`)
-  if (err instanceof ServiceError) {
-    res.status(err.code).end()
-  } else {
-    next(err)
-  }
-}
-
 // Generic handler
 function errorHandler(
   err: Error,
@@ -65,5 +56,25 @@ function errorHandler(
   res: Response,
   next: NextFunction
 ) {
-  res.status(500).end()
+  debug(`${req.method.toUpperCase()} ${req.path} => ${err.stack}`)
+
+  if (err instanceof InvalidObjectIdError) {
+    return res.status(400).end()
+  }
+
+  if (err instanceof PermissionError) {
+    return res.status(403).json(formatErrorResponse([{ message: err.detail }]))
+  }
+
+  if (err instanceof NotFoundError) {
+    return res.status(404).json(formatErrorResponse([{ message: err.detail }]))
+  }
+
+  if (err instanceof ServiceInvariantError) {
+    return res.status(500).json(formatErrorResponse([{ message: err.detail }]))
+  }
+
+  return res
+    .status(500)
+    .json(formatErrorResponse([{ message: 'An unexpected error occurred' }]))
 }

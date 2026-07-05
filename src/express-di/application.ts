@@ -6,6 +6,7 @@ import cors, { CorsOptions, CorsOptionsDelegate } from 'cors'
 import swaggerUi from 'swagger-ui-express'
 import YAML from 'yaml'
 import fs from 'fs'
+import { formatErrorResponse } from 'errors/response'
 
 export type OpenApiConfig = {
   path: string
@@ -69,7 +70,7 @@ export default function Application(config?: ApplicationConfig) {
           if (error instanceof SyntaxError) {
             res
               .status(400)
-              .json({ errors: [{ message: 'Invalid JSON format' }] })
+              .json(formatErrorResponse([{ message: 'Invalid JSON format' }]))
           } else {
             return next()
           }

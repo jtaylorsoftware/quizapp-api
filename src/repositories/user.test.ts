@@ -2,6 +2,7 @@ import { Collection, ObjectId } from 'mongodb'
 import type DbService from 'services/db'
 import User from 'models/user'
 import UserRepository from './user'
+import { InvalidObjectIdError } from './errors'
 import {
   MongoMemoryContext,
   startMongoMemoryServer,
@@ -64,14 +65,22 @@ describe('UserRepository', () => {
     expect(afterRemove?.results).toEqual([])
   })
 
-  it('does nothing for invalid ids in mutation methods', async () => {
+  it('throws for invalid ids in mutation methods', async () => {
     const user = new User('charlie', 'charlie@example.com', 'pw', 'student')
     const inserted = await users.insertOne(user)
 
-    await repository.addQuiz('not-an-id', new ObjectId())
-    await repository.addResult(inserted.insertedId, 'bad-id')
-    await repository.removeQuiz('bad-id', new ObjectId())
-    await repository.removeResult(inserted.insertedId, 'bad-id')
+    await expect(repository.addQuiz('not-an-id', new ObjectId())).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+    await expect(
+      repository.addResult(inserted.insertedId, 'bad-id')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    await expect(repository.removeQuiz('bad-id', new ObjectId())).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+    await expect(
+      repository.removeResult(inserted.insertedId, 'bad-id')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
 
     const stored = await users.findOne({ _id: inserted.insertedId })
     expect(stored?.quizzes).toEqual([])
@@ -84,7 +93,11 @@ describe('UserRepository', () => {
     const insertManyResult = await users.insertMany([user1, user2])
     const ids = Object.values(insertManyResult.insertedIds)
 
-    const usernames = await repository.getUsernames([ids[0], ids[1], 'bad-id'])
+    await expect(
+      repository.getUsernames([ids[0], ids[1], 'bad-id'])
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+
+    const usernames = await repository.getUsernames([ids[0], ids[1]])
     expect(usernames.sort()).toEqual(['dana', 'eric'])
 
     const foundIds = await repository.getUserIds(['eric'])
@@ -115,12 +128,16 @@ describe('UserRepository', () => {
     expect(stored?.password).toEqual('new-password')
   })
 
-  it('does nothing when updating email/password with invalid ids', async () => {
+  it('throws when updating email/password with invalid ids', async () => {
     const user = new User('helen', 'helen@example.com', 'old', 'student')
     const inserted = await users.insertOne(user)
 
-    await repository.updateEmail('bad-id', 'new@example.com')
-    await repository.updatePassword('bad-id', 'new-password')
+    await expect(
+      repository.updateEmail('bad-id', 'new@example.com')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    await expect(
+      repository.updatePassword('bad-id', 'new-password')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
 
     const stored = await users.findOne({ _id: inserted.insertedId })
     expect(stored?.email).toEqual('helen@example.com')

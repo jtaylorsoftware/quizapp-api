@@ -3,6 +3,7 @@ import { Service } from 'express-di'
 import DbService from 'services/db'
 import Quiz from 'models/quiz'
 import Repository from './repository'
+import { toObjectId } from './objectid'
 
 /**
  * Abstraction layer for quiz data access.
@@ -89,12 +90,8 @@ export default class QuizRepository extends IQuizRepository {
     quiz: string | ObjectId,
     result: string | ObjectId
   ): Promise<void> {
-    if (!ObjectId.isValid(quiz) || !ObjectId.isValid(result)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(quiz)
-    const resultId: ObjectId = new ObjectId(result)
+    const _id = toObjectId(quiz)
+    const resultId = toObjectId(result)
     await this.collection.updateOne(
       { _id },
       {
@@ -106,26 +103,18 @@ export default class QuizRepository extends IQuizRepository {
   }
 
   async findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]> {
-    if (!ObjectId.isValid(user)) {
-      // TODO throw
-      return []
-    }
+    const userId = toObjectId(user)
 
     // TODO paging
-    return this.collection
-      .find({ user: new ObjectId(user) } as Filter<Quiz>)
-      .toArray()
+    return this.collection.find({ user: userId } as Filter<Quiz>).toArray()
   }
 
   async deleteByUserId(user: string | ObjectId): Promise<number> {
-    if (!ObjectId.isValid(user)) {
-      // TODO throw
-      return 0
-    }
+    const userId = toObjectId(user)
 
     return (
       await this.collection.deleteMany({
-        user: new ObjectId(user),
+        user: userId,
       } as Filter<Quiz>)
     ).deletedCount
   }
@@ -134,12 +123,8 @@ export default class QuizRepository extends IQuizRepository {
     quiz: string | ObjectId,
     result: string | ObjectId
   ): Promise<void> {
-    if (!ObjectId.isValid(quiz) || !ObjectId.isValid(result)) {
-      // TODO throw
-      return
-    }
-    const _id: ObjectId = new ObjectId(quiz)
-    const resultId: ObjectId = new ObjectId(result)
+    const _id = toObjectId(quiz)
+    const resultId = toObjectId(result)
     await this.collection.updateOne(
       { _id },
       {

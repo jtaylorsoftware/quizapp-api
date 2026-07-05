@@ -4,7 +4,7 @@ import { IUserRepository } from 'repositories/user'
 import User, { PublicUserView, UserWithoutPassword } from 'models/user'
 import { Service } from 'express-di'
 import { ObjectId } from 'mongodb'
-import { ServiceError, ValidationError } from 'services/v2/errors'
+import { NotFoundError, ValidationError } from 'services/v2/errors'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { Payload } from 'middleware/auth'
@@ -347,7 +347,7 @@ export default class UserServiceV2 extends IUserServiceV2 {
   async deleteUser(userId: string): Promise<void> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {
-      throw new ServiceError(404)
+      throw new NotFoundError('User could not be found')
     }
 
     // Clean up user's results
