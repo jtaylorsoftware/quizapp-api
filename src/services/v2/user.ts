@@ -14,140 +14,22 @@ export type UserRegistrationData = Omit<
   '_id' | 'date' | 'quizzes' | 'results'
 >
 
+@Service()
 /**
  * Provides user and user auth logic, including managing a user's created
  * quizzes and their quiz results (primarily cleaning up references when
  * the user is deleted).
  */
-export abstract class IUserServiceV2 {
-  /**
-   * Gets a user's data from their id
-   */
-  abstract getUserById(
-    userId: string | ObjectId
-  ): Promise<UserWithoutPassword | null>
-
-  /**
-   * Gets a {@link PublicUserView user's public data}.
-   */
-  abstract getPublicUserById(
-    userId: string | ObjectId
-  ): Promise<PublicUserView | null>
-
-  /**
-   * Returns a list of usernames with matching user ids
-   */
-  abstract getUsernamesFromIds(
-    userIds: Array<string | ObjectId>
-  ): Promise<string[]>
-
-  /**
-   * Returns a list of user ids with matching usernames
-   */
-  abstract getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]>
-
-  /**
-   * Gets user's quizzes
-   */
-  abstract getUserQuizzes(userId: string | ObjectId): Promise<ObjectId[]>
-
-  /**
-   * Gets user's results
-   */
-  abstract getUserResults(userId: string | ObjectId): Promise<ObjectId[]>
-
-  /**
-   * Adds a quiz to user's list of created quizzes
-   */
-  abstract addQuiz(
-    userId: string | ObjectId,
-    quizId: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Removes a user's quiz
-   */
-  abstract removeQuiz(
-    userId: string | ObjectId,
-    quizId: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Adds a quiz result to user's results
-   */
-  abstract addResult(
-    userId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Removes a user's quiz result
-   */
-  abstract removeResult(
-    userId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Authorizes a user, ensuring they exist and present valid credentials.
-   *
-   * @returns A tuple, where first value is JWT with user id payload if authorized, and
-   * the second value being ValidationError if unauthorized.
-   */
-  abstract authorizeUser(
-    username: string,
-    password: string
-  ): Promise<[string | null, ValidationError | null]>
-
-  /**
-   * Updates the user's email.
-   *
-   * @return tuple containing success status and an ValidationError explaining what
-   * went wrong if the call failed.
-   */
-  abstract changeUserEmail(
-    userId: string | ObjectId,
-    email: string
-  ): Promise<[boolean, ValidationError | null]>
-
-  /**
-   * Updates the user's password.
-   */
-  abstract changeUserPassword(
-    userId: string | ObjectId,
-    password: string
-  ): Promise<void>
-
-  /**
-   * Registers a new user.
-   *
-   * @returns A tuple, where first value is JWT with user id payload if successful, and
-   * the second value being array of ValidationError if registration failed.
-   */
-  abstract registerUser(
-    data: UserRegistrationData
-  ): Promise<[string | null, ValidationError[] | null]>
-
-  /**
-   * Deletes the user and cleans up any data they have ever created, including their
-   * quizzes and the results for those quizzes.
-   *
-   * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
-   * calls to delete in a short timespan).
-   */
-  abstract deleteUser(userId: string): Promise<void>
-}
-
-@Service()
-export default class UserServiceV2 extends IUserServiceV2 {
+export default class UserServiceV2 {
   constructor(
     private userRepo: IUserRepository,
     private quizRepo: IQuizRepository,
     private resultRepo: IResultRepository
-  ) {
-    super()
-  }
+  ) {}
 
+  /**
+   * Gets a user's data from their id
+   */
   async getUserById(
     userId: string | ObjectId
   ): Promise<UserWithoutPassword | null> {
@@ -159,6 +41,9 @@ export default class UserServiceV2 extends IUserServiceV2 {
     return null
   }
 
+  /**
+   * Gets a {@link PublicUserView user's public data}.
+   */
   async getPublicUserById(
     userId: string | ObjectId
   ): Promise<PublicUserView | null> {
@@ -170,26 +55,41 @@ export default class UserServiceV2 extends IUserServiceV2 {
     return null
   }
 
+  /**
+   * Returns a list of usernames with matching user ids
+   */
   async getUsernamesFromIds(
     userIds: Array<string | ObjectId>
   ): Promise<string[]> {
     return await this.userRepo.getUsernames(userIds)
   }
 
+  /**
+   * Returns a list of user ids with matching usernames
+   */
   async getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]> {
     return await this.userRepo.getUserIds(usernames)
   }
 
+  /**
+   * Gets user's quizzes
+   */
   async getUserQuizzes(userId: string | ObjectId): Promise<ObjectId[]> {
     const user = <User>await this.userRepo.findById(userId)
     return user.quizzes
   }
 
+  /**
+   * Gets user's results
+   */
   async getUserResults(userId: string | ObjectId): Promise<ObjectId[]> {
     const user = <User>await this.userRepo.findById(userId)
     return user.results
   }
 
+  /**
+   * Adds a quiz to user's list of created quizzes
+   */
   async addQuiz(
     userId: string | ObjectId,
     quizId: string | ObjectId
@@ -197,6 +97,9 @@ export default class UserServiceV2 extends IUserServiceV2 {
     await this.userRepo.addQuiz(userId, quizId)
   }
 
+  /**
+   * Removes a user's quiz
+   */
   async removeQuiz(
     userId: string | ObjectId,
     quizId: string | ObjectId
@@ -204,6 +107,9 @@ export default class UserServiceV2 extends IUserServiceV2 {
     await this.userRepo.removeQuiz(userId, quizId)
   }
 
+  /**
+   * Adds a quiz result to user's results
+   */
   async addResult(
     userId: string | ObjectId,
     resultId: string | ObjectId
@@ -211,6 +117,9 @@ export default class UserServiceV2 extends IUserServiceV2 {
     await this.userRepo.addResult(userId, resultId)
   }
 
+  /**
+   * Removes a user's quiz result
+   */
   async removeResult(
     userId: string | ObjectId,
     resultId: string | ObjectId
@@ -218,6 +127,12 @@ export default class UserServiceV2 extends IUserServiceV2 {
     await this.userRepo.removeResult(userId, resultId)
   }
 
+  /**
+   * Authorizes a user, ensuring they exist and present valid credentials.
+   *
+   * @returns A tuple, where first value is JWT with user id payload if authorized, and
+   * the second value being ValidationError if unauthorized.
+   */
   async authorizeUser(
     username: string,
     password: string
@@ -263,6 +178,12 @@ export default class UserServiceV2 extends IUserServiceV2 {
     }
   }
 
+  /**
+   * Updates the user's email.
+   *
+   * @return tuple containing success status and an ValidationError explaining what
+   * went wrong if the call failed.
+   */
   async changeUserEmail(
     userId: string | ObjectId,
     email: string
@@ -282,6 +203,9 @@ export default class UserServiceV2 extends IUserServiceV2 {
     ]
   }
 
+  /**
+   * Updates the user's password.
+   */
   async changeUserPassword(
     userId: string | ObjectId,
     password: string
@@ -291,6 +215,12 @@ export default class UserServiceV2 extends IUserServiceV2 {
     await this.userRepo.updatePassword(userId, encryptedPass)
   }
 
+  /**
+   * Registers a new user.
+   *
+   * @returns A tuple, where first value is JWT with user id payload if successful, and
+   * the second value being array of ValidationError if registration failed.
+   */
   async registerUser({
     email,
     username,
@@ -344,6 +274,13 @@ export default class UserServiceV2 extends IUserServiceV2 {
     }
   }
 
+  /**
+   * Deletes the user and cleans up any data they have ever created, including their
+   * quizzes and the results for those quizzes.
+   *
+   * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
+   * calls to delete in a short timespan).
+   */
   async deleteUser(userId: string): Promise<void> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {

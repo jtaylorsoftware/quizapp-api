@@ -9,14 +9,14 @@ import { Controller, Get, Post } from 'express-di'
 
 import { formatErrorResponse } from 'errors/response'
 import { ResultType } from 'models/result'
-import { IResultServiceV2 } from 'services/v2/result'
+import ResultServiceV2 from 'services/v2/result'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
 @Controller({
   root: '/api/v2/results',
 })
 export default class ResultControllerV2 {
-  constructor(private resultService: IResultServiceV2) {}
+  constructor(private resultService: ResultServiceV2) {}
 
   /**
    * Gets a user's or all results for a quiz as listings or full

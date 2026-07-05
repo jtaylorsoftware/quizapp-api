@@ -21,139 +21,23 @@ import {
   ValidationError,
 } from 'services/v2/errors'
 
+@Service()
 /**
  * Provides access to quizzes in listing and full format, and
  * methods for creating, updating, and deleting quizzes.
  */
-export abstract class IQuizServiceV2 {
+export default class QuizServiceV2 {
+  constructor(
+    private quizRepo: IQuizRepository,
+    private userRepo: IUserRepository,
+    private resultsRepo: IResultRepository
+  ) {}
+
   /**
    * Gets all {@link Quiz quizzes} created by `userId` as listings format.
    *
    * @return A list of quizzes created by the user.
    */
-  abstract getQuizzesByUserAsListing(userId: string): Promise<QuizListing[]>
-
-  /**
-   * Gets all {@link Quiz quizzes} created by `userId` in full format but
-   * with `allowedUser` ids converted to usernames.
-   *
-   * @return A list of quizzes created by the user.
-   */
-  abstract getFullQuizzesByUser(
-    userId: string
-  ): Promise<QuizWithAllowedUsernames[]>
-
-  /**
-   * Gets a single {@link QuizListing} by its `quizId`.
-   *
-   * @throws ServiceError If the user does not own the quiz.
-   *
-   * @return The listing for the Quiz, if it exists and `ownerId` is actually the owner, or
-   * `null` if the Quiz doesn't exist.
-   */
-  abstract getQuizListing(
-    quizId: string,
-    ownerId: string
-  ): Promise<QuizType<'listing'> | null>
-
-  /**
-   * Gets a single {@link QuizWithAllowedUsernames} by its `quizId`.
-   *
-   * @throws ServiceError If the user does not own the quiz.
-   *
-   * @return The listing for the Quiz, if it exists and `ownerId` is actually the owner, or
-   * `null` if the Quiz doesn't exist.
-   */
-  abstract getFullQuiz(
-    quizId: string,
-    ownerId: string
-  ): Promise<QuizType<'full'> | null>
-
-  /**
-   * Gets a {@link QuizForm} by its quiz's `quizId`.
-   *
-   * @throws ServiceError(403) If the user does not have permission to view the quiz.
-   *
-   * @return The form for the Quiz, if it exists, or  `null` if the Quiz doesn't exist.
-   */
-  abstract getQuizForm(quizId: string, userId: string): Promise<QuizForm | null>
-
-  /**
-   * Creates and saves a new Quiz.
-   *
-   * @throws ServiceError(400) if the user identified by `userId` does not exist.
-   *
-   * @param quizData The data for the new Quiz.
-   * @param userId The user to identify as the Quiz owner.
-   */
-  abstract createQuiz(
-    quizData: QuizUploadData,
-    userId: string
-  ): Promise<ObjectId>
-
-  /**
-   * Adds a result to the list of quiz results
-   * @param quizId
-   * @param resultId
-   */
-  abstract addResult(
-    quizId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Removes a result from the quiz's list of results.
-   * @param quizId
-   * @param resultId
-   */
-  abstract removeResult(
-    quizId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Updates an existing quiz. If there are {@link ValidationError} that would cause a conflict,
-   * this returns the errors instead of updating.
-   *
-   *
-   * @param quizId id of quiz to update
-   *
-   * @param edits data to update current quiz data with
-   *
-   * @param userId id of the user updating the quiz
-   *
-   * @throws ServiceError(403) if the user does not own the quiz.
-   *
-   * @throws ServiceError(404) if the quiz does not already exist.
-   *
-   * @returns List of errors when updating the quiz.
-   */
-  abstract updateQuiz(
-    quizId: string,
-    userId: string,
-    edits: QuizUploadData
-  ): Promise<ValidationError[]>
-
-  /**
-   * Deletes a quiz by id
-   *
-   * @throws ServiceError(404) if the Quiz doesn't exist
-   *
-   * @throws ServiceError(403) if the request user doesn't own the quiz.
-   */
-  abstract deleteQuiz(quizId: string, userId: string): Promise<void>
-}
-
-@Service()
-export default class QuizServiceV2 extends IQuizServiceV2 {
-  constructor(
-    private quizRepo: IQuizRepository,
-    private userRepo: IUserRepository,
-    private resultsRepo: IResultRepository
-  ) {
-    super()
-  }
-
   async getQuizzesByUserAsListing(userId: string): Promise<QuizListing[]> {
     return Promise.all(
       (await this.quizRepo.findByUserId(userId)).map(
@@ -163,6 +47,12 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     )
   }
 
+  /**
+   * Gets all {@link Quiz quizzes} created by `userId` in full format but
+   * with `allowedUser` ids converted to usernames.
+   *
+   * @return A list of quizzes created by the user.
+   */
   async getFullQuizzesByUser(
     userId: string
   ): Promise<QuizWithAllowedUsernames[]> {
@@ -174,6 +64,14 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     )
   }
 
+  /**
+   * Gets a single {@link QuizListing} by its `quizId`.
+   *
+   * @throws ServiceError If the user does not own the quiz.
+   *
+   * @return The listing for the Quiz, if it exists and `ownerId` is actually the owner, or
+   * `null` if the Quiz doesn't exist.
+   */
   async getQuizListing(
     quizId: string,
     ownerId: string
@@ -187,6 +85,14 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     return this.convertQuizToListing(quiz)
   }
 
+  /**
+   * Gets a single {@link QuizWithAllowedUsernames} by its `quizId`.
+   *
+   * @throws ServiceError If the user does not own the quiz.
+   *
+   * @return The listing for the Quiz, if it exists and `ownerId` is actually the owner, or
+   * `null` if the Quiz doesn't exist.
+   */
   async getFullQuiz(
     quizId: string,
     ownerId: string
@@ -222,6 +128,13 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     }
   }
 
+  /**
+   * Gets a {@link QuizForm} by its quiz's `quizId`.
+   *
+   * @throws ServiceError(403) If the user does not have permission to view the quiz.
+   *
+   * @return The form for the Quiz, if it exists, or  `null` if the Quiz doesn't exist.
+   */
   async getQuizForm(quizId: string, userId: string): Promise<QuizForm | null> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
@@ -235,6 +148,14 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     return this.convertToForm(quiz)
   }
 
+  /**
+   * Creates and saves a new Quiz.
+   *
+   * @throws ServiceError(400) if the user identified by `userId` does not exist.
+   *
+   * @param quizData The data for the new Quiz.
+   * @param userId The user to identify as the Quiz owner.
+   */
   async createQuiz(
     quizData: QuizUploadData,
     userId: string
@@ -275,6 +196,11 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     return quizId
   }
 
+  /**
+   * Adds a result to the list of quiz results
+   * @param quizId
+   * @param resultId
+   */
   async addResult(
     quizId: string | ObjectId,
     resultId: string | ObjectId
@@ -282,6 +208,11 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     await this.quizRepo.addResult(quizId, resultId)
   }
 
+  /**
+   * Removes a result from the quiz's list of results.
+   * @param quizId
+   * @param resultId
+   */
   async removeResult(
     quizId: string | ObjectId,
     resultId: string | ObjectId
@@ -289,6 +220,23 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     await this.quizRepo.removeResult(quizId, resultId)
   }
 
+  /**
+   * Updates an existing quiz. If there are {@link ValidationError} that would cause a conflict,
+   * this returns the errors instead of updating.
+   *
+   *
+   * @param quizId id of quiz to update
+   *
+   * @param edits data to update current quiz data with
+   *
+   * @param userId id of the user updating the quiz
+   *
+   * @throws ServiceError(403) if the user does not own the quiz.
+   *
+   * @throws ServiceError(404) if the quiz does not already exist.
+   *
+   * @returns List of errors when updating the quiz.
+   */
   async updateQuiz(
     quizId: string,
     userId: string,
@@ -332,6 +280,13 @@ export default class QuizServiceV2 extends IQuizServiceV2 {
     return []
   }
 
+  /**
+   * Deletes a quiz by id
+   *
+   * @throws ServiceError(404) if the Quiz doesn't exist
+   *
+   * @throws ServiceError(403) if the request user doesn't own the quiz.
+   */
   async deleteQuiz(quizId: string, userId: string): Promise<void> {
     const quiz = await this.quizRepo.findById(quizId)
 

@@ -27,104 +27,25 @@ import {
   ValidationError,
 } from 'services/v2/errors'
 
+@Service()
 /**
  * Provides access to quiz results associated with users and quizzes,
  * and the ability to grade quizzes and create a result.
  */
-export abstract class IResultServiceV2 {
-  /**
-   * Gets all {@link Result quiz results} for the user with id `userId`.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   *
-   * @return A list of quiz results for the user.
-   */
-  abstract getAllResultsByUserAsListing(
-    userId: string,
-    requestUserId: string
-  ): Promise<ResultType<'listing'>[]>
-
-  /**
-   * Gets all {@link Result quiz results} for the user with id `userId`.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   *
-   * @return A list of quiz results for the user.
-   */
-  abstract getAllResultsByUserAsFull(
-    userId: string,
-    requestUserId: string
-  ): Promise<ResultType<'full'>[]>
-
-  /**
-   * Gets a single user's full quiz result for a quiz with the given id.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   */
-  abstract getFullUserResultForQuiz(
-    userId: string,
-    quizId: string,
-    requestUserId: string
-  ): Promise<ResultWithExtras | null>
-
-  /**
-   * Gets a single user's full quiz result for a quiz with the given id.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   */
-  abstract getUserResultListingForQuiz(
-    userId: string,
-    quizId: string,
-    requestUserId: string
-  ): Promise<ResultListing | null>
-
-  /**
-   * Gets all full quiz results for a quiz with the given id.
-   *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   */
-  abstract getAllFullResultsForQuiz(
-    quizId: string,
-    requestUserId: string
-  ): Promise<ResultWithExtras[]>
-
-  /**
-   * Gets all quiz result listings for a quiz with the given id.
-   * @throws ServiceError(403) If `requestUser` has insufficient permission to view the results.
-   */
-  abstract getAllResultListingForQuiz(
-    quizId: string,
-    requestUserId: string
-  ): Promise<ResultListing[]>
-
-  /**
-   * Attempt to grade a Quiz and persist it as a Result.
-   *
-   * @throws ServiceError(404) if the Quiz does not exist.
-   * @throws ServiceError(403) if the user represented by `userId` cannot
-   * view this Quiz (not public and not in allowedUsers).
-   *
-   * @param answers Ungraded answers to a Quiz.
-   * @param userId id of the user submitting answers.
-   * @param quizId id of the Quiz being answered.
-   */
-  abstract createResult(
-    answers: Answer[],
-    userId: string,
-    quizId: string
-  ): Promise<[ObjectId | null, ValidationError[]]>
-}
-
-@Service()
-export default class ResultServiceV2 extends IResultServiceV2 {
+export default class ResultServiceV2 {
   constructor(
     private quizRepo: IQuizRepository,
     private resultRepo: IResultRepository,
     private userRepo: IUserRepository
-  ) {
-    super()
-  }
+  ) {}
 
+  /**
+   * Gets all {@link Result quiz results} for the user with id `userId`.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   *
+   * @return A list of quiz results for the user.
+   */
   async getAllResultsByUserAsListing(
     userId: string,
     requestUserId: string
@@ -160,6 +81,13 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     )
   }
 
+  /**
+   * Gets all {@link Result quiz results} for the user with id `userId`.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   *
+   * @return A list of quiz results for the user.
+   */
   async getAllResultsByUserAsFull(
     userId: string,
     requestUserId: string
@@ -215,6 +143,11 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     }
   }
 
+  /**
+   * Gets a single user's full quiz result for a quiz with the given id.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
   async getFullUserResultForQuiz(
     userId: string,
     quizId: string,
@@ -254,6 +187,11 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     }
   }
 
+  /**
+   * Gets a single user's full quiz result for a quiz with the given id.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
   async getUserResultListingForQuiz(
     userId: string,
     quizId: string,
@@ -294,6 +232,11 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     }
   }
 
+  /**
+   * Gets all full quiz results for a quiz with the given id.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
   async getAllFullResultsForQuiz(
     quizId: string,
     requestUserId: string
@@ -322,6 +265,10 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     )
   }
 
+  /**
+   * Gets all quiz result listings for a quiz with the given id.
+   * @throws ServiceError(403) If `requestUser` has insufficient permission to view the results.
+   */
   async getAllResultListingForQuiz(
     quizId: string,
     requestUserId: string
@@ -362,6 +309,17 @@ export default class ResultServiceV2 extends IResultServiceV2 {
     return isResultOwner || isQuizOwner
   }
 
+  /**
+   * Attempt to grade a Quiz and persist it as a Result.
+   *
+   * @throws ServiceError(404) if the Quiz does not exist.
+   * @throws ServiceError(403) if the user represented by `userId` cannot
+   * view this Quiz (not public and not in allowedUsers).
+   *
+   * @param answers Ungraded answers to a Quiz.
+   * @param userId id of the user submitting answers.
+   * @param quizId id of the Quiz being answered.
+   */
   async createResult(
     answers: Answer[],
     userId: string,

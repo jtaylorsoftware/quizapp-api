@@ -8,7 +8,7 @@ import * as validators from 'middleware/validation/quiz'
 import resolveErrors from 'middleware/validation/resolve-errors-v2'
 
 import { QuizUploadData } from 'models/quiz'
-import { IQuizServiceV2 } from 'services/v2/quiz'
+import QuizServiceV2 from 'services/v2/quiz'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
 type QuizParams = {
@@ -19,7 +19,7 @@ type QuizParams = {
   root: '/api/v2/quizzes',
 })
 export default class QuizControllerV2 {
-  constructor(private quizService: IQuizServiceV2) {}
+  constructor(private quizService: QuizServiceV2) {}
 
   /**
    * Returns a quiz's data as a listing or full format only if the request user
