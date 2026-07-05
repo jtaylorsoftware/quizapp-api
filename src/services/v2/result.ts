@@ -1,5 +1,3 @@
-import async from 'async'
-
 import { Service } from 'express-di'
 import {
   Answer,
@@ -364,21 +362,14 @@ export default class ResultServiceV2 {
     // Check to see if this would be the user's second time responding
     // TODO: also do this check when requesting a Form
     if (!quiz.allowMultipleResponses) {
-      // This is a valid use of async.some - with no callback supplied it returns Promise
-      // noinspection JSVoidFunctionReturnValueUsed
-      const duplicateResult: any /* boolean */ = await async.some(
-        quiz.results,
-        async (resultId: ObjectId) => {
-          const result = <Result>await this.resultRepo.findById(resultId)
-          return result && result.user.equals(userId)
+      for (const resultId of quiz.results) {
+        const result = await this.resultRepo.findById(resultId)
+        if (result && result.user.equals(userId)) {
+          errors.push({
+            message: 'You already responded to this quiz.',
+          })
+          return [null, errors]
         }
-      )
-
-      if (duplicateResult) {
-        errors.push({
-          message: 'You already responded to this quiz.',
-        })
-        return [null, errors]
       }
     }
 
