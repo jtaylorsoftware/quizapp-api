@@ -20,5 +20,5 @@
     "types": ["node", "jest"]
   },
   "include": ["src/**/*", "e2e/**/*"],
-  "exclude": ["./build"]
+  "exclude": ["node_modules", "./build"]
 }
