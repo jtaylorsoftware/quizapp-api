@@ -4,15 +4,15 @@
     "outDir": "./build",
     "rootDir": ".",
     "allowJs": true,
-    "target": "ES2017",
+    "target": "ES2025",
+    "module": "commonjs",
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
-    "experimentalDecorators": true,
-    "module": "commonjs",
     "paths": {
       "*": ["./src/*"],
       "@test-helpers/*": ["./src/__tests__/helpers/*"]
     },
+    "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "inlineSourceMap": true,
     "inlineSources": true,

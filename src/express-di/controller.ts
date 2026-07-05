@@ -27,8 +27,8 @@ export default function Controller(config?: ControllerConfig) {
     class _ControllerInternal extends constructor implements ControllerBase {
       router = Router(config?.routerOptions)
       config = config
-      readonly routes!: Route[]
-      readonly bindRoutes!: (instance: ControllerBase) => void
+      declare readonly routes: Route[]
+      declare readonly bindRoutes: (instance: ControllerBase) => void
     }
 
     Object.defineProperty(_ControllerInternal.prototype, 'routes', {

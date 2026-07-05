@@ -36,8 +36,8 @@ export default function Application(config?: ApplicationConfig) {
     class _ApplicationInternal extends constructor implements ApplicationBase {
       ex = express()
       config = config
-      readonly routes!: Route[]
-      readonly bindRoutes!: (instance: ApplicationBase) => void
+      declare readonly routes: Route[]
+      declare readonly bindRoutes: (instance: ApplicationBase) => void
 
       constructor(...args: any[]) {
         super(...args)

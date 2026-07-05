@@ -3,11 +3,11 @@
     "outDir": "./build",
     "rootDir": "./src",
     "allowJs": true,
-    "target": "ES2017",
+    "target": "ES2025",
+    "module": "commonjs",
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "experimentalDecorators": true,
-    "module": "commonjs",
     "emitDecoratorMetadata": true,
     "paths": {
       "*": ["./src/*"]
