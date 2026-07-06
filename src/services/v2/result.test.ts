@@ -284,9 +284,5 @@ describe('ResultServiceV2', () => {
     expect(resultId).toEqual(newResultId)
     expect(errors).toEqual([])
     expect(resultRepo.insert).toHaveBeenCalledTimes(1)
-    expect(userRepo.addResult).toHaveBeenCalledWith(
-      userId.toString(),
-      newResultId
-    )
   })
 })

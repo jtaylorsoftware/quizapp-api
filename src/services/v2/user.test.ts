@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { ObjectId, WithId } from 'mongodb'
-import User from 'models/user'
+import { ObjectId } from 'mongodb'
 import UserServiceV2 from './user'
 import {
   createQuizRepoMock,
@@ -11,22 +10,7 @@ import {
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
-
-function createStoredUser(overrides?: Partial<WithId<User>>): WithId<User> {
-  const user = new User(
-    'alice',
-    'alice@example.com',
-    'hashed',
-    'teacher'
-  ) as WithId<User>
-  user._id = new ObjectId()
-  user.quizzes = []
-  user.results = []
-  return {
-    ...user,
-    ...overrides,
-  }
-}
+import { createQuizEntity, createStoredUser } from '@test-helpers/create-entity'
 
 describe('UserServiceV2', () => {
   const originalJwtSecret = process.env.JWT_SECRET
@@ -73,7 +57,6 @@ describe('UserServiceV2', () => {
     expect(user).toMatchObject({
       _id: stored._id,
       username: stored.username,
-      quizzes: stored.quizzes,
       role: stored.role,
     })
     expect(user).not.toHaveProperty('password')
@@ -84,12 +67,7 @@ describe('UserServiceV2', () => {
 
   it('delegates username/id and quiz/result operations to repository', async () => {
     const userId = new ObjectId()
-    const quizId = new ObjectId()
-    const resultId = new ObjectId()
-    const resolvedUser = createStoredUser({
-      quizzes: [quizId],
-      results: [resultId],
-    })
+    const resolvedUser = createStoredUser({ _id: userId })
 
     userRepo.getUsernames.mockResolvedValue(['u1'])
     userRepo.getUserIds.mockResolvedValue([userId])
@@ -97,18 +75,6 @@ describe('UserServiceV2', () => {
 
     await expect(service.getUsernamesFromIds([userId])).resolves.toEqual(['u1'])
     await expect(service.getIdsFromUsernames(['u1'])).resolves.toEqual([userId])
-    await expect(service.getUserQuizzes(userId)).resolves.toEqual([quizId])
-    await expect(service.getUserResults(userId)).resolves.toEqual([resultId])
-
-    await service.addQuiz(userId, quizId)
-    await service.removeQuiz(userId, quizId)
-    await service.addResult(userId, resultId)
-    await service.removeResult(userId, resultId)
-
-    expect(userRepo.addQuiz).toHaveBeenCalledWith(userId, quizId)
-    expect(userRepo.removeQuiz).toHaveBeenCalledWith(userId, quizId)
-    expect(userRepo.addResult).toHaveBeenCalledWith(userId, resultId)
-    expect(userRepo.removeResult).toHaveBeenCalledWith(userId, resultId)
   })
 
   it('returns validation errors for unknown user or bad password in authorizeUser', async () => {
@@ -282,14 +248,15 @@ describe('UserServiceV2', () => {
       name: 'NotFoundError',
     })
 
-    const userId = new ObjectId().toString()
+    const userId = new ObjectId()
     const quizId = new ObjectId()
     userRepo.findById.mockResolvedValueOnce(
-      createStoredUser({ quizzes: [quizId] })
+      createStoredUser({ _id: userId })
     )
     resultRepo.deleteByUserId.mockResolvedValueOnce(1)
     resultRepo.deleteIfQuizIdIn.mockResolvedValueOnce(2)
     quizRepo.deleteByUserId.mockResolvedValueOnce(1)
+    quizRepo.findByUserId.mockResolvedValueOnce([createQuizEntity({ _id: quizId, user: userId })])
     userRepo.delete.mockResolvedValueOnce(undefined)
 
     await service.deleteUser(userId)

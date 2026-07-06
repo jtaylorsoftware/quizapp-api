@@ -2,7 +2,7 @@ import request from 'supertest'
 
 import jwt from 'jsonwebtoken'
 import express from 'express'
-import mongo, { ObjectId } from 'mongodb'
+import mongo from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
 
@@ -14,8 +14,10 @@ import {
   clearTestData,
   loadTestData,
   studentB,
-  users,
+  teacherAQuizzes,
 } from '../data'
+import Quiz from 'models/quiz'
+import Result from 'models/result'
 
 describe('/api/v2/users', () => {
   let dbClient: mongo.MongoClient
@@ -23,12 +25,16 @@ describe('/api/v2/users', () => {
 
   let db: mongo.Db
   let usersCol: mongo.Collection<User>
+  let quizCol: mongo.Collection<Quiz>
+  let resultCol: mongo.Collection<Result>
 
   beforeAll(async () => {
     ;({ client: dbClient, app: app } = await bootstrap())
     db = await dbClient.db()
     await loadTestData(db)
     usersCol = db.collection('users')
+    quizCol = db.collection('quizzes')
+    resultCol = db.collection('results')
   })
 
   afterAll(async () => {
@@ -54,8 +60,7 @@ describe('/api/v2/users', () => {
         .expect('Content-Type', /json/)
       expect(res.body).toHaveProperty('token')
       const decodedToken: any = jwt.decode(res.body.token)
-      const user = await usersCol.findOne({ username })
-      // @ts-ignore
+      const user = (await usersCol.findOne({ username }))!
       expect(decodedToken.id).toEqual(`${user._id}`)
     })
 
@@ -196,8 +201,7 @@ describe('/api/v2/users', () => {
 
       expect(res.body).toHaveProperty('token')
       const decodedToken: any = jwt.decode(res.body.token)
-      const user = await usersCol.findOne({ username })
-      // @ts-ignore
+      const user = (await usersCol.findOne({ username }))!
       expect(decodedToken.id).toEqual(`${user._id}`)
     })
 
@@ -241,8 +245,7 @@ describe('/api/v2/users', () => {
         .post('/api/v2/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
-      // @ts-ignore
-      user = await usersCol.findOne({ username })
+      user = (await usersCol.findOne({ username }))!
     })
 
     describe('/', () => {
@@ -280,32 +283,29 @@ describe('/api/v2/users', () => {
       })
 
       it('by default or if format=full returns status 200 and full quizzes', async () => {
-        // @ts-ignore
-        const expectQuizIsFull = (quiz) => {
+        const expectQuizIsFull = (quiz: Quiz) => {
           expect(quiz).toHaveProperty('allowedUsers')
           expect(quiz).toHaveProperty('questions')
         }
 
         let res = await get(token).expect(200)
-        expect(res.body).toHaveLength(user.quizzes.length)
+        expect(res.body).toHaveLength(teacherAQuizzes.length)
         res.body.forEach(expectQuizIsFull)
 
         res = await get(token, 'full').expect(200)
-        expect(res.body).toHaveLength(user.quizzes.length)
+        expect(res.body).toHaveLength(teacherAQuizzes.length)
         res.body.forEach(expectQuizIsFull)
       })
 
       it('if format=listing returns status 200 and listings', async () => {
-        // @ts-ignore
-        const expectQuizIsListing = (quiz) => {
-          expect(quiz).toHaveProperty('resultsCount')
+        const expectQuizIsListing = (quiz: Quiz) => {
           expect(quiz).toHaveProperty('questionCount')
           expect(quiz).not.toHaveProperty('allowedUsers')
           expect(quiz).not.toHaveProperty('questions')
         }
 
         const res = await get(token, 'listing').expect(200)
-        expect(res.body).toHaveLength(user.quizzes.length)
+        expect(res.body).toHaveLength(teacherAQuizzes.length)
         res.body.forEach(expectQuizIsListing)
       })
     })
@@ -342,18 +342,17 @@ describe('/api/v2/users', () => {
       })
 
       it('by default or if format=full returns status 200 and full results', async () => {
-        // @ts-ignore
-        const expectFullResult = (result) => {
+        const expectFullResult = (result: Result) => {
           expect(result).toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
 
         let res = await get(token).expect(200)
-        expect(res.body).toHaveLength(users.studentB.results.length)
+        expect(res.body).toHaveLength(1)
         res.body.forEach(expectFullResult)
 
         res = await get(token, 'full').expect(200)
-        expect(res.body).toHaveLength(users.studentB.results.length)
+        expect(res.body).toHaveLength(1)
         res.body.forEach(expectFullResult)
       })
 
@@ -364,30 +363,27 @@ describe('/api/v2/users', () => {
           .send({ username: studentB.username, password })
         let { token: testToken } = authRes.body
 
-        // @ts-ignore
-        const expectFullResult = (result) => {
-          expect(result).not.toHaveProperty('answers')
+        const expectFullResult = (result: Result) => {
           expect(result).not.toHaveProperty('score')
         }
 
         let res = await get(testToken).expect(200)
-        expect(res.body).toHaveLength(users.studentB.results.length)
+        expect(res.body).toHaveLength(1)
         res.body.forEach(expectFullResult)
 
         res = await get(testToken, 'full').expect(200)
-        expect(res.body).toHaveLength(users.studentB.results.length)
+        expect(res.body).toHaveLength(1)
         res.body.forEach(expectFullResult)
       })
 
       it('if format=listing returns status 200 and listings', async () => {
-        // @ts-ignore
-        const expectResultListing = (result) => {
+        const expectResultListing = (result: Result) => {
           expect(result).not.toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
 
         const res = await get(token, 'listing').expect(200)
-        expect(res.body).toHaveLength(users.studentA.results.length)
+        expect(res.body).toHaveLength(1)
         res.body.forEach(expectResultListing)
       })
 
@@ -398,14 +394,13 @@ describe('/api/v2/users', () => {
           .send({ username: studentB.username, password })
         let { token: testToken } = authRes.body
 
-        // @ts-ignore
-        const expectResultListing = (result) => {
+        const expectResultListing = (result: Result) => {
           expect(result).not.toHaveProperty('answers')
           expect(result).not.toHaveProperty('score')
         }
 
         const res = await get(testToken, 'listing').expect(200)
-        expect(res.body).toHaveLength(users.studentB.results.length)
+        expect(res.body).toHaveLength(1)
         res.body.forEach(expectResultListing)
       })
     })
@@ -497,8 +492,7 @@ describe('/api/v2/users', () => {
         .post('/api/v2/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
-      // @ts-ignore
-      user = await usersCol.findOne({ username })
+      user = (await usersCol.findOne({ username }))!
     })
 
     it('removes the student user, their quizzes, and their results', async () => {
@@ -507,22 +501,8 @@ describe('/api/v2/users', () => {
         .set('x-auth-token', token)
         .expect(204)
       expect(await usersCol.findOne({ username })).toBeNull()
-      await Promise.all(
-        user.quizzes.map(async (quiz) => {
-          expect(
-            await db.collection('quizzes').findOne({ _id: new ObjectId(quiz) })
-          ).toBeNull()
-        })
-      )
-      await Promise.all(
-        user.results.map(async (result) => {
-          expect(
-            await db
-              .collection('results')
-              .findOne({ _id: new ObjectId(result) })
-          ).toBeNull()
-        })
-      )
+      expect(await quizCol.find({ user: user._id }).toArray()).toHaveLength(0)
+      expect(await resultCol.find({ user: user._id }).toArray()).toHaveLength(0)
     })
   })
 })

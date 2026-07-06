@@ -1,4 +1,4 @@
-import { Collection, ObjectId } from 'mongodb'
+import { Collection } from 'mongodb'
 import type DbService from 'services/db'
 import User from 'models/user'
 import UserRepository from './user'
@@ -31,60 +31,6 @@ describe('UserRepository', () => {
 
     repository = new UserRepository(dbServiceLike as DbService)
     repository.onInit()
-  })
-
-  it('adds and removes quizzes for valid ids', async () => {
-    const user = new User('alice', 'alice@example.com', 'pw', 'teacher')
-    const inserted = await users.insertOne(user)
-    const quizId = new ObjectId()
-
-    await repository.addQuiz(inserted.insertedId, quizId)
-
-    const afterAdd = await users.findOne({ _id: inserted.insertedId })
-    expect(afterAdd?.quizzes).toEqual([quizId])
-
-    await repository.removeQuiz(inserted.insertedId, quizId)
-
-    const afterRemove = await users.findOne({ _id: inserted.insertedId })
-    expect(afterRemove?.quizzes).toEqual([])
-  })
-
-  it('adds and removes results for valid ids', async () => {
-    const user = new User('bob', 'bob@example.com', 'pw', 'student')
-    const inserted = await users.insertOne(user)
-    const resultId = new ObjectId()
-
-    await repository.addResult(inserted.insertedId, resultId)
-
-    const afterAdd = await users.findOne({ _id: inserted.insertedId })
-    expect(afterAdd?.results).toEqual([resultId])
-
-    await repository.removeResult(inserted.insertedId, resultId)
-
-    const afterRemove = await users.findOne({ _id: inserted.insertedId })
-    expect(afterRemove?.results).toEqual([])
-  })
-
-  it('throws for invalid ids in mutation methods', async () => {
-    const user = new User('charlie', 'charlie@example.com', 'pw', 'student')
-    const inserted = await users.insertOne(user)
-
-    await expect(repository.addQuiz('not-an-id', new ObjectId())).rejects.toBeInstanceOf(
-      InvalidObjectIdError
-    )
-    await expect(
-      repository.addResult(inserted.insertedId, 'bad-id')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
-    await expect(repository.removeQuiz('bad-id', new ObjectId())).rejects.toBeInstanceOf(
-      InvalidObjectIdError
-    )
-    await expect(
-      repository.removeResult(inserted.insertedId, 'bad-id')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
-
-    const stored = await users.findOne({ _id: inserted.insertedId })
-    expect(stored?.quizzes).toEqual([])
-    expect(stored?.results).toEqual([])
   })
 
   it('looks up usernames and user ids', async () => {

@@ -479,9 +479,6 @@ export default class ResultServiceV2 {
         )
       )
 
-      // Also save to the user's and quiz's list of results
-      await this.userRepo.addResult(userId, resultId)
-
       return [resultId, []]
     } else {
       return [null, errors]

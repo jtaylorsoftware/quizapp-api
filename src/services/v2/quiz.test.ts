@@ -168,7 +168,6 @@ describe('QuizServiceV2', () => {
     const createdId = await service.createQuiz(upload, ownerId.toString())
 
     expect(createdId).toEqual(quizId)
-    expect(userRepo.addQuiz).toHaveBeenCalledWith(ownerId, quizId)
   })
 
   it('returns validation errors for invalid updates and merges allowed users on success', async () => {
@@ -284,8 +283,6 @@ describe('QuizServiceV2', () => {
     await service.deleteQuiz(quizId.toString(), ownerId.toString())
 
     expect(resultRepo.deleteByQuizId).toHaveBeenCalledWith(quizId.toString())
-    expect(userRepo.removeResult).toHaveBeenCalledWith(otherUserId, resultId)
-    expect(userRepo.removeQuiz).toHaveBeenCalledWith(ownerId, quizId.toString())
     expect(quizRepo.delete).toHaveBeenCalledWith(quizId.toString())
   })
 })

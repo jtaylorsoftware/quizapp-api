@@ -49,7 +49,7 @@ export default class UserServiceV2 {
   ): Promise<PublicUserView | null> {
     const user = await this.userRepo.findById(userId)
     if (user) {
-      const { email, date, results, password, ...userData } = user
+      const { email, date, password, ...userData } = user
       return userData
     }
     return null
@@ -69,62 +69,6 @@ export default class UserServiceV2 {
    */
   async getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]> {
     return await this.userRepo.getUserIds(usernames)
-  }
-
-  /**
-   * Gets user's quizzes
-   */
-  async getUserQuizzes(userId: string | ObjectId): Promise<ObjectId[]> {
-    const user = <User>await this.userRepo.findById(userId)
-    return user.quizzes
-  }
-
-  /**
-   * Gets user's results
-   */
-  async getUserResults(userId: string | ObjectId): Promise<ObjectId[]> {
-    const user = <User>await this.userRepo.findById(userId)
-    return user.results
-  }
-
-  /**
-   * Adds a quiz to user's list of created quizzes
-   */
-  async addQuiz(
-    userId: string | ObjectId,
-    quizId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.addQuiz(userId, quizId)
-  }
-
-  /**
-   * Removes a user's quiz
-   */
-  async removeQuiz(
-    userId: string | ObjectId,
-    quizId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.removeQuiz(userId, quizId)
-  }
-
-  /**
-   * Adds a quiz result to user's results
-   */
-  async addResult(
-    userId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.addResult(userId, resultId)
-  }
-
-  /**
-   * Removes a user's quiz result
-   */
-  async removeResult(
-    userId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void> {
-    await this.userRepo.removeResult(userId, resultId)
   }
 
   /**
@@ -281,7 +225,7 @@ export default class UserServiceV2 {
    * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
    * calls to delete in a short timespan).
    */
-  async deleteUser(userId: string): Promise<void> {
+  async deleteUser(userId: string | ObjectId): Promise<void> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {
       throw new NotFoundError('User could not be found')
@@ -292,9 +236,8 @@ export default class UserServiceV2 {
 
     // Clean up users's quizzes completley including results to those quizzes
     // so clients won't find incomplete data
-    // TODO - Update models returned to clients such that raw IDs are definitely never
-    // returned so we don't have to delete verything
-    await this.resultRepo.deleteIfQuizIdIn(user.quizzes)
+    const userQuizzes = await this.quizRepo.findByUserId(userId)
+    await this.resultRepo.deleteIfQuizIdIn(userQuizzes.map(quiz => quiz._id))
     await this.quizRepo.deleteByUserId(userId)
 
     await this.userRepo.delete(userId)

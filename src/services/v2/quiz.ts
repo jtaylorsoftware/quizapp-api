@@ -191,8 +191,6 @@ export default class QuizServiceV2 {
       )
     )
 
-    await this.userRepo.addQuiz(user._id, quizId)
-
     return quizId
   }
 
@@ -274,16 +272,7 @@ export default class QuizServiceV2 {
       )
     }
 
-    // Clean up references to this quiz in results
-    const resultsForQuiz = await this.resultsRepo.findAllByQuizId(quizId)
-    for (const result of resultsForQuiz) {
-      await this.userRepo.removeResult(result.user, result._id!)
-    }
     await this.resultsRepo.deleteByQuizId(quizId)
-
-    // Remove the quiz from the user's quizzes so they can't try to access it
-    await this.userRepo.removeQuiz(quiz.user, quizId)
-
     await this.quizRepo.delete(quizId)
   }
 

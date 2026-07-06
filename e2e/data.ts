@@ -34,6 +34,9 @@ export const studentB: UserRegistrationData = {
   role: 'student',
 }
 
+const teacherAQuizIds = [new ObjectId(), new ObjectId()]
+const teacherBQuizIds = [new ObjectId()]
+
 export const users: {
   teacherA: OptionalId<User>
   teacherB: OptionalId<User>
@@ -44,36 +47,28 @@ export const users: {
     ...teacherA,
     _id: new ObjectId(),
     date: moment().toISOString(),
-    quizzes: [new ObjectId(), new ObjectId()],
-    results: [] as ObjectId[],
   },
   teacherB: {
     ...teacherB,
     _id: new ObjectId(),
     date: moment().toISOString(),
-    quizzes: [new ObjectId()],
-    results: [] as ObjectId[],
   },
   studentA: {
     ...studentA,
     _id: new ObjectId(),
     date: moment().toISOString(),
-    quizzes: [] as ObjectId[],
-    results: [new ObjectId()],
   },
   studentB: {
     ...studentB,
     _id: new ObjectId(),
     date: moment().toISOString(),
-    quizzes: [] as ObjectId[],
-    results: [new ObjectId()],
   },
 }
 
 export const teacherAQuizzes: OptionalId<Quiz>[] = [
   // public quiz
   {
-    _id: users.teacherA.quizzes[0],
+    _id: teacherAQuizIds[0],
     user: users.teacherA._id!,
     title: 'public quiz',
     expiration: moment().add(1, 'd').toISOString(),
@@ -101,7 +96,7 @@ export const teacherAQuizzes: OptionalId<Quiz>[] = [
   },
   // private quiz
   {
-    _id: users.teacherA.quizzes[1],
+    _id: teacherAQuizIds[1],
     user: users.teacherA._id!,
     title: 'private quiz',
     expiration: moment().add(1, 'd').toISOString(),
@@ -132,7 +127,7 @@ export const teacherAQuizzes: OptionalId<Quiz>[] = [
 export const teacherBQuizzes: OptionalId<Quiz>[] = [
   // public quiz
   {
-    _id: users.teacherB.quizzes[0],
+    _id: teacherBQuizIds[0],
     user: users.teacherB._id!,
     title: "teacherB's public quiz",
     expiration: moment().add(1, 'd').toISOString(),
@@ -162,7 +157,7 @@ export const teacherBQuizzes: OptionalId<Quiz>[] = [
 
 export const results: OptionalId<Result>[] = [
   {
-    _id: users.studentA.results[0]!,
+    _id: new ObjectId(),
     user: users.studentA._id!,
     quiz: teacherAQuizzes[0]._id!,
     quizOwner: users.teacherA._id!,
@@ -176,7 +171,7 @@ export const results: OptionalId<Result>[] = [
     score: 0,
   },
   {
-    _id: users.studentB.results[0]!,
+    _id: new ObjectId(),
     user: users.studentB._id!,
     quiz: teacherAQuizzes[1]._id!,
     quizOwner: users.teacherA._id!,

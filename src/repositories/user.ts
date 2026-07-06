@@ -16,46 +16,6 @@ export abstract class IUserRepository {
   abstract delete(id: string | ObjectId): Promise<void>
 
   /**
-   * Updates a user's quizzes
-   * @param user User or ID of User to modify
-   * @param quiz Quiz or ID a Quiz to add
-   */
-  abstract addQuiz(
-    user: string | ObjectId,
-    quiz: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Updates a user's quiz results
-   * @param user User or ID of User to modify
-   * @param result quiz result or ID of quiz result
-   */
-  abstract addResult(
-    user: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Remove a quiz from User's quizzes
-   * @param user User or ID of User to modify
-   * @param quiz Quiz or ID a Quiz to remove
-   */
-  abstract removeQuiz(
-    user: string | ObjectId,
-    quiz: string | ObjectId
-  ): Promise<void>
-
-  /**
-   * Remove a user's quiz result
-   * @param user User or ID of User to modify
-   * @param result Result or ID a Result to remove
-   */
-  abstract removeResult(
-    user: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void>
-
-  /**
    * Returns an array of usernames with the given ids
    * @param ids
    * @returns Usernames corresponding to the given ids
@@ -125,70 +85,6 @@ export default class UserRepository extends IUserRepository {
 
   async delete(id: string | ObjectId): Promise<void> {
     await this._repoBase.delete(id)
-  }
-
-  async addQuiz(
-    user: string | ObjectId,
-    quiz: string | ObjectId
-  ): Promise<void> {
-    const _id = toObjectId(user)
-    const quizId = toObjectId(quiz)
-    await this.collection.updateOne(
-      { _id },
-      {
-        $addToSet: {
-          quizzes: quizId,
-        },
-      }
-    )
-  }
-
-  async addResult(
-    user: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void> {
-    const _id = toObjectId(user)
-    const resultId = toObjectId(result)
-    await this.collection.updateOne(
-      { _id },
-      {
-        $addToSet: {
-          results: resultId,
-        },
-      }
-    )
-  }
-
-  async removeQuiz(
-    user: string | ObjectId,
-    quiz: string | ObjectId
-  ): Promise<void> {
-    const _id = toObjectId(user)
-    const quizId = toObjectId(quiz)
-    await this.collection.updateOne(
-      { _id },
-      {
-        $pull: {
-          quizzes: quizId,
-        },
-      }
-    )
-  }
-
-  async removeResult(
-    user: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void> {
-    const _id = toObjectId(user)
-    const resultId = toObjectId(result)
-    await this.collection.updateOne(
-      { _id },
-      {
-        $pull: {
-          results: resultId,
-        },
-      }
-    )
   }
 
   async getUsernames(ids: Array<string | ObjectId>): Promise<string[]> {
