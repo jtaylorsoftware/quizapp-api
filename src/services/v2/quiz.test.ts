@@ -1,8 +1,7 @@
 import { ObjectId, WithId } from 'mongodb'
-import Quiz, { QuizUploadData } from 'models/quiz'
-import { MultipleChoiceQuestion } from 'models/questiontypes'
+import { QuizUploadData } from 'models/quiz'
+import { createQuestion, createQuizEntity, createResultEntity } from '@test-helpers/create-entity'
 import User from 'models/user'
-import Result from 'models/result'
 import QuizServiceV2 from './quiz'
 import {
   createQuizRepoMock,
@@ -12,33 +11,6 @@ import {
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
-
-function createQuestion(): MultipleChoiceQuestion {
-  return {
-    type: 'MultipleChoice',
-    text: 'Q1',
-    correctAnswer: 0,
-    answers: [{ text: 'A' }, { text: 'B' }],
-  }
-}
-
-function createQuizEntity(overrides?: Partial<WithId<Quiz>>): WithId<Quiz> {
-  const quiz = new Quiz(
-    new ObjectId(),
-    'Quiz',
-    new Date(Date.now() + 60_000).toISOString(),
-    true,
-    [createQuestion()]
-  ) as WithId<Quiz>
-
-  quiz._id = new ObjectId()
-  quiz.results = []
-
-  return {
-    ...quiz,
-    ...overrides,
-  }
-}
 
 function createUploadData(overrides?: Partial<QuizUploadData>): QuizUploadData {
   return {
@@ -72,10 +44,10 @@ describe('QuizServiceV2', () => {
     const quizzes = [
       createQuizEntity({
         questions: [createQuestion(), createQuestion()],
-        results: [new ObjectId()],
       }),
     ]
     quizRepo.findByUserId.mockResolvedValue(quizzes)
+    resultRepo.getResultCountForQuiz.mockResolvedValue(1)
 
     const listings = await service.getQuizzesByUserAsListing(
       new ObjectId().toString()
@@ -95,12 +67,12 @@ describe('QuizServiceV2', () => {
     const allowedIds = [new ObjectId(), new ObjectId()]
     const quiz = createQuizEntity({
       allowedUsers: allowedIds,
-      results: [new ObjectId()],
       questions: [createQuestion(), createQuestion()],
     })
 
     quizRepo.findByUserId.mockResolvedValue([quiz])
     userRepo.getUsernames.mockResolvedValue(['u1', 'u2'])
+    resultRepo.getResultCountForQuiz.mockResolvedValue(1)
 
     const full = await service.getFullQuizzesByUser(new ObjectId().toString())
 
@@ -202,14 +174,12 @@ describe('QuizServiceV2', () => {
   it('returns validation errors for invalid updates and merges allowed users on success', async () => {
     const ownerId = new ObjectId()
     const quizId = new ObjectId()
-    const existingResultId = new ObjectId()
     const responderId = new ObjectId()
 
     const original = createQuizEntity({
       _id: quizId,
       user: ownerId,
       questions: [createQuestion()],
-      results: [existingResultId],
       allowedUsers: [],
       expiration: new Date(Date.now() + 60_000).toISOString(),
     })
@@ -257,9 +227,9 @@ describe('QuizServiceV2', () => {
     ])
 
     quizRepo.findById.mockResolvedValueOnce(original)
-    resultRepo.findById.mockResolvedValueOnce(
-      new Result(responderId, quizId, ownerId, [], 1) as WithId<Result>
-    )
+    resultRepo.findAllByQuizId.mockResolvedValueOnce([
+      createResultEntity({ user: responderId, quiz: quizId, quizOwner: ownerId }),
+    ])
     userRepo.findById.mockResolvedValueOnce(
       Object.assign(new User('responder', 'r@example.com', 'pw', 'student'), {
         _id: responderId,
@@ -298,7 +268,6 @@ describe('QuizServiceV2', () => {
     const quiz = createQuizEntity({
       _id: quizId,
       user: ownerId,
-      results: [resultId],
     })
     quizRepo.findById.mockResolvedValueOnce(quiz)
     await expect(
@@ -308,13 +277,13 @@ describe('QuizServiceV2', () => {
     })
 
     quizRepo.findById.mockResolvedValueOnce(quiz)
-    resultRepo.findById.mockResolvedValueOnce(
-      new Result(otherUserId, quizId, ownerId, [], 0) as WithId<Result>
-    )
+    resultRepo.findAllByQuizId.mockResolvedValueOnce([
+      createResultEntity({ _id: resultId, user: otherUserId, quiz: quizId }),
+    ])
 
     await service.deleteQuiz(quizId.toString(), ownerId.toString())
 
-    expect(resultRepo.delete).toHaveBeenCalledWith(resultId)
+    expect(resultRepo.deleteByQuizId).toHaveBeenCalledWith(quizId.toString())
     expect(userRepo.removeResult).toHaveBeenCalledWith(otherUserId, resultId)
     expect(userRepo.removeQuiz).toHaveBeenCalledWith(ownerId, quizId.toString())
     expect(quizRepo.delete).toHaveBeenCalledWith(quizId.toString())

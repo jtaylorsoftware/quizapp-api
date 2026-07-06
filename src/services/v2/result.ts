@@ -362,14 +362,15 @@ export default class ResultServiceV2 {
     // Check to see if this would be the user's second time responding
     // TODO: also do this check when requesting a Form
     if (!quiz.allowMultipleResponses) {
-      for (const resultId of quiz.results) {
-        const result = await this.resultRepo.findById(resultId)
-        if (result && result.user.equals(userId)) {
-          errors.push({
-            message: 'You already responded to this quiz.',
-          })
-          return [null, errors]
-        }
+      const existingResult = await this.resultRepo.findByUserAndQuizId(
+        userId,
+        quizId
+      )
+      if (existingResult != null) {
+        errors.push({
+          message: 'You already responded to this quiz.',
+        })
+        return [null, errors]
       }
     }
 
@@ -480,7 +481,6 @@ export default class ResultServiceV2 {
 
       // Also save to the user's and quiz's list of results
       await this.userRepo.addResult(userId, resultId)
-      await this.quizRepo.addResult(quiz._id, resultId)
 
       return [resultId, []]
     } else {

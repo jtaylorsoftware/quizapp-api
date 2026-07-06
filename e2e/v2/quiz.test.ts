@@ -76,7 +76,6 @@ describe('/api/v2/quizzes', () => {
       // @ts-ignore
       const expectQuizIsFull = (quiz) => {
         expect(quiz).toHaveProperty('allowedUsers')
-        expect(quiz).toHaveProperty('results')
         expect(quiz).toHaveProperty('questions')
       }
 
@@ -97,7 +96,6 @@ describe('/api/v2/quizzes', () => {
         expect(quiz).toHaveProperty('resultsCount')
         expect(quiz).toHaveProperty('questionCount')
         expect(quiz).not.toHaveProperty('allowedUsers')
-        expect(quiz).not.toHaveProperty('results')
         expect(quiz).not.toHaveProperty('questions')
       }
 
@@ -123,7 +121,6 @@ describe('/api/v2/quizzes', () => {
         expect(quiz).not.toHaveProperty('showCorrectAnswers')
         expect(quiz).not.toHaveProperty('allowMultipleResponses')
         expect(quiz).not.toHaveProperty('isPublic')
-        expect(quiz).not.toHaveProperty('results')
         expect(quiz).toHaveProperty('publishResults')
       }
 

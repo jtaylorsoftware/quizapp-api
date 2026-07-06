@@ -26,6 +26,13 @@ export abstract class IResultRepository {
   ): Promise<Result | null>
 
   /**
+   * Gets the count of all quiz results with the given quiz id
+   * @param quizId Id of quiz to count results for
+   * @returns Count of results for the quiz
+   */
+  abstract getResultCountForQuiz(quizId: string | ObjectId): Promise<number>
+
+  /**
    * Finds all quiz results with the given quiz id
    * @param quizId Id of quiz that the result is for
    */
@@ -108,6 +115,13 @@ export default class ResultRepository extends IResultRepository {
     })
   }
 
+  async getResultCountForQuiz(quizId: string | ObjectId): Promise<number> {
+    const resolvedQuizId = toObjectId(quizId)
+    return await this.collection.countDocuments({
+      quiz: resolvedQuizId,
+    })
+  }
+
   async findAllByQuizId(quizId: string | ObjectId): Promise<Result[]> {
     const resolvedQuizId = toObjectId(quizId)
     return await this.collection
@@ -121,7 +135,7 @@ export default class ResultRepository extends IResultRepository {
     const userId = toObjectId(user)
 
     // TODO paging
-    return this.collection.find({ user: userId } as Filter<Result>).toArray()
+    return this.collection.find({ user: userId }).toArray()
   }
 
   async deleteByUserId(user: string | ObjectId): Promise<number> {
@@ -130,7 +144,7 @@ export default class ResultRepository extends IResultRepository {
     return (
       await this.collection.deleteMany({
         user: userId,
-      } as Filter<Result>)
+      })
     ).deletedCount
   }
 
@@ -140,7 +154,7 @@ export default class ResultRepository extends IResultRepository {
     return (
       await this.collection.deleteMany({
         quiz: quizId,
-      } as Filter<Result>)
+      })
     ).deletedCount
   }
 
@@ -150,7 +164,7 @@ export default class ResultRepository extends IResultRepository {
     return (
       await this.collection.deleteMany({
         quiz: { $in: ids },
-      } as Filter<Result>)
+      })
     ).deletedCount
   }
 }

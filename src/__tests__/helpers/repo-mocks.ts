@@ -12,10 +12,8 @@ export function createQuizRepoMock(): QuizRepoMock {
     insert: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
-    addResult: jest.fn(),
     findByUserId: jest.fn(),
     deleteByUserId: jest.fn(),
-    removeResult: jest.fn(),
   }
 }
 
@@ -25,6 +23,7 @@ export function createResultRepoMock(): ResultRepoMock {
     insert: jest.fn(),
     delete: jest.fn(),
     findByUserAndQuizId: jest.fn(),
+    getResultCountForQuiz: jest.fn(),
     findAllByQuizId: jest.fn(),
     findByUserId: jest.fn(),
     deleteByUserId: jest.fn(),

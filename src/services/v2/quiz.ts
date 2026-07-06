@@ -58,7 +58,7 @@ export default class QuizServiceV2 {
   ): Promise<QuizWithAllowedUsernames[]> {
     return Promise.all(
       (await this.quizRepo.findByUserId(userId)).map(
-        this.convertQuizAllowedUsers,
+        this.convertToFullQuiz,
         this
       )
     )
@@ -102,28 +102,28 @@ export default class QuizServiceV2 {
       return null
     }
 
-    return this.convertQuizAllowedUsers(quiz)
+    return this.convertToFullQuiz(quiz)
   }
 
-  private async convertQuizAllowedUsers(
+  private async convertToFullQuiz(
     quiz: Quiz
   ): Promise<QuizWithAllowedUsernames> {
     const allowedUsernames = await this.userRepo.getUsernames(quiz.allowedUsers)
-
+    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz._id!)
     return {
       ...quiz,
       allowedUsers: allowedUsernames,
-      resultsCount: quiz.results.length,
+      resultsCount: resultsCount,
       questionCount: quiz.questions?.length,
     }
   }
 
-  private convertQuizToListing(quiz: Quiz): QuizListing {
-    const { questions, results, allowedUsers, ...rest } = quiz
-
+  private async convertQuizToListing(quiz: Quiz): Promise<QuizListing> {
+    const { questions, allowedUsers, ...rest } = quiz
+    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz._id!)
     return {
       ...rest,
-      resultsCount: results.length,
+      resultsCount: resultsCount,
       questionCount: questions?.length,
     }
   }
@@ -197,30 +197,6 @@ export default class QuizServiceV2 {
   }
 
   /**
-   * Adds a result to the list of quiz results
-   * @param quizId
-   * @param resultId
-   */
-  async addResult(
-    quizId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void> {
-    await this.quizRepo.addResult(quizId, resultId)
-  }
-
-  /**
-   * Removes a result from the quiz's list of results.
-   * @param quizId
-   * @param resultId
-   */
-  async removeResult(
-    quizId: string | ObjectId,
-    resultId: string | ObjectId
-  ): Promise<void> {
-    await this.quizRepo.removeResult(quizId, resultId)
-  }
-
-  /**
    * Updates an existing quiz. If there are {@link ValidationError} that would cause a conflict,
    * this returns the errors instead of updating.
    *
@@ -262,13 +238,11 @@ export default class QuizServiceV2 {
 
     // Merge user IDs from existing results with the edit's IDs so
     // the edit cannot remove users that have already taken quiz.
-    for (const resultId of original.results) {
-      const result = await this.resultsRepo.findById(resultId)
-      if (result != null) {
-        const user = await this.userRepo.findById(result.user)
-        if (user != null) {
-          allowedUsers.add(user._id as ObjectId)
-        }
+    const resultsForQuiz = await this.resultsRepo.findAllByQuizId(quizId)
+    for (const result of resultsForQuiz) {
+      const user = await this.userRepo.findById(result.user)
+      if (user != null) {
+        allowedUsers.add(user._id as ObjectId)
       }
     }
 
@@ -301,14 +275,11 @@ export default class QuizServiceV2 {
     }
 
     // Clean up references to this quiz in results
-    for (const resultId of quiz.results) {
-      const result = await this.resultsRepo.findById(resultId)
-
-      if (result) {
-        await this.resultsRepo.delete(resultId)
-        await this.userRepo.removeResult(result.user, resultId)
-      }
+    const resultsForQuiz = await this.resultsRepo.findAllByQuizId(quizId)
+    for (const result of resultsForQuiz) {
+      await this.userRepo.removeResult(result.user, result._id!)
     }
+    await this.resultsRepo.deleteByQuizId(quizId)
 
     // Remove the quiz from the user's quizzes so they can't try to access it
     await this.userRepo.removeQuiz(quiz.user, quizId)
@@ -360,7 +331,6 @@ export default class QuizServiceV2 {
       showCorrectAnswers,
       allowMultipleResponses,
       isPublic,
-      results,
       questions,
       ...form
     } = quiz

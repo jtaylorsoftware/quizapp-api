@@ -18,16 +18,6 @@ export abstract class IQuizRepository {
   abstract delete(id: string | ObjectId): Promise<void>
 
   /**
-   * Adds a quiz result to a quiz
-   * @param quiz quiz id
-   * @param result
-   */
-  abstract addResult(
-    quiz: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void>
-
-  /**
    * Gets all quizzes created by the user with `_id` equal to `user`.
    *
    * @param user id of the user to search by - quizzes with a `user` field
@@ -44,16 +34,6 @@ export abstract class IQuizRepository {
    * @returns Count deleted.
    */
   abstract deleteByUserId(user: string | ObjectId): Promise<number>
-
-  /**
-   * Removes a result from the quiz's list of results
-   * @param quiz quiz id
-   * @param result
-   */
-  abstract removeResult(
-    quiz: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void>
 }
 
 @Service()
@@ -86,27 +66,11 @@ export default class QuizRepository extends IQuizRepository {
     await this._repoBase.delete(id)
   }
 
-  async addResult(
-    quiz: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void> {
-    const _id = toObjectId(quiz)
-    const resultId = toObjectId(result)
-    await this.collection.updateOne(
-      { _id },
-      {
-        $addToSet: {
-          results: resultId,
-        },
-      }
-    )
-  }
-
   async findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]> {
     const userId = toObjectId(user)
 
     // TODO paging
-    return this.collection.find({ user: userId } as Filter<Quiz>).toArray()
+    return this.collection.find({ user: userId }).toArray()
   }
 
   async deleteByUserId(user: string | ObjectId): Promise<number> {
@@ -115,23 +79,7 @@ export default class QuizRepository extends IQuizRepository {
     return (
       await this.collection.deleteMany({
         user: userId,
-      } as Filter<Quiz>)
+      })
     ).deletedCount
-  }
-
-  async removeResult(
-    quiz: string | ObjectId,
-    result: string | ObjectId
-  ): Promise<void> {
-    const _id = toObjectId(quiz)
-    const resultId = toObjectId(result)
-    await this.collection.updateOne(
-      { _id },
-      {
-        $pull: {
-          results: resultId,
-        },
-      }
-    )
   }
 }

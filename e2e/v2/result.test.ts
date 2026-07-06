@@ -89,14 +89,9 @@ describe('/api/v2/results', () => {
     })
 
     it('if userId is not part of query, returns all results for quiz', async () => {
-      let quiz = await quizzesCol.findOne({ title: 'public quiz' })
-
-      // @ts-ignore
-      let resultCount = quiz.results.length
-      expect(resultCount).toBeGreaterThanOrEqual(1)
-      // @ts-ignore
+      // The first teacherA quiz has one result
       let res = await get(quizIds[0], undefined, token).expect(200)
-      expect(res.body.results).toHaveLength(resultCount)
+      expect(res.body.results).toHaveLength(1)
     })
 
     it('if userId is in the query, returns just the result for the user', async () => {

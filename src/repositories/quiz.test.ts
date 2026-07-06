@@ -51,39 +51,6 @@ describe('QuizRepository', () => {
     )
   }
 
-  it('adds and removes results for valid ids', async () => {
-    const ownerId = new ObjectId()
-    const quiz = createQuiz(ownerId)
-    const inserted = await quizzes.insertOne(quiz)
-    const resultId = new ObjectId()
-
-    await repository.addResult(inserted.insertedId, resultId)
-
-    const afterAdd = await quizzes.findOne({ _id: inserted.insertedId })
-    expect(afterAdd?.results).toEqual([resultId])
-
-    await repository.removeResult(inserted.insertedId, resultId)
-
-    const afterRemove = await quizzes.findOne({ _id: inserted.insertedId })
-    expect(afterRemove?.results).toEqual([])
-  })
-
-  it('throws for invalid ids in add/remove result', async () => {
-    const ownerId = new ObjectId()
-    const quiz = createQuiz(ownerId)
-    const inserted = await quizzes.insertOne(quiz)
-
-    await expect(repository.addResult('bad-id', new ObjectId())).rejects.toBeInstanceOf(
-      InvalidObjectIdError
-    )
-    await expect(
-      repository.removeResult(inserted.insertedId, 'bad-id')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
-
-    const stored = await quizzes.findOne({ _id: inserted.insertedId })
-    expect(stored?.results).toEqual([])
-  })
-
   it('finds quizzes by user id and throws for invalid id', async () => {
     const ownerId = new ObjectId()
     const otherOwnerId = new ObjectId()

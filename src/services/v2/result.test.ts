@@ -1,8 +1,5 @@
-import { ObjectId, WithId } from 'mongodb'
+import { ObjectId } from 'mongodb'
 import { Answer } from 'models/answertypes'
-import { MultipleChoiceQuestion } from 'models/questiontypes'
-import Quiz from 'models/quiz'
-import Result from 'models/result'
 import ResultServiceV2 from './result'
 import {
   createQuizRepoMock,
@@ -12,50 +9,7 @@ import {
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
-
-function createQuestion(): MultipleChoiceQuestion {
-  return {
-    type: 'MultipleChoice',
-    text: 'Question',
-    correctAnswer: 0,
-    answers: [{ text: 'A' }, { text: 'B' }],
-  }
-}
-
-function createQuizEntity(overrides?: Partial<WithId<Quiz>>): WithId<Quiz> {
-  const quiz = new Quiz(
-    new ObjectId(),
-    'Quiz title',
-    new Date(Date.now() + 60_000).toISOString(),
-    true,
-    [createQuestion()]
-  ) as WithId<Quiz>
-  quiz._id = new ObjectId()
-  quiz.results = []
-
-  return {
-    ...quiz,
-    ...overrides,
-  }
-}
-
-function createResultEntity(
-  overrides?: Partial<WithId<Result>>
-): WithId<Result> {
-  const result = new Result(
-    new ObjectId(),
-    new ObjectId(),
-    new ObjectId(),
-    [],
-    1
-  ) as WithId<Result>
-  result._id = new ObjectId()
-
-  return {
-    ...result,
-    ...overrides,
-  }
-}
+import { createResultEntity, createQuizEntity, createQuestion } from '__tests__/helpers/create-entity'
 
 describe('ResultServiceV2', () => {
   let quizRepo: QuizRepoMock
@@ -260,11 +214,10 @@ describe('ResultServiceV2', () => {
       user: userId,
       allowMultipleResponses: false,
       expiration: new Date(Date.now() + 60_000).toISOString(),
-      results: [duplicateResultId],
       questions: [createQuestion()],
     })
     quizRepo.findById.mockResolvedValueOnce(duplicateQuiz)
-    resultRepo.findById.mockResolvedValueOnce(
+    resultRepo.findByUserAndQuizId.mockResolvedValueOnce(
       createResultEntity({ _id: duplicateResultId, user: userId, quiz: quizId })
     )
 
@@ -315,7 +268,6 @@ describe('ResultServiceV2', () => {
       showCorrectAnswers: true,
       allowMultipleResponses: true,
       questions: [createQuestion()],
-      results: [],
     })
 
     quizRepo.findById.mockResolvedValue(quiz)
@@ -336,6 +288,5 @@ describe('ResultServiceV2', () => {
       userId.toString(),
       newResultId
     )
-    expect(quizRepo.addResult).toHaveBeenCalledWith(quizId, newResultId)
   })
 })

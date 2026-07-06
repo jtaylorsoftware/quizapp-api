@@ -6,8 +6,6 @@ import { Question } from './questiontypes'
  * Representation of a Quiz document
  */
 export default class Quiz extends Model {
-  results: ObjectId[]
-
   /**
    * Creates a new Quiz instance.
    * @param user ID of owner
@@ -32,7 +30,6 @@ export default class Quiz extends Model {
   ) {
     super()
     this.user = ObjectId.isValid(user) ? user : new ObjectId()
-    this.results = []
   }
 }
 
@@ -53,7 +50,6 @@ export type QuizUploadData = Omit<
   | 'publishResults'
   | 'user'
   | 'allowedUsers'
-  | 'results'
   | 'date'
 > & {
   allowedUsers?: string[]
@@ -74,7 +70,6 @@ export type QuizForm = Omit<
   | 'showCorrectAnswers'
   | 'publishResults'
   | 'isPublic'
-  | 'results'
   | 'user'
 > & {
   // Original questions but with answers omitted
@@ -90,7 +85,7 @@ export type QuizForm = Omit<
  */
 export type QuizListing = Omit<
   Quiz,
-  'allowedUsers' | 'questions' | 'results'
+  'allowedUsers' | 'questions'
 > & {
   resultsCount: number
   questionCount: number
@@ -101,7 +96,7 @@ export type QuizListing = Omit<
  */
 export type QuizWithAllowedUsernames = Omit<
   Quiz,
-  'allowedUsers' | 'questions' | 'results'
+  'allowedUsers' | 'questions'
 > & {
   allowedUsers: string[]
   resultsCount: number
