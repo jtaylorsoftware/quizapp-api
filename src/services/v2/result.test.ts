@@ -9,7 +9,7 @@ import {
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
-import { createResultEntity, createQuizEntity, createQuestion } from '__tests__/helpers/create-entity'
+import { createResultEntity, createQuizEntity, createQuestion } from '@test-helpers/create-entity'
 
 describe('ResultServiceV2', () => {
   let quizRepo: QuizRepoMock
