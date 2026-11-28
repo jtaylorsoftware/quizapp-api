@@ -35,5 +35,12 @@ export default class DbService {
     this.quizzes = db.collection('quizzes')
     this.users = db.collection('users')
     this.results = db.collection('results')
+
+    // Support paged "by user/quiz, newest first" queries (no-op if they already exist)
+    await Promise.all([
+      this.quizzes.createIndex({ user: 1, _id: -1 }),
+      this.results.createIndex({ user: 1, _id: -1 }),
+      this.results.createIndex({ quiz: 1, _id: -1 }),
+    ])
   }
 }

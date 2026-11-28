@@ -6,6 +6,7 @@ import {
   createResultRepoMock,
   createUserRepoMock,
   QuizRepoMock,
+  pageOf,
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
@@ -37,7 +38,7 @@ describe('ResultServiceV2', () => {
       score: 1,
     })
 
-    resultRepo.findByUserId.mockResolvedValue([result])
+    resultRepo.findPageByUserId.mockResolvedValue(pageOf([result]))
     userRepo.getUsernames
       .mockResolvedValueOnce(['owner'])
       .mockResolvedValueOnce(['student'])
@@ -50,7 +51,7 @@ describe('ResultServiceV2', () => {
       })
     )
 
-    const listings = await service.getAllResultsByUserAsListing(
+    const { items: listings } = await service.getAllResultsByUserAsListing(
       userId.toString(),
       userId.toString()
     )
@@ -90,9 +91,9 @@ describe('ResultServiceV2', () => {
     quizRepo.findById.mockResolvedValueOnce(
       createQuizEntity({ _id: quizId, user: ownerId, publishResults: true })
     )
-    resultRepo.findAllByQuizId.mockResolvedValueOnce([
-      createResultEntity({ quiz: quizId, quizOwner: ownerId }),
-    ])
+    resultRepo.findPageByQuizId.mockResolvedValueOnce(
+      pageOf([createResultEntity({ quiz: quizId, quizOwner: ownerId })])
+    )
     userRepo.getUsernames
       .mockResolvedValueOnce(['owner'])
       .mockResolvedValueOnce(['student'])
@@ -105,11 +106,12 @@ describe('ResultServiceV2', () => {
       })
     )
 
-    const fullResults = await service.getAllFullResultsForQuiz(
+    const { items: fullResults, total } = await service.getAllFullResultsForQuiz(
       quizId.toString(),
       ownerId.toString()
     )
     expect(fullResults).toHaveLength(1)
+    expect(total).toEqual(1)
 
     quizRepo.findById.mockResolvedValueOnce(
       createQuizEntity({ _id: quizId, user: ownerId })
@@ -174,7 +176,7 @@ describe('ResultServiceV2', () => {
       user: userId,
     })
 
-    resultRepo.findByUserId.mockResolvedValueOnce([result])
+    resultRepo.findPageByUserId.mockResolvedValueOnce(pageOf([result]))
     userRepo.getUsernames
       .mockResolvedValueOnce(['owner'])
       .mockResolvedValueOnce(['student'])

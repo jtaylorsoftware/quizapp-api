@@ -84,21 +84,70 @@ describe('ResultRepository', () => {
     )
   })
 
-  it('finds results by user id and throws for invalid user id', async () => {
-    const user = new ObjectId()
+  it('pages results by quiz id, newest first, and throws for invalid quiz id', async () => {
+    const quiz = new ObjectId()
     const owner = new ObjectId()
+    const forQuiz = [
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), quiz, owner),
+    ]
     await results.insertMany([
-      createResult(user, new ObjectId(), owner),
-      createResult(user, new ObjectId(), owner),
+      ...forQuiz,
       createResult(new ObjectId(), new ObjectId(), owner),
     ])
+    const expectedIds = forQuiz.map((result) => result._id!.toString()).reverse()
 
-    const found = await repository.findByUserId(user)
-    expect(found).toHaveLength(2)
-
-    await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+    const first = await repository.findPageByQuizId(quiz, { limit: 2 })
+    expect(first).toMatchObject({ total: 3, page: 1, limit: 2 })
+    expect(first.items.map((result) => result._id.toString())).toEqual(
+      expectedIds.slice(0, 2)
     )
+
+    const second = await repository.findPageByQuizId(quiz, {
+      page: 2,
+      limit: 2,
+    })
+    expect(second.items.map((result) => result._id.toString())).toEqual(
+      expectedIds.slice(2)
+    )
+
+    await expect(
+      repository.findPageByQuizId('bad-id')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+  })
+
+  it('pages results by user id, newest first, and throws for invalid user id', async () => {
+    const user = new ObjectId()
+    const owner = new ObjectId()
+    const owned = [
+      createResult(user, new ObjectId(), owner),
+      createResult(user, new ObjectId(), owner),
+      createResult(user, new ObjectId(), owner),
+    ]
+    await results.insertMany([
+      ...owned,
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+    const expectedIds = owned.map((result) => result._id!.toString()).reverse()
+
+    const first = await repository.findPageByUserId(user, { limit: 2 })
+    expect(first).toMatchObject({ total: 3, page: 1, limit: 2 })
+    expect(first.items.map((result) => result._id.toString())).toEqual(
+      expectedIds.slice(0, 2)
+    )
+
+    const second = await repository.findPageByUserId(user, {
+      page: 2,
+      limit: 2,
+    })
+    expect(second.items.map((result) => result._id.toString())).toEqual(
+      expectedIds.slice(2)
+    )
+
+    await expect(
+      repository.findPageByUserId('bad-id')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
   })
 
   it('deletes results by user id', async () => {

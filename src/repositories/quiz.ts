@@ -4,6 +4,7 @@ import DbService from 'services/db'
 import Quiz from 'models/quiz'
 import Repository from './repository'
 import { toObjectId } from './objectid'
+import { findPage, Page, PageOptions } from './paging'
 
 /**
  * Abstraction layer for quiz data access.
@@ -24,6 +25,19 @@ export abstract class IQuizRepository {
    * equal to this value will be returned.
    */
   abstract findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]>
+
+  /**
+   * Gets one page of quizzes created by the user with `_id` equal to `user`,
+   * newest first.
+   *
+   * @param user id of the user to search by - quizzes with a `user` field
+   * equal to this value will be returned.
+   * @param opts page number and size
+   */
+  abstract findPageByUserId(
+    user: string | ObjectId,
+    opts?: PageOptions
+  ): Promise<Page<WithId<Quiz>>>
 
   /**
    * Deletes all quizzes created by the user with `_id` equal to `user`.
@@ -68,9 +82,15 @@ export default class QuizRepository extends IQuizRepository {
 
   async findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]> {
     const userId = toObjectId(user)
-
-    // TODO paging
     return this.collection.find({ user: userId }).toArray()
+  }
+
+  async findPageByUserId(
+    user: string | ObjectId,
+    opts?: PageOptions
+  ): Promise<Page<WithId<Quiz>>> {
+    const userId = toObjectId(user)
+    return findPage(this.collection, { user: userId }, opts)
   }
 
   async deleteByUserId(user: string | ObjectId): Promise<number> {

@@ -94,6 +94,24 @@ describe('/api/v2/results', () => {
       expect(res.body.results).toHaveLength(1)
     })
 
+    it('if userId is not part of query, returns the requested page with paging info', async () => {
+      const getPage = (qs: string) =>
+        request(app)
+          .get(`/api/v2/results?quiz=${quizIds[0]}&${qs}`)
+          .set('x-auth-token', token)
+
+      // The first teacherA quiz has one result
+      let res = await getPage('page=1&limit=1').expect(200)
+      expect(res.body).toMatchObject({ total: 1, page: 1, limit: 1 })
+      expect(res.body.results).toHaveLength(1)
+
+      res = await getPage('page=2&limit=1').expect(200)
+      expect(res.body).toMatchObject({ results: [], total: 1, page: 2 })
+
+      res = await getPage('limit=101').expect(400)
+      expect(res.body.errors[0].field).toEqual('limit')
+    })
+
     it('if userId is in the query, returns just the result for the user', async () => {
       // @ts-ignore
       let res = await get(

@@ -4,6 +4,7 @@ import DbService from 'services/db'
 import Result from 'models/result'
 import Repository from './repository'
 import { toObjectId, toObjectIds } from './objectid'
+import { findPage, Page, PageOptions } from './paging'
 
 /**
  * Abstraction layer for result data access.
@@ -39,12 +40,27 @@ export abstract class IResultRepository {
   abstract findAllByQuizId(quizId: string | ObjectId): Promise<Result[]>
 
   /**
-   * Gets all quiz results for the user with `_id` equal to `user`.
+   * Gets one page of quiz results with the given quiz id, newest first.
+   * @param quizId Id of quiz that the results are for
+   * @param opts page number and size
+   */
+  abstract findPageByQuizId(
+    quizId: string | ObjectId,
+    opts?: PageOptions
+  ): Promise<Page<WithId<Result>>>
+
+  /**
+   * Gets one page of quiz results for the user with `_id` equal to `user`,
+   * newest first.
    *
    * @param user id of the user to search by - results with a `user` field
    * equal to this value will be returned.
+   * @param opts page number and size
    */
-  abstract findByUserId(user: string | ObjectId): Promise<WithId<Result>[]>
+  abstract findPageByUserId(
+    user: string | ObjectId,
+    opts?: PageOptions
+  ): Promise<Page<WithId<Result>>>
 
   /**
    * Deletes all quiz results for the user with `_id` equal to `user`.
@@ -131,11 +147,20 @@ export default class ResultRepository extends IResultRepository {
       .toArray()
   }
 
-  async findByUserId(user: string | ObjectId): Promise<WithId<Result>[]> {
-    const userId = toObjectId(user)
+  async findPageByQuizId(
+    quizId: string | ObjectId,
+    opts?: PageOptions
+  ): Promise<Page<WithId<Result>>> {
+    const resolvedQuizId = toObjectId(quizId)
+    return findPage(this.collection, { quiz: resolvedQuizId }, opts)
+  }
 
-    // TODO paging
-    return this.collection.find({ user: userId }).toArray()
+  async findPageByUserId(
+    user: string | ObjectId,
+    opts?: PageOptions
+  ): Promise<Page<WithId<Result>>> {
+    const userId = toObjectId(user)
+    return findPage(this.collection, { user: userId }, opts)
   }
 
   async deleteByUserId(user: string | ObjectId): Promise<number> {

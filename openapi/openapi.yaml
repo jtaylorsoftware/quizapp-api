@@ -25,6 +25,25 @@ components:
         enum: [listing, full]
         default: listing
       required: false
+    Page:
+      name: page
+      in: query
+      description: 1-based page number. Items are ordered newest first.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      required: false
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of items per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      required: false
 
   responses:
     AuthToken:
@@ -562,21 +581,37 @@ paths:
       tags: [users]
       parameters:
         - $ref: '#/components/parameters/ResponseFormat'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       security:
         - BearerToken: []
       responses:
         '200':
           description: |
-            A list of quizzes in the specified format. It may be empty
-            if the user hasn't created any quizzes.
+            One page of quizzes in the specified format, newest first.
+            `items` may be empty if the user has no quizzes or the page is
+            past the end.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  oneOf:
-                    - $ref: '#/components/schemas/QuizListing'
-                    - $ref: '#/components/schemas/Quiz'
+                type: object
+                required: [items, total, page, limit]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      oneOf:
+                        - $ref: '#/components/schemas/QuizListing'
+                        - $ref: '#/components/schemas/Quiz'
+                  total:
+                    type: integer
+                    description: Total number of quizzes across all pages.
+                  page:
+                    type: integer
+                    description: 1-based page number of this page.
+                  limit:
+                    type: integer
+                    description: Maximum items per page used for this request.
         '400':
           description: One or more query parameter(s) is invalid.
           content:
@@ -596,21 +631,37 @@ paths:
       tags: [users]
       parameters:
         - $ref: '#/components/parameters/ResponseFormat'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       security:
         - BearerToken: []
       responses:
         '200':
           description: |
-            A list of quizzes in the specified format. It may be empty
-            if the user hasn't created any quizzes.
+            One page of results in the specified format, newest first.
+            `items` may be empty if the user has no results or the page is
+            past the end.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  oneOf:
-                    - $ref: '#/components/schemas/ResultListing'
-                    - $ref: '#/components/schemas/Result'
+                type: object
+                required: [items, total, page, limit]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      oneOf:
+                        - $ref: '#/components/schemas/ResultListing'
+                        - $ref: '#/components/schemas/Result'
+                  total:
+                    type: integer
+                    description: Total number of results across all pages.
+                  page:
+                    type: integer
+                    description: 1-based page number of this page.
+                  limit:
+                    type: integer
+                    description: Maximum items per page used for this request.
         '400':
           description: One or more query parameter(s) is invalid.
           content:
@@ -846,7 +897,7 @@ paths:
                   errors:
                     - field: 'questions'
                       message: 'Cannot change correctAnswers or number of questions'
-  /api/v2/results/{id}:
+  /api/v2/results/:
     get:
       tags: [results]
       security:
@@ -858,11 +909,6 @@ paths:
         submitter or created the quiz.
       parameters:
         - $ref: '#/components/parameters/ResponseFormat'
-        - in: path
-          name: id
-          schema:
-            $ref: '#/components/schemas/ObjectId'
-          required: true
         - in: query
           name: quiz
           schema:
@@ -874,24 +920,44 @@ paths:
           schema:
             $ref: '#/components/schemas/ObjectId'
           required: false
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: The result(s) in the specified format.
+          description: |
+            The result(s) in the specified format. Without `user`, one page of
+            all results for the quiz, newest first (`page` and `limit` apply).
+            With `user`, that user's single result.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  oneOf:
-                    - $ref: '#/components/schemas/ResultListing'
-                    - $ref: '#/components/schemas/Result'
+                oneOf:
+                  - type: object
+                    required: [results, total, page, limit]
+                    properties:
+                      results:
+                        type: array
+                        items:
+                          oneOf:
+                            - $ref: '#/components/schemas/ResultListing'
+                            - $ref: '#/components/schemas/Result'
+                      total:
+                        type: integer
+                        description: Total number of results for the quiz across all pages.
+                      page:
+                        type: integer
+                        description: 1-based page number of this page.
+                      limit:
+                        type: integer
+                        description: Maximum items per page used for this request.
+                  - $ref: '#/components/schemas/ResultListing'
+                  - $ref: '#/components/schemas/Result'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           description: The response doesn't belong to this user, or they're not the quiz owner.
         '404':
           description: The results or quiz don't exist.
-  /api/v2/results/:
     post:
       tags: [results]
       security:

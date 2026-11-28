@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import { query } from 'express-validator'
 
 import authenticate from 'middleware/auth'
+import { getPageOptions, pagingValidators } from 'middleware/validation/paging'
 import resolveErrors from 'middleware/validation/resolve-errors-v2'
 import * as validators from 'middleware/validation/result'
 
@@ -10,6 +11,7 @@ import { Controller, Get, Post } from 'express-di'
 import { formatErrorResponse } from 'errors/response'
 import { ResultType } from 'models/result'
 import ResultServiceV2 from 'services/v2/result'
+import { Page } from 'repositories/paging'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
 @Controller({
@@ -28,6 +30,8 @@ export default class ResultControllerV2 {
       .optional(),
     query('quiz', 'Quiz id is required').exists(),
     query('user').exists().optional(),
+    // Only used when listing all results for a quiz (no `user` query)
+    ...pagingValidators,
     resolveErrors,
   ])
   async getResult(req: Request, res: Response) {
@@ -44,20 +48,25 @@ export default class ResultControllerV2 {
     }
 
     if (!queryUser) {
-      // No user specified in query, so return all for quiz if user owns quiz
-      let results: ResultType<'full'>[] | ResultType<'listing'>[] // must be list of same type
+      // No user specified in query, so return a page of all results for quiz if user owns quiz
+      const pageOptions = getPageOptions(req)
+      let page: Page<ResultType<'full'>> | Page<ResultType<'listing'>> // must be list of same type
       if (!format || format === 'full') {
-        results = await this.resultService.getAllFullResultsForQuiz(
+        page = await this.resultService.getAllFullResultsForQuiz(
           quizId,
-          requestUser
+          requestUser,
+          pageOptions
         )
       } else {
-        results = await this.resultService.getAllResultListingForQuiz(
+        page = await this.resultService.getAllResultListingForQuiz(
           quizId,
-          requestUser
+          requestUser,
+          pageOptions
         )
       }
-      return res.json({ results })
+      // Keep the list under `results` so existing clients still work
+      const { items, ...pageInfo } = page
+      return res.json({ results: items, ...pageInfo })
     }
 
     // User and quiz both specified, so return a single result for that user

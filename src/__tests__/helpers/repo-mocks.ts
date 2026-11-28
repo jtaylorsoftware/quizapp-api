@@ -1,6 +1,7 @@
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { IUserRepository } from 'repositories/user'
+import { Page } from 'repositories/paging'
 
 export type QuizRepoMock = jest.Mocked<IQuizRepository>
 export type ResultRepoMock = jest.Mocked<IResultRepository>
@@ -13,6 +14,7 @@ export function createQuizRepoMock(): QuizRepoMock {
     update: jest.fn(),
     delete: jest.fn(),
     findByUserId: jest.fn(),
+    findPageByUserId: jest.fn(),
     deleteByUserId: jest.fn(),
   }
 }
@@ -25,7 +27,8 @@ export function createResultRepoMock(): ResultRepoMock {
     findByUserAndQuizId: jest.fn(),
     getResultCountForQuiz: jest.fn(),
     findAllByQuizId: jest.fn(),
-    findByUserId: jest.fn(),
+    findPageByQuizId: jest.fn(),
+    findPageByUserId: jest.fn(),
     deleteByUserId: jest.fn(),
     deleteByQuizId: jest.fn(),
     deleteIfQuizIdIn: jest.fn(),
@@ -44,4 +47,10 @@ export function createUserRepoMock(): UserRepoMock {
     updateEmail: jest.fn(),
     updatePassword: jest.fn(),
   }
+}
+/**
+ * Wraps `items` in a single {@link Page} for mocking paged repository methods.
+ */
+export function pageOf<T>(items: T[]): Page<T> {
+  return { items, total: items.length, page: 1, limit: 20 }
 }

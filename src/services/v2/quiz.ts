@@ -9,6 +9,7 @@ import Quiz, {
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { IUserRepository } from 'repositories/user'
+import { Page, PageOptions } from 'repositories/paging'
 
 import { Service } from 'express-di'
 import { isValidExpiration } from 'middleware/validation/quiz'
@@ -34,34 +35,39 @@ export default class QuizServiceV2 {
   ) {}
 
   /**
-   * Gets all {@link Quiz quizzes} created by `userId` as listings format.
+   * Gets one page of {@link Quiz quizzes} created by `userId` as listings format,
+   * newest first.
    *
-   * @return A list of quizzes created by the user.
+   * @return A page of quizzes created by the user.
    */
-  async getQuizzesByUserAsListing(userId: string): Promise<QuizListing[]> {
-    return Promise.all(
-      (await this.quizRepo.findByUserId(userId)).map(
-        this.convertQuizToListing,
-        this
-      )
-    )
+  async getQuizzesByUserAsListing(
+    userId: string,
+    opts?: PageOptions
+  ): Promise<Page<QuizListing>> {
+    const page = await this.quizRepo.findPageByUserId(userId, opts)
+    return {
+      ...page,
+      items: await Promise.all(
+        page.items.map(this.convertQuizToListing, this)
+      ),
+    }
   }
 
   /**
-   * Gets all {@link Quiz quizzes} created by `userId` in full format but
-   * with `allowedUser` ids converted to usernames.
+   * Gets one page of {@link Quiz quizzes} created by `userId` in full format but
+   * with `allowedUser` ids converted to usernames, newest first.
    *
-   * @return A list of quizzes created by the user.
+   * @return A page of quizzes created by the user.
    */
   async getFullQuizzesByUser(
-    userId: string
-  ): Promise<QuizWithAllowedUsernames[]> {
-    return Promise.all(
-      (await this.quizRepo.findByUserId(userId)).map(
-        this.convertToFullQuiz,
-        this
-      )
-    )
+    userId: string,
+    opts?: PageOptions
+  ): Promise<Page<QuizWithAllowedUsernames>> {
+    const page = await this.quizRepo.findPageByUserId(userId, opts)
+    return {
+      ...page,
+      items: await Promise.all(page.items.map(this.convertToFullQuiz, this)),
+    }
   }
 
   /**

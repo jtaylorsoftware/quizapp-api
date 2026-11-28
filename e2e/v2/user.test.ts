@@ -289,12 +289,12 @@ describe('/api/v2/users', () => {
         }
 
         let res = await get(token).expect(200)
-        expect(res.body).toHaveLength(teacherAQuizzes.length)
-        res.body.forEach(expectQuizIsFull)
+        expect(res.body.items).toHaveLength(teacherAQuizzes.length)
+        res.body.items.forEach(expectQuizIsFull)
 
         res = await get(token, 'full').expect(200)
-        expect(res.body).toHaveLength(teacherAQuizzes.length)
-        res.body.forEach(expectQuizIsFull)
+        expect(res.body.items).toHaveLength(teacherAQuizzes.length)
+        res.body.items.forEach(expectQuizIsFull)
       })
 
       it('if format=listing returns status 200 and listings', async () => {
@@ -305,8 +305,44 @@ describe('/api/v2/users', () => {
         }
 
         const res = await get(token, 'listing').expect(200)
-        expect(res.body).toHaveLength(teacherAQuizzes.length)
-        res.body.forEach(expectQuizIsListing)
+        expect(res.body.items).toHaveLength(teacherAQuizzes.length)
+        res.body.items.forEach(expectQuizIsListing)
+      })
+
+      it('returns the requested page with paging info', async () => {
+        const getPage = (page: number) =>
+          request(app)
+            .get(`/api/v2/users/me/quizzes?format=listing&limit=1&page=${page}`)
+            .set('x-auth-token', token)
+            .expect(200)
+
+        const first = await getPage(1)
+        expect(first.body).toMatchObject({
+          total: teacherAQuizzes.length,
+          page: 1,
+          limit: 1,
+        })
+        expect(first.body.items).toHaveLength(1)
+
+        const second = await getPage(2)
+        expect(second.body.items).toHaveLength(1)
+        expect(second.body.items[0]._id).not.toEqual(first.body.items[0]._id)
+
+        const pastEnd = await getPage(teacherAQuizzes.length + 1)
+        expect(pastEnd.body.items).toHaveLength(0)
+      })
+
+      it.each([
+        ['page', 'page=0'],
+        ['page', 'page=abc'],
+        ['limit', 'limit=0'],
+        ['limit', 'limit=101'],
+      ])('if %s query is invalid (%s) returns status 400', async (field, qs) => {
+        const res = await request(app)
+          .get(`/api/v2/users/me/quizzes?${qs}`)
+          .set('x-auth-token', token)
+          .expect(400)
+        expect(res.body.errors[0].field).toEqual(field)
       })
     })
 
@@ -348,12 +384,12 @@ describe('/api/v2/users', () => {
         }
 
         let res = await get(token).expect(200)
-        expect(res.body).toHaveLength(1)
-        res.body.forEach(expectFullResult)
+        expect(res.body.items).toHaveLength(1)
+        res.body.items.forEach(expectFullResult)
 
         res = await get(token, 'full').expect(200)
-        expect(res.body).toHaveLength(1)
-        res.body.forEach(expectFullResult)
+        expect(res.body.items).toHaveLength(1)
+        res.body.items.forEach(expectFullResult)
       })
 
       it('returns status 200 and results without answers or score for full format when quiz results are not published', async () => {
@@ -368,12 +404,12 @@ describe('/api/v2/users', () => {
         }
 
         let res = await get(testToken).expect(200)
-        expect(res.body).toHaveLength(1)
-        res.body.forEach(expectFullResult)
+        expect(res.body.items).toHaveLength(1)
+        res.body.items.forEach(expectFullResult)
 
         res = await get(testToken, 'full').expect(200)
-        expect(res.body).toHaveLength(1)
-        res.body.forEach(expectFullResult)
+        expect(res.body.items).toHaveLength(1)
+        res.body.items.forEach(expectFullResult)
       })
 
       it('if format=listing returns status 200 and listings', async () => {
@@ -383,8 +419,8 @@ describe('/api/v2/users', () => {
         }
 
         const res = await get(token, 'listing').expect(200)
-        expect(res.body).toHaveLength(1)
-        res.body.forEach(expectResultListing)
+        expect(res.body.items).toHaveLength(1)
+        res.body.items.forEach(expectResultListing)
       })
 
       it('returns status 200 and listings with no score when quiz results are not published', async () => {
@@ -400,8 +436,8 @@ describe('/api/v2/users', () => {
         }
 
         const res = await get(testToken, 'listing').expect(200)
-        expect(res.body).toHaveLength(1)
-        res.body.forEach(expectResultListing)
+        expect(res.body.items).toHaveLength(1)
+        res.body.items.forEach(expectResultListing)
       })
     })
   })

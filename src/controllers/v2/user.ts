@@ -2,6 +2,7 @@ import { Request, Response } from 'express'
 import { check, query } from 'express-validator'
 
 import authenticate from 'middleware/auth'
+import { getPageOptions, pagingValidators } from 'middleware/validation/paging'
 import resolveErrors from 'middleware/validation/resolve-errors-v2'
 import * as validators from 'middleware/validation/user'
 
@@ -13,6 +14,7 @@ import QuizServiceV2 from 'services/v2/quiz'
 import ResultServiceV2 from 'services/v2/result'
 import UserServiceV2, { UserRegistrationData } from 'services/v2/user'
 import { ALLOWED_ROLES_ANY } from 'models/user'
+import { Page } from 'repositories/paging'
 
 type UserParams = {
   id: string
@@ -49,16 +51,21 @@ export default class UserControllerV2 {
     query('format', 'Valid formats: listing, full')
       .custom((format) => format === 'listing' || format === 'full')
       .optional(),
+    ...pagingValidators,
     resolveErrors,
   ])
   async getUsersQuizzes(req: Request, res: Response) {
     const { format } = req.query
     const { id: userId } = req.user!
-    let quizzes: QuizType<'full'>[] | QuizType<'listing'>[] // list must be all same type
+    const pageOptions = getPageOptions(req)
+    let quizzes: Page<QuizType<'full'>> | Page<QuizType<'listing'>> // list must be all same type
     if (!format || format === 'full') {
-      quizzes = await this.quizService.getFullQuizzesByUser(userId)
+      quizzes = await this.quizService.getFullQuizzesByUser(userId, pageOptions)
     } else {
-      quizzes = await this.quizService.getQuizzesByUserAsListing(userId)
+      quizzes = await this.quizService.getQuizzesByUserAsListing(
+        userId,
+        pageOptions
+      )
     }
     return res.json(quizzes)
   }
@@ -71,22 +78,26 @@ export default class UserControllerV2 {
     query('format', 'Valid formats: listing, full')
       .custom((format) => format === 'listing' || format === 'full')
       .optional(),
+    ...pagingValidators,
     resolveErrors,
   ])
   async getUsersResults(req: Request, res: Response) {
     const { format } = req.query
     const { id: userId } = req.user!
     const requestUser = userId
-    let results: ResultType<'full'>[] | ResultType<'listing'>[] // list must be all same type
+    const pageOptions = getPageOptions(req)
+    let results: Page<ResultType<'full'>> | Page<ResultType<'listing'>> // list must be all same type
     if (!format || format === 'full') {
       results = await this.resultService.getAllResultsByUserAsFull(
         userId,
-        requestUser
+        requestUser,
+        pageOptions
       )
     } else {
       results = await this.resultService.getAllResultsByUserAsListing(
         userId,
-        requestUser
+        requestUser,
+        pageOptions
       )
     }
     return res.json(results)

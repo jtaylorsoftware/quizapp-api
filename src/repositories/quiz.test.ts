@@ -69,6 +69,70 @@ describe('QuizRepository', () => {
     )
   })
 
+  it('pages quizzes by user id, newest first, with total count', async () => {
+    const ownerId = new ObjectId()
+    const owned = Array.from({ length: 5 }, () => createQuiz(ownerId))
+    await quizzes.insertMany([...owned, createQuiz(new ObjectId())])
+    // ObjectIds are created in insertion order; newest first is the reverse
+    const expectedIds = owned.map((quiz) => quiz._id!.toString()).reverse()
+
+    const first = await repository.findPageByUserId(ownerId, {
+      page: 1,
+      limit: 2,
+    })
+    expect(first).toMatchObject({ total: 5, page: 1, limit: 2 })
+    expect(first.items.map((quiz) => quiz._id.toString())).toEqual(
+      expectedIds.slice(0, 2)
+    )
+
+    const second = await repository.findPageByUserId(ownerId, {
+      page: 2,
+      limit: 2,
+    })
+    expect(second.items.map((quiz) => quiz._id.toString())).toEqual(
+      expectedIds.slice(2, 4)
+    )
+
+    const last = await repository.findPageByUserId(ownerId, {
+      page: 3,
+      limit: 2,
+    })
+    expect(last.items.map((quiz) => quiz._id.toString())).toEqual(
+      expectedIds.slice(4)
+    )
+
+    const pastEnd = await repository.findPageByUserId(ownerId, {
+      page: 4,
+      limit: 2,
+    })
+    expect(pastEnd).toMatchObject({ items: [], total: 5 })
+  })
+
+  it('returns an empty page with zero total when the user has no quizzes', async () => {
+    await quizzes.insertOne(createQuiz(new ObjectId()))
+
+    const page = await repository.findPageByUserId(new ObjectId())
+    expect(page).toEqual({ items: [], total: 0, page: 1, limit: 20 })
+  })
+
+  it('defaults and clamps page options', async () => {
+    const ownerId = new ObjectId()
+    await quizzes.insertMany([createQuiz(ownerId), createQuiz(ownerId)])
+
+    const page = await repository.findPageByUserId(ownerId, {
+      page: 0,
+      limit: 1000,
+    })
+    expect(page).toMatchObject({ page: 1, limit: 100, total: 2 })
+    expect(page.items).toHaveLength(2)
+  })
+
+  it('throws for invalid id in findPageByUserId', async () => {
+    await expect(
+      repository.findPageByUserId('bad-id')
+    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+  })
+
   it('deletes quizzes by user id and returns deleted count', async () => {
     const ownerId = new ObjectId()
     const otherOwnerId = new ObjectId()

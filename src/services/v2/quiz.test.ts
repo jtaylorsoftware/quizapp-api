@@ -8,6 +8,7 @@ import {
   createResultRepoMock,
   createUserRepoMock,
   QuizRepoMock,
+  pageOf,
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
@@ -46,13 +47,14 @@ describe('QuizServiceV2', () => {
         questions: [createQuestion(), createQuestion()],
       }),
     ]
-    quizRepo.findByUserId.mockResolvedValue(quizzes)
+    quizRepo.findPageByUserId.mockResolvedValue(pageOf(quizzes))
     resultRepo.getResultCountForQuiz.mockResolvedValue(1)
 
-    const listings = await service.getQuizzesByUserAsListing(
+    const { items: listings, total } = await service.getQuizzesByUserAsListing(
       new ObjectId().toString()
     )
 
+    expect(total).toEqual(1)
     expect(listings).toHaveLength(1)
     expect(listings[0]).toMatchObject({
       title: quizzes[0].title,
@@ -70,11 +72,13 @@ describe('QuizServiceV2', () => {
       questions: [createQuestion(), createQuestion()],
     })
 
-    quizRepo.findByUserId.mockResolvedValue([quiz])
+    quizRepo.findPageByUserId.mockResolvedValue(pageOf([quiz]))
     userRepo.getUsernames.mockResolvedValue(['u1', 'u2'])
     resultRepo.getResultCountForQuiz.mockResolvedValue(1)
 
-    const full = await service.getFullQuizzesByUser(new ObjectId().toString())
+    const { items: full } = await service.getFullQuizzesByUser(
+      new ObjectId().toString()
+    )
 
     expect(full).toHaveLength(1)
     expect(full[0].allowedUsers).toEqual(['u1', 'u2'])

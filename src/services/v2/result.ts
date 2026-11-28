@@ -18,6 +18,7 @@ import { ObjectId, WithId } from 'mongodb'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { IUserRepository } from 'repositories/user'
+import { Page, PageOptions } from 'repositories/paging'
 import {
   NotFoundError,
   PermissionError,
@@ -38,19 +39,19 @@ export default class ResultServiceV2 {
   ) {}
 
   /**
-   * Gets all {@link Result quiz results} for the user with id `userId`.
+   * Gets one page of {@link Result quiz results} for the user with id `userId`,
+   * newest first.
    *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   *
-   * @return A list of quiz results for the user.
+   * @return A page of quiz results for the user.
    */
   async getAllResultsByUserAsListing(
     userId: string,
-    requestUserId: string
-  ): Promise<ResultType<'listing'>[]> {
-    const results = await this.resultRepo.findByUserId(userId)
-    return Promise.all(
-      results
+    requestUserId: string,
+    opts?: PageOptions
+  ): Promise<Page<ResultType<'listing'>>> {
+    const page = await this.resultRepo.findPageByUserId(userId, opts)
+    const items = await Promise.all(
+      page.items
         .filter((result) => this.canUserViewResult(requestUserId, result))
         .map(async (result) => {
           const extras = await this.getExtrasForResult(result)
@@ -77,22 +78,23 @@ export default class ResultServiceV2 {
           }
         })
     )
+    return { ...page, items }
   }
 
   /**
-   * Gets all {@link Result quiz results} for the user with id `userId`.
+   * Gets one page of {@link Result quiz results} for the user with id `userId`,
+   * newest first.
    *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
-   *
-   * @return A list of quiz results for the user.
+   * @return A page of quiz results for the user.
    */
   async getAllResultsByUserAsFull(
     userId: string,
-    requestUserId: string
-  ): Promise<ResultType<'full'>[]> {
-    const results = await this.resultRepo.findByUserId(userId)
-    return Promise.all(
-      results
+    requestUserId: string,
+    opts?: PageOptions
+  ): Promise<Page<ResultType<'full'>>> {
+    const page = await this.resultRepo.findPageByUserId(userId, opts)
+    const items = await Promise.all(
+      page.items
         .filter((result) => this.canUserViewResult(requestUserId, result))
         .map(async (result) => {
           const extras = await this.getExtrasForResult(result)
@@ -118,6 +120,7 @@ export default class ResultServiceV2 {
           }
         })
     )
+    return { ...page, items }
   }
 
   private async getExtrasForResult(result: Result): Promise<ResultExtras> {
@@ -231,14 +234,15 @@ export default class ResultServiceV2 {
   }
 
   /**
-   * Gets all full quiz results for a quiz with the given id.
+   * Gets one page of full quiz results for a quiz with the given id, newest first.
    *
    * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
    */
   async getAllFullResultsForQuiz(
     quizId: string,
-    requestUserId: string
-  ): Promise<ResultWithExtras[]> {
+    requestUserId: string,
+    opts?: PageOptions
+  ): Promise<Page<ResultWithExtras>> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new NotFoundError('Quiz could not be found')
@@ -251,9 +255,9 @@ export default class ResultServiceV2 {
       )
     }
 
-    const results = await this.resultRepo.findAllByQuizId(quizId)
-    return Promise.all(
-      results.map(async (result) => {
+    const page = await this.resultRepo.findPageByQuizId(quizId, opts)
+    const items = await Promise.all(
+      page.items.map(async (result) => {
         const extras = await this.getExtrasForResult(result)
         return {
           ...result,
@@ -261,16 +265,18 @@ export default class ResultServiceV2 {
         }
       })
     )
+    return { ...page, items }
   }
 
   /**
-   * Gets all quiz result listings for a quiz with the given id.
+   * Gets one page of quiz result listings for a quiz with the given id, newest first.
    * @throws ServiceError(403) If `requestUser` has insufficient permission to view the results.
    */
   async getAllResultListingForQuiz(
     quizId: string,
-    requestUserId: string
-  ): Promise<ResultListing[]> {
+    requestUserId: string,
+    opts?: PageOptions
+  ): Promise<Page<ResultListing>> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new NotFoundError('Quiz could not be found')
@@ -283,9 +289,9 @@ export default class ResultServiceV2 {
       )
     }
 
-    const results = await this.resultRepo.findAllByQuizId(quizId)
-    return Promise.all(
-      results.map(async (result) => {
+    const page = await this.resultRepo.findPageByQuizId(quizId, opts)
+    const items = await Promise.all(
+      page.items.map(async (result) => {
         const extras = await this.getExtrasForResult(result)
         const { answers, ...listing } = result
         return {
@@ -294,6 +300,7 @@ export default class ResultServiceV2 {
         }
       })
     )
+    return { ...page, items }
   }
 
   private canUserViewResult(
