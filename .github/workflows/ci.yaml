@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  test_and_build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Replaces CircleCI docker_layer_caching with the GitHub Actions cache
+      - name: Build test Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: test
+          tags: quizapp-api:test
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run tests with docker compose
+        run: docker compose -f docker-compose.test.yaml up --no-build --abort-on-container-exit --exit-code-from api
+
+      - name: Build prod Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: prod
+          tags: quizapp-api:prod
+          outputs: type=docker,dest=${{ runner.temp }}/prod.tar
+          cache-from: type=gha
+
+      - name: Upload prod image
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-image
+          path: ${{ runner.temp }}/prod.tar
+          retention-days: 1
+
+  push_ghcr:
+    needs: test_and_build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Download prod image
+        uses: actions/download-artifact@v4
+        with:
+          name: prod-image
+          path: ${{ runner.temp }}
+
+      - name: Load prod image
+        run: docker load -i ${{ runner.temp }}/prod.tar
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push to GHCR
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+          docker tag quizapp-api:prod "$IMAGE"
+          docker push "$IMAGE"
