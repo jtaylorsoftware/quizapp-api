@@ -8,16 +8,16 @@ import Quiz from 'models/quiz'
 
 import moment from 'moment'
 import { MultipleChoiceQuestion } from 'models/questiontypes'
-import { ValidationError } from 'services/v2/errors'
+import { ValidationError } from 'services/errors'
 import {
   teacherA,
   studentB,
   loadTestData,
   clearTestData,
   teacherB,
-} from '../data'
+} from './data'
 
-describe('/api/v2/quizzes', () => {
+describe('/api/v3/quizzes', () => {
   let dbClient: mongo.MongoClient
   let app: express.Express
 
@@ -43,7 +43,7 @@ describe('/api/v2/quizzes', () => {
 
     const get = (id: string, token?: string, format?: string) => {
       const url =
-        `/api/v2/quizzes/${id}` + (format != null ? `?format=${format}` : '')
+        `/api/v3/quizzes/${id}` + (format != null ? `?format=${format}` : '')
       return request(app)
         .get(url)
         .set('x-auth-token', token ?? '')
@@ -51,7 +51,7 @@ describe('/api/v2/quizzes', () => {
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -62,7 +62,7 @@ describe('/api/v2/quizzes', () => {
 
     it('if user does not own quiz returns status 403', async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username: studentB.username, password })
       let { token } = res.body
 
@@ -110,7 +110,7 @@ describe('/api/v2/quizzes', () => {
 
     describe('/form', () => {
       const get = (id: string, token?: string) => {
-        const url = `/api/v2/quizzes/${id}/form`
+        const url = `/api/v3/quizzes/${id}/form`
         return request(app)
           .get(url)
           .set('x-auth-token', token ?? '')
@@ -144,7 +144,7 @@ describe('/api/v2/quizzes', () => {
 
       it('if quiz is public returns the quiz form for any user', async () => {
         let res = await request(app)
-          .post('/api/v2/users/auth')
+          .post('/api/v3/users/auth')
           .send({ username: studentB.username, password })
 
         let { token } = res.body
@@ -156,7 +156,7 @@ describe('/api/v2/quizzes', () => {
 
       it('if user is in allowedUsers list of private quiz returns the quiz form', async () => {
         let res = await request(app)
-          .post('/api/v2/users/auth')
+          .post('/api/v3/users/auth')
           .send({ username: studentB.username, password })
 
         let { token } = res.body
@@ -175,13 +175,13 @@ describe('/api/v2/quizzes', () => {
 
     const post = (token?: string) => {
       return request(app)
-        .post('/api/v2/quizzes/')
+        .post('/api/v3/quizzes/')
         .set('x-auth-token', token ?? '')
     }
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -328,13 +328,13 @@ describe('/api/v2/quizzes', () => {
 
     const put = (id: string, token?: string) => {
       return request(app)
-        .put(`/api/v2/quizzes/${id}/edit`)
+        .put(`/api/v3/quizzes/${id}/edit`)
         .set('x-auth-token', token ?? '')
     }
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -350,7 +350,7 @@ describe('/api/v2/quizzes', () => {
     it('if user does not own quiz returns status 403', async () => {
       // Authenticate as a user that does not own the quiz (teacherB owns the quiz)
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username: teacherA.username, password })
 
       let { token } = res.body
@@ -513,13 +513,13 @@ describe('/api/v2/quizzes', () => {
 
     const deleteQuiz = (id: string, token?: string) => {
       return request(app)
-        .delete(`/api/v2/quizzes/${id}`)
+        .delete(`/api/v3/quizzes/${id}`)
         .set('x-auth-token', token ?? '')
     }
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -539,7 +539,7 @@ describe('/api/v2/quizzes', () => {
     it('if user does not own quiz returns error 403', async () => {
       // Authenticate as a user that does not own the quiz (teacherB owns the quiz)
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username: teacherA.username, password })
 
       let { token } = res.body

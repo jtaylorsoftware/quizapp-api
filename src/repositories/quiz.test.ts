@@ -1,5 +1,4 @@
 import { Collection, ObjectId } from 'mongodb'
-import type DbService from 'services/db'
 import Quiz from 'models/quiz'
 import { MultipleChoiceQuestion } from 'models/questiontypes'
 import QuizRepository from './quiz'
@@ -26,12 +25,7 @@ describe('QuizRepository', () => {
 
   beforeEach(async () => {
     await quizzes.deleteMany({})
-    const dbServiceLike: Pick<DbService, 'quizzes'> = {
-      quizzes,
-    }
-
-    repository = new QuizRepository(dbServiceLike as DbService)
-    repository.onInit()
+    repository = new QuizRepository(quizzes)
   })
 
   function createQuiz(ownerId: ObjectId): Quiz {
@@ -128,9 +122,9 @@ describe('QuizRepository', () => {
   })
 
   it('throws for invalid id in findPageByUserId', async () => {
-    await expect(
-      repository.findPageByUserId('bad-id')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    await expect(repository.findPageByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 
   it('deletes quizzes by user id and returns deleted count', async () => {

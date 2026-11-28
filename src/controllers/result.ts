@@ -1,45 +1,24 @@
 import { Request, Response } from 'express'
-import { query } from 'express-validator'
 
-import authenticate from 'middleware/auth'
-import { getPageOptions, pagingValidators } from 'middleware/validation/paging'
-import resolveErrors from 'middleware/validation/resolve-errors-v2'
-import * as validators from 'middleware/validation/result'
-
-import { Controller, Get, Post } from 'express-di'
+import { getPageOptions } from 'middleware/validation/paging'
 
 import { formatErrorResponse } from 'errors/response'
-import { IdResponse } from 'dto/v2/common'
+import { IdResponse } from 'dto/common'
 import {
   ResultListingResponse,
   ResultResponse,
   SubmitResultRequest,
-} from 'dto/v2/result'
-import ResultServiceV2 from 'services/v2/result'
+} from 'dto/result'
+import ResultService from 'services/result'
 import { Page } from 'repositories/paging'
-import { ALLOWED_ROLES_ANY } from 'models/user'
 
-@Controller({
-  root: '/api/v2/results',
-})
-export default class ResultControllerV2 {
-  constructor(private resultService: ResultServiceV2) {}
+export default class ResultController {
+  constructor(private resultService: ResultService) {}
 
   /**
    * Gets a user's or all results for a quiz as listings or full
    */
-  @Get('/', [
-    authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    query('format', 'Valid formats: listing, full')
-      .custom((format) => format === 'listing' || format === 'full')
-      .optional(),
-    query('quiz', 'Quiz id is required').exists(),
-    query('user').exists().optional(),
-    // Only used when listing all results for a quiz (no `user` query)
-    ...pagingValidators,
-    resolveErrors,
-  ])
-  async getResult(req: Request, res: Response) {
+  getResultsV3 = async (req: Request, res: Response) => {
     const { id: userId } = req.user!
     const { format, user: queryUser, quiz: quizId } = req.query
     const requestUser = userId
@@ -49,7 +28,9 @@ export default class ResultControllerV2 {
     ) {
       return res
         .status(400)
-        .json(formatErrorResponse([{ message: 'Query parameters must be strings' }]))
+        .json(
+          formatErrorResponse([{ message: 'Query parameters must be strings' }])
+        )
     }
 
     if (!queryUser) {
@@ -98,16 +79,10 @@ export default class ResultControllerV2 {
   /**
    * Posts a response to a quiz
    */
-  @Post('/', [
-    authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    validators.checkAnswers,
-    query('quiz', 'Quiz id is required').exists(),
-    resolveErrors,
-  ])
-  async postResult(
+  submitResultV2 = async (
     req: Request<{}, IdResponse, SubmitResultRequest>,
     res: Response
-  ) {
+  ) => {
     const { id: userId } = req.user!
     const { answers } = req.body
     const { quiz: quizId } = req.query
@@ -115,7 +90,11 @@ export default class ResultControllerV2 {
     if (!(typeof quizId === 'string')) {
       return res
         .status(400)
-        .json(formatErrorResponse([{ field: 'quiz', message: 'Quiz id must be a string' }]))
+        .json(
+          formatErrorResponse([
+            { field: 'quiz', message: 'Quiz id must be a string' },
+          ])
+        )
     }
 
     const [resultId, errors] = await this.resultService.createResult(

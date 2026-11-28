@@ -1,48 +1,30 @@
 import { Request, Response } from 'express'
-import { query } from 'express-validator'
 
-import { Controller, Delete, Get, Post, Put } from 'express-di'
-
-import authenticate from 'middleware/auth'
-import * as validators from 'middleware/validation/quiz'
-import resolveErrors from 'middleware/validation/resolve-errors-v2'
-
-import { IdResponse } from 'dto/v2/common'
+import { IdResponse } from 'dto/common'
 import {
   CreateQuizRequest,
   EditQuizRequest,
   QuizFormResponse,
   QuizListingResponse,
   QuizResponse,
-} from 'dto/v2/quiz'
-import QuizServiceV2 from 'services/v2/quiz'
-import { ALLOWED_ROLES_ANY } from 'models/user'
+} from 'dto/quiz'
+import QuizService from 'services/quiz'
 
 type QuizParams = {
   id: string
 }
 
-@Controller({
-  root: '/api/v2/quizzes',
-})
-export default class QuizControllerV2 {
-  constructor(private quizService: QuizServiceV2) {}
+export default class QuizController {
+  constructor(private quizService: QuizService) {}
 
   /**
    * Returns a quiz's data as a listing or full format only if the request user
    * owns the quiz.
    */
-  @Get('/:id', [
-    authenticate({ allowedRoles: ['teacher'] }),
-    query('format', 'Valid formats: listing, full')
-      .custom((format) => format === 'listing' || format === 'full')
-      .optional(),
-    resolveErrors,
-  ])
-  async getQuiz(
+  getQuizV3 = async (
     req: Request<QuizParams>,
     res: Response<QuizResponse | QuizListingResponse>
-  ) {
+  ) => {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
     const { format } = req.query
@@ -66,11 +48,10 @@ export default class QuizControllerV2 {
   /**
    * Returns a quiz as a form for a user to answer.
    */
-  @Get('/:id/form', [authenticate({ allowedRoles: ALLOWED_ROLES_ANY })])
-  async getQuizForm(
+  getQuizFormV2 = async (
     req: Request<QuizParams>,
     res: Response<QuizFormResponse>
-  ) {
+  ) => {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
     const form = await this.quizService.getQuizForm(quizId, userId)
@@ -84,20 +65,10 @@ export default class QuizControllerV2 {
   /**
    * Creates a new quiz
    */
-  @Post('/', [
-    authenticate({ allowedRoles: ['teacher'] }),
-    validators.checkTitle,
-    validators.checkIsPublic,
-    validators.checkPublishResults,
-    validators.checkExpiration,
-    validators.checkAllowedUsers,
-    validators.checkQuestions,
-    resolveErrors,
-  ])
-  async createQuiz(
+  createQuizV2 = async (
     req: Request<{}, IdResponse, CreateQuizRequest>,
     res: Response<IdResponse>
-  ) {
+  ) => {
     const { id: userId } = req.user!
     const {
       title,
@@ -125,16 +96,10 @@ export default class QuizControllerV2 {
   /**
    * Edits an existing quiz
    */
-  @Put('/:id/edit', [
-    authenticate({ allowedRoles: ['teacher'] }),
-    validators.checkTitle,
-    validators.checkIsPublic,
-    validators.checkPublishResults,
-    validators.checkAllowedUsers,
-    validators.checkQuestions,
-    resolveErrors,
-  ])
-  async editQuiz(req: Request<QuizParams, unknown, EditQuizRequest>, res: Response) {
+  editQuizV2 = async (
+    req: Request<QuizParams, unknown, EditQuizRequest>,
+    res: Response
+  ) => {
     const { user } = req
     const {
       title,
@@ -165,11 +130,7 @@ export default class QuizControllerV2 {
   /**
    * Deletes a quiz
    */
-  @Delete('/:id', [authenticate({ allowedRoles: ['teacher'] })])
-  async deleteQuiz(
-    req: Request<QuizParams>,
-    res: Response
-  ) {
+  deleteQuizV2 = async (req: Request<QuizParams>, res: Response) => {
     const { user } = req
     const { id: quizId } = req.params
 

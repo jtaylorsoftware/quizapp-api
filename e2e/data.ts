@@ -4,7 +4,7 @@ import User from 'models/user'
 import moment from 'moment'
 import { OptionalId, ObjectId, Collection, Db } from 'mongodb'
 import bcrypt from 'bcryptjs'
-import { RegisterUserRequest } from 'dto/v2/user'
+import { RegisterUserRequest } from 'dto/user'
 
 export const teacherA: RegisterUserRequest = {
   username: 'teacherA',

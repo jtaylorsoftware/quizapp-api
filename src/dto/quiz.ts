@@ -45,13 +45,12 @@ export interface FillInFormQuestionDto {
  * A quiz question as shown to users answering the quiz.
  */
 export type FormQuestionDto =
-  | MultipleChoiceFormQuestionDto
-  | FillInFormQuestionDto
+  MultipleChoiceFormQuestionDto | FillInFormQuestionDto
 
 // ---- Requests ----
 
 /**
- * Body of `POST /api/v2/quizzes`.
+ * Body of `POST /api/v3/quizzes`.
  */
 export interface CreateQuizRequest {
   title: string
@@ -67,7 +66,7 @@ export interface CreateQuizRequest {
 }
 
 /**
- * Body of `PUT /api/v2/quizzes/:id/edit`.
+ * Body of `PUT /api/v3/quizzes/:id/edit`.
  */
 export interface EditQuizRequest {
   title: string

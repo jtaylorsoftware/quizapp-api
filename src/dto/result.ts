@@ -22,7 +22,7 @@ export interface FillInAnswerDto {
 export type AnswerDto = MultipleChoiceAnswerDto | FillInAnswerDto
 
 /**
- * Body of `POST /api/v2/results?quiz=<id>`.
+ * Body of `POST /api/v3/results?quiz=<id>`.
  */
 export interface SubmitResultRequest {
   /** One answer per quiz question, in question order. */
@@ -48,8 +48,7 @@ export interface GradedFillInAnswerDto {
 }
 
 export type GradedAnswerDto =
-  | GradedMultipleChoiceAnswerDto
-  | GradedFillInAnswerDto
+  GradedMultipleChoiceAnswerDto | GradedFillInAnswerDto
 
 /**
  * A brief format for a quiz result, without the graded answers.

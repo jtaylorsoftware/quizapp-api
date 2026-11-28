@@ -1,5 +1,4 @@
 import { Collection } from 'mongodb'
-import type DbService from 'services/db'
 import User from 'models/user'
 import UserRepository from './user'
 import { InvalidObjectIdError } from './errors'
@@ -25,12 +24,7 @@ describe('UserRepository', () => {
 
   beforeEach(async () => {
     await users.deleteMany({})
-    const dbServiceLike: Pick<DbService, 'users'> = {
-      users,
-    }
-
-    repository = new UserRepository(dbServiceLike as DbService)
-    repository.onInit()
+    repository = new UserRepository(users)
   })
 
   it('looks up usernames and user ids', async () => {

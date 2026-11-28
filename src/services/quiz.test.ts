@@ -1,11 +1,15 @@
 import { ObjectId, WithId } from 'mongodb'
-import { CreateQuizRequest, EditQuizRequest } from 'dto/v2/quiz'
+import { CreateQuizRequest, EditQuizRequest } from 'dto/quiz'
 
 // Satisfies both requests so the same data can create or edit a quiz
 type QuizRequestData = CreateQuizRequest & EditQuizRequest
-import { createQuestion, createQuizEntity, createResultEntity } from '@test-helpers/create-entity'
+import {
+  createQuestion,
+  createQuizEntity,
+  createResultEntity,
+} from '@test-helpers/create-entity'
 import User from 'models/user'
-import QuizServiceV2 from './quiz'
+import QuizService from './quiz'
 import {
   createQuizRepoMock,
   createResultRepoMock,
@@ -32,18 +36,18 @@ function createUploadData(
   }
 }
 
-describe('QuizServiceV2', () => {
+describe('QuizService', () => {
   let quizRepo: QuizRepoMock
   let userRepo: UserRepoMock
   let resultRepo: ResultRepoMock
-  let service: QuizServiceV2
+  let service: QuizService
 
   beforeEach(() => {
     quizRepo = createQuizRepoMock()
     userRepo = createUserRepoMock()
     resultRepo = createResultRepoMock()
 
-    service = new QuizServiceV2(quizRepo, userRepo, resultRepo)
+    service = new QuizService(quizRepo, userRepo, resultRepo)
   })
 
   it('returns quizzes as listing format with counts', async () => {
@@ -236,7 +240,11 @@ describe('QuizServiceV2', () => {
 
     quizRepo.findById.mockResolvedValueOnce(original)
     resultRepo.findAllByQuizId.mockResolvedValueOnce([
-      createResultEntity({ user: responderId, quiz: quizId, quizOwner: ownerId }),
+      createResultEntity({
+        user: responderId,
+        quiz: quizId,
+        quizOwner: ownerId,
+      }),
     ])
     userRepo.findById.mockResolvedValueOnce(
       Object.assign(new User('responder', 'r@example.com', 'pw', 'student'), {

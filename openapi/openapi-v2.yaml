@@ -25,25 +25,6 @@ components:
         enum: [listing, full]
         default: listing
       required: false
-    Page:
-      name: page
-      in: query
-      description: 1-based page number. Items are ordered newest first.
-      schema:
-        type: integer
-        minimum: 1
-        default: 1
-      required: false
-    Limit:
-      name: limit
-      in: query
-      description: Maximum number of items per page.
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
-      required: false
 
   responses:
     AuthToken:
@@ -117,9 +98,12 @@ components:
           $ref: '#/components/schemas/ObjectId'
         username:
           $ref: '#/components/schemas/Username'
-        role:
-          $ref: '#/components/schemas/Role'
-      required: [_id, username, role]
+        quizzes:
+          type: array
+          description: The ids of the user's created quizzes.
+          items:
+            $ref: '#/components/schemas/ObjectId'
+      required: [_id, username, quizzes]
 
     UserProfile:
       description: Data for the signed-in user.
@@ -135,7 +119,17 @@ components:
           $ref: '#/components/schemas/Email'
         role:
           $ref: '#/components/schemas/Role'
-      required: [_id, date, username, email, role]
+        quizzes:
+          type: array
+          description: The ids of the user's created quizzes.
+          items:
+            $ref: '#/components/schemas/ObjectId'
+        results:
+          type: array
+          description: The ids of the user's created quizzes.
+          items:
+            $ref: '#/components/schemas/ObjectId'
+      required: [_id, date, username, email, quizzes, results]
 
     QuestionType:
       type: string
@@ -213,12 +207,6 @@ components:
           $ref: '#/components/schemas/Date'
         isPublic:
           type: boolean
-        showCorrectAnswers:
-          type: boolean
-        allowMultipleResponses:
-          type: boolean
-        publishResults:
-          type: boolean
         resultsCount:
           type: integer
         questionCount:
@@ -231,9 +219,6 @@ components:
           title,
           expiration,
           isPublic,
-          showCorrectAnswers,
-          allowMultipleResponses,
-          publishResults,
           resultsCount,
           questionCount,
         ]
@@ -267,27 +252,21 @@ components:
               mapping:
                 FillIn: '#/components/schemas/FillInQuestion'
                 MultipleChoice: '#/components/schemas/MultipleChoiceQuestion'
-        showCorrectAnswers:
-          type: boolean
-          default: true
-        allowMultipleResponses:
-          type: boolean
-          default: false
-        publishResults:
-          type: boolean
-          default: false
-        allowedUsers:
-          description: Usernames of the users allowed to see and take a private quiz.
+        results:
           type: array
+          description: Ids of the results from users taking this quiz.
           items:
-            $ref: '#/components/schemas/Username'
-        resultsCount:
-          type: integer
-          readOnly: true
-        questionCount:
-          type: integer
-          readOnly: true
-      required: [user, title, expiration, isPublic, questions, allowedUsers]
+            $ref: '#/components/schemas/ObjectId'
+        allowedUsers:
+          description: |
+            The users allowed to see and take this quiz. In request or response body
+            for creating or editing quiz, these will be usernames. They may
+            be ObjectIds in some get responses.
+          oneOf:
+            - $ref: '#/components/schemas/Username'
+            - $ref: '#/components/schemas/ObjectId'
+      required:
+        [user, title, expiration, isPublic, questions, results, allowedUsers]
 
     QuizForm:
       description: |
@@ -305,9 +284,6 @@ components:
           type: string
         expiration:
           $ref: '#/components/schemas/Date'
-        publishResults:
-          type: boolean
-          description: Whether the score will be shown to responders.
         questions:
           type: array
           description: Questions with 'correctAnswer' omitted.
@@ -320,7 +296,7 @@ components:
               mapping:
                 FillIn: '#/components/schemas/FillInQuestion'
                 MultipleChoice: '#/components/schemas/MultipleChoiceQuestion'
-      required: [_id, date, user, title, expiration, publishResults, questions]
+      required: [user, title, expiration, questions]
 
     GradedAnswer:
       description: A graded answer (or "response") to a question.
@@ -373,20 +349,14 @@ components:
           $ref: '#/components/schemas/ObjectId'
         quiz:
           $ref: '#/components/schemas/ObjectId'
-        quizOwner:
-          $ref: '#/components/schemas/ObjectId'
         score:
           type: number
-          description: |
-            The total score earned. Omitted when the quiz's results aren't
-            published to the viewer.
-        username:
-          type: string
+          description: The total score earned.
         quizTitle:
           type: string
         ownerUsername:
           type: string
-      required: [_id, date, user, quiz, quizOwner, username, quizTitle, ownerUsername]
+      required: [_id, date, user, quiz, score]
 
     Result:
       description: A full result object that includes a graded answers list.
@@ -405,8 +375,7 @@ components:
                   mapping:
                     FillIn: '#/components/schemas/GradedFillInAnswer'
                     MultipleChoice: '#/components/schemas/GradedMultipleChoiceAnswer'
-            description: |
-              Omitted when the quiz's results aren't published to the viewer.
+          required: [answers]
 
     Response:
       description: A response to a quiz question.
@@ -593,37 +562,21 @@ paths:
       tags: [users]
       parameters:
         - $ref: '#/components/parameters/ResponseFormat'
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
       security:
         - BearerToken: []
       responses:
         '200':
           description: |
-            One page of quizzes in the specified format, newest first.
-            `items` may be empty if the user has no quizzes or the page is
-            past the end.
+            A list of quizzes in the specified format. It may be empty
+            if the user hasn't created any quizzes.
           content:
             application/json:
               schema:
-                type: object
-                required: [items, total, page, limit]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      oneOf:
-                        - $ref: '#/components/schemas/QuizListing'
-                        - $ref: '#/components/schemas/Quiz'
-                  total:
-                    type: integer
-                    description: Total number of quizzes across all pages.
-                  page:
-                    type: integer
-                    description: 1-based page number of this page.
-                  limit:
-                    type: integer
-                    description: Maximum items per page used for this request.
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/QuizListing'
+                    - $ref: '#/components/schemas/Quiz'
         '400':
           description: One or more query parameter(s) is invalid.
           content:
@@ -643,37 +596,21 @@ paths:
       tags: [users]
       parameters:
         - $ref: '#/components/parameters/ResponseFormat'
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
       security:
         - BearerToken: []
       responses:
         '200':
           description: |
-            One page of results in the specified format, newest first.
-            `items` may be empty if the user has no results or the page is
-            past the end.
+            A list of quizzes in the specified format. It may be empty
+            if the user hasn't created any quizzes.
           content:
             application/json:
               schema:
-                type: object
-                required: [items, total, page, limit]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      oneOf:
-                        - $ref: '#/components/schemas/ResultListing'
-                        - $ref: '#/components/schemas/Result'
-                  total:
-                    type: integer
-                    description: Total number of results across all pages.
-                  page:
-                    type: integer
-                    description: 1-based page number of this page.
-                  limit:
-                    type: integer
-                    description: Maximum items per page used for this request.
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/ResultListing'
+                    - $ref: '#/components/schemas/Result'
         '400':
           description: One or more query parameter(s) is invalid.
           content:
@@ -909,7 +846,7 @@ paths:
                   errors:
                     - field: 'questions'
                       message: 'Cannot change correctAnswers or number of questions'
-  /api/v2/results/:
+  /api/v2/results/{id}:
     get:
       tags: [results]
       security:
@@ -921,6 +858,11 @@ paths:
         submitter or created the quiz.
       parameters:
         - $ref: '#/components/parameters/ResponseFormat'
+        - in: path
+          name: id
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+          required: true
         - in: query
           name: quiz
           schema:
@@ -932,44 +874,24 @@ paths:
           schema:
             $ref: '#/components/schemas/ObjectId'
           required: false
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: |
-            The result(s) in the specified format. Without `user`, one page of
-            all results for the quiz, newest first (`page` and `limit` apply).
-            With `user`, that user's single result.
+          description: The result(s) in the specified format.
           content:
             application/json:
               schema:
-                oneOf:
-                  - type: object
-                    required: [items, total, page, limit]
-                    properties:
-                      items:
-                        type: array
-                        items:
-                          oneOf:
-                            - $ref: '#/components/schemas/ResultListing'
-                            - $ref: '#/components/schemas/Result'
-                      total:
-                        type: integer
-                        description: Total number of results for the quiz across all pages.
-                      page:
-                        type: integer
-                        description: 1-based page number of this page.
-                      limit:
-                        type: integer
-                        description: Maximum items per page used for this request.
-                  - $ref: '#/components/schemas/ResultListing'
-                  - $ref: '#/components/schemas/Result'
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/ResultListing'
+                    - $ref: '#/components/schemas/Result'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           description: The response doesn't belong to this user, or they're not the quiz owner.
         '404':
           description: The results or quiz don't exist.
+  /api/v2/results/:
     post:
       tags: [results]
       security:

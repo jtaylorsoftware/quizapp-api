@@ -29,7 +29,9 @@ export interface Page<T> {
 /**
  * Fills in defaults and clamps `page` and `limit` to valid ranges.
  */
-export function resolvePageOptions(opts: PageOptions = {}): Required<PageOptions> {
+export function resolvePageOptions(
+  opts: PageOptions = {}
+): Required<PageOptions> {
   const page = Math.max(1, Math.floor(opts.page ?? 1))
   const limit = Math.min(
     MAX_PAGE_LIMIT,

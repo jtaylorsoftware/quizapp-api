@@ -1,27 +1,19 @@
-import { Collection, Filter, ObjectId, WithId } from 'mongodb'
-import { Service } from 'express-di'
-import DbService from 'services/db'
+import { Collection, ObjectId, WithId } from 'mongodb'
 import Result from 'models/result'
-import Repository from './repository'
+import Repository, { IRepository } from './repository'
 import { toObjectId, toObjectIds } from './objectid'
 import { findPage, Page, PageOptions } from './paging'
 
 /**
  * Abstraction layer for result data access.
  */
-export abstract class IResultRepository {
-  abstract findById(id: string | ObjectId): Promise<WithId<Result> | null>
-
-  abstract insert(result: Result): Promise<ObjectId>
-
-  abstract delete(id: string | ObjectId): Promise<void>
-
+export interface IResultRepository extends Omit<IRepository<Result>, 'update'> {
   /**
    * Finds a quiz result by the user id and quiz id
    * @param userId Id of user that has the result
    * @param quizId Id of quiz that the result is for
    */
-  abstract findByUserAndQuizId(
+  findByUserAndQuizId(
     userId: string | ObjectId,
     quizId: string | ObjectId
   ): Promise<WithId<Result> | null>
@@ -31,20 +23,20 @@ export abstract class IResultRepository {
    * @param quizId Id of quiz to count results for
    * @returns Count of results for the quiz
    */
-  abstract getResultCountForQuiz(quizId: string | ObjectId): Promise<number>
+  getResultCountForQuiz(quizId: string | ObjectId): Promise<number>
 
   /**
    * Finds all quiz results with the given quiz id
    * @param quizId Id of quiz that the result is for
    */
-  abstract findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]>
+  findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]>
 
   /**
    * Gets one page of quiz results with the given quiz id, newest first.
    * @param quizId Id of quiz that the results are for
    * @param opts page number and size
    */
-  abstract findPageByQuizId(
+  findPageByQuizId(
     quizId: string | ObjectId,
     opts?: PageOptions
   ): Promise<Page<WithId<Result>>>
@@ -57,7 +49,7 @@ export abstract class IResultRepository {
    * equal to this value will be returned.
    * @param opts page number and size
    */
-  abstract findPageByUserId(
+  findPageByUserId(
     user: string | ObjectId,
     opts?: PageOptions
   ): Promise<Page<WithId<Result>>>
@@ -70,7 +62,7 @@ export abstract class IResultRepository {
    *
    * @returns Count deleted.
    */
-  abstract deleteByUserId(user: string | ObjectId): Promise<number>
+  deleteByUserId(user: string | ObjectId): Promise<number>
 
   /**
    * Deletes all quiz results for the quiz with `_id` equal to `quiz`.
@@ -80,7 +72,7 @@ export abstract class IResultRepository {
    *
    * @returns Count deleted.
    */
-  abstract deleteByQuizId(quiz: string | ObjectId): Promise<number>
+  deleteByQuizId(quiz: string | ObjectId): Promise<number>
 
   /**
    * Deletes quiz results by their `quiz` value.
@@ -90,33 +82,15 @@ export abstract class IResultRepository {
    *
    * @returns Count deleted.
    */
-  abstract deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number>
+  deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number>
 }
 
-@Service()
-export default class ResultRepository extends IResultRepository {
-  private _repoBase!: Repository<Result>
-  private collection!: Collection<Result>
-
-  constructor(private db: DbService) {
-    super()
-  }
-
-  onInit() {
-    this._repoBase = new Repository<Result>(this.db.results)
-    this.collection = this.db.results
-  }
-
-  async findById(id: string | ObjectId): Promise<WithId<Result> | null> {
-    return this._repoBase.findById(id)
-  }
-
-  async insert(result: Result): Promise<ObjectId> {
-    return this._repoBase.insert(result)
-  }
-
-  async delete(id: string | ObjectId): Promise<void> {
-    await this._repoBase.delete(id)
+export default class ResultRepository
+  extends Repository<Result>
+  implements IResultRepository
+{
+  constructor(collection: Collection<Result>) {
+    super(collection)
   }
 
   async findByUserAndQuizId(

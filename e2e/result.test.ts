@@ -8,7 +8,7 @@ import bootstrap from 'bootstrap-app'
 import User from 'models/user'
 import Quiz from 'models/quiz'
 
-import { ValidationError } from 'services/v2/errors'
+import { ValidationError } from 'services/errors'
 import {
   teacherA,
   studentB,
@@ -16,9 +16,9 @@ import {
   loadTestData,
   users,
   teacherAQuizzes,
-} from '../data'
+} from './data'
 
-describe('/api/v2/results', () => {
+describe('/api/v3/results', () => {
   let dbClient: mongo.MongoClient
   let app: express.Express
 
@@ -51,7 +51,7 @@ describe('/api/v2/results', () => {
       token?: string,
       format?: string
     ) => {
-      const url = `/api/v2/results${quizId != null ? '?quiz=' + quizId : ''}${
+      const url = `/api/v3/results${quizId != null ? '?quiz=' + quizId : ''}${
         userId != null ? `&user=${userId}` : ''
       }${format != null ? `&format=${format}` : ''}`
 
@@ -64,7 +64,7 @@ describe('/api/v2/results', () => {
       // Set up the test harness by authenticating as the teacher user
       // and saving their token, so requests are made as the teacher by default.
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
 
@@ -82,7 +82,7 @@ describe('/api/v2/results', () => {
     it('returns status 403 when requesting all quiz results if user does not own the quiz', async () => {
       // Get the token for a different user that doesn't own the quiz
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username: studentB.username, password })
       let { token: testToken } = res.body
       res = await get(quizIds[0], undefined, testToken).expect(403)
@@ -97,7 +97,7 @@ describe('/api/v2/results', () => {
     it('if userId is not part of query, returns the requested page with paging info', async () => {
       const getPage = (qs: string) =>
         request(app)
-          .get(`/api/v2/results?quiz=${quizIds[0]}&${qs}`)
+          .get(`/api/v3/results?quiz=${quizIds[0]}&${qs}`)
           .set('x-auth-token', token)
 
       // The first teacherA quiz has one result
@@ -158,7 +158,7 @@ describe('/api/v2/results', () => {
     it('returns results without answers or scores if user does not own quiz, format=full, quiz results not published', async () => {
       // Get the token for a different user that doesn't own the quiz
       let authRes = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username: studentB.username, password })
       let { token: testToken } = authRes.body
 
@@ -209,7 +209,7 @@ describe('/api/v2/results', () => {
     it('returns results without answers or scores if user does not own quiz, format=listing, quiz results not published', async () => {
       // Get the token for a different user that doesn't own the quiz
       let authRes = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username: studentB.username, password })
       let { token: testToken } = authRes.body
 
@@ -238,7 +238,7 @@ describe('/api/v2/results', () => {
     let token = ''
 
     const post = (quizId?: string, token?: string) => {
-      const url = `/api/v2/results${quizId != null ? '?quiz=' + quizId : ''}`
+      const url = `/api/v3/results${quizId != null ? '?quiz=' + quizId : ''}`
 
       return request(app)
         .post(url)
@@ -247,7 +247,7 @@ describe('/api/v2/results', () => {
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
 
       ;({ token } = res.body)

@@ -17,7 +17,7 @@ export interface IRepository<T extends Model> {
 }
 
 export default class Repository<T extends Model> implements IRepository<T> {
-  constructor(private _collection: Collection<T>) {}
+  constructor(protected readonly collection: Collection<T>) {}
 
   /**
    * Adds an entity to the repository
@@ -25,7 +25,7 @@ export default class Repository<T extends Model> implements IRepository<T> {
    * @returns Inserted document
    */
   async insert(doc: T): Promise<ObjectId> {
-    const { insertedId } = await this._collection.insertOne(
+    const { insertedId } = await this.collection.insertOne(
       doc as OptionalUnlessRequiredId<T>
     )
     return insertedId
@@ -38,7 +38,7 @@ export default class Repository<T extends Model> implements IRepository<T> {
    */
   async findById(id: string | ObjectId): Promise<WithId<T> | null> {
     const _id = toObjectId(id)
-    return this._collection.findOne({ _id } as Filter<T>)
+    return this.collection.findOne({ _id } as Filter<T>)
   }
 
   /**
@@ -47,7 +47,7 @@ export default class Repository<T extends Model> implements IRepository<T> {
    */
   async delete(id: string | ObjectId): Promise<void> {
     const _id = toObjectId(id)
-    await this._collection.deleteOne({ _id } as Filter<T>)
+    await this.collection.deleteOne({ _id } as Filter<T>)
   }
 
   /**
@@ -58,7 +58,7 @@ export default class Repository<T extends Model> implements IRepository<T> {
   async update(id: string | ObjectId, entity: Partial<T>): Promise<void> {
     const entityId = toObjectId(id)
     const { _id, ...doc } = entity
-    await this._collection.findOneAndUpdate(
+    await this.collection.findOneAndUpdate(
       { _id: entityId } as Filter<T>,
       { $set: { ...doc } } as UpdateFilter<T>
     )

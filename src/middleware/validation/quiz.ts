@@ -97,9 +97,9 @@ export function isValidQuestionBody(question?: Partial<Question>): boolean {
 
   switch (question.type) {
     case 'FillIn':
-      if (
-        !(question.correctAnswer != null && question.correctAnswer.length > 0)
-      ) {
+      if (!(
+        question.correctAnswer != null && question.correctAnswer.length > 0
+      )) {
         throw Error('One or more questions has empty answer text')
       }
       return true
@@ -115,15 +115,13 @@ export function isValidQuestionBody(question?: Partial<Question>): boolean {
         throw Error('One or more questions has too few answers')
       }
 
-      if (
-        !(
-          question.correctAnswer != null &&
-          isValidCorrectAnswer(
-            question.correctAnswer as unknown as string,
-            question.answers.length
-          )
+      if (!(
+        question.correctAnswer != null &&
+        isValidCorrectAnswer(
+          question.correctAnswer as unknown as string,
+          question.answers.length
         )
-      ) {
+      )) {
         throw Error(
           'One or more question has an answer index that is out of range'
         )

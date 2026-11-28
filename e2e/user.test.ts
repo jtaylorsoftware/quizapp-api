@@ -15,11 +15,11 @@ import {
   loadTestData,
   studentB,
   teacherAQuizzes,
-} from '../data'
+} from './data'
 import Quiz from 'models/quiz'
 import Result from 'models/result'
 
-describe('/api/v2/users', () => {
+describe('/api/v3/users', () => {
   let dbClient: mongo.MongoClient
   let app: express.Express
 
@@ -50,7 +50,7 @@ describe('/api/v2/users', () => {
     it('with valid user registration returns status 200 and a jwt token', async () => {
       const username = 'testuser'
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password: 'password',
@@ -67,7 +67,7 @@ describe('/api/v2/users', () => {
     it('if username is already in use returns status 409 and errors', async () => {
       const username = teacherA.username
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password: 'password',
@@ -83,7 +83,7 @@ describe('/api/v2/users', () => {
     it('if email is already in use returns status 409 and errors', async () => {
       const username = 'testuser'
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password: 'password',
@@ -99,7 +99,7 @@ describe('/api/v2/users', () => {
     it('if username is < 5 chars returns status 400 and errors', async () => {
       const username = 'a'.repeat(4)
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password: 'password',
@@ -116,7 +116,7 @@ describe('/api/v2/users', () => {
     it('if username is > 12 chars returns status 400 and errors', async () => {
       const username = 'a'.repeat(13)
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password: 'password',
@@ -134,7 +134,7 @@ describe('/api/v2/users', () => {
       const username = 'testuser'
       const password = 'a'.repeat(6)
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password,
@@ -152,7 +152,7 @@ describe('/api/v2/users', () => {
       const username = 'testuser'
       const password = 'a'.repeat(21)
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password,
@@ -170,7 +170,7 @@ describe('/api/v2/users', () => {
       const username = 'testuser'
 
       const res = await request(app)
-        .post('/api/v2/users/')
+        .post('/api/v3/users/')
         .send({
           username,
           password: 'password',
@@ -191,7 +191,7 @@ describe('/api/v2/users', () => {
 
     it('with correct info returns status 200 and a jwt token', async () => {
       const res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({
           username,
           password,
@@ -207,7 +207,7 @@ describe('/api/v2/users', () => {
 
     it('if username does not exist returns status 400 and errors', async () => {
       const res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({
           username: username + 'abcdef',
           password,
@@ -221,7 +221,7 @@ describe('/api/v2/users', () => {
 
     it('if password is invalid returns status 400 and errors', async () => {
       const res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({
           username,
           password: password + 'abcdef',
@@ -242,7 +242,7 @@ describe('/api/v2/users', () => {
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
       user = (await usersCol.findOne({ username }))!
@@ -250,12 +250,12 @@ describe('/api/v2/users', () => {
 
     describe('/', () => {
       it('if no auth token in request returns status 401', async () => {
-        await request(app).get('/api/v2/users/me').expect(401)
+        await request(app).get('/api/v3/users/me').expect(401)
       })
 
       it('returns status 200 and user data if token is present', async () => {
         const res = await request(app)
-          .get('/api/v2/users/me')
+          .get('/api/v3/users/me')
           .set('x-auth-token', token)
           .expect(200)
         expect(res.body.username).toEqual(username)
@@ -265,7 +265,7 @@ describe('/api/v2/users', () => {
     describe('/quizzes', () => {
       const get = (token?: string, format?: string) => {
         const url =
-          '/api/v2/users/me/quizzes' +
+          '/api/v3/users/me/quizzes' +
           (format != null ? `?format=${format}` : '')
         return request(app)
           .get(url)
@@ -312,7 +312,7 @@ describe('/api/v2/users', () => {
       it('returns the requested page with paging info', async () => {
         const getPage = (page: number) =>
           request(app)
-            .get(`/api/v2/users/me/quizzes?format=listing&limit=1&page=${page}`)
+            .get(`/api/v3/users/me/quizzes?format=listing&limit=1&page=${page}`)
             .set('x-auth-token', token)
             .expect(200)
 
@@ -337,13 +337,16 @@ describe('/api/v2/users', () => {
         ['page', 'page=abc'],
         ['limit', 'limit=0'],
         ['limit', 'limit=101'],
-      ])('if %s query is invalid (%s) returns status 400', async (field, qs) => {
-        const res = await request(app)
-          .get(`/api/v2/users/me/quizzes?${qs}`)
-          .set('x-auth-token', token)
-          .expect(400)
-        expect(res.body.errors[0].field).toEqual(field)
-      })
+      ])(
+        'if %s query is invalid (%s) returns status 400',
+        async (field, qs) => {
+          const res = await request(app)
+            .get(`/api/v3/users/me/quizzes?${qs}`)
+            .set('x-auth-token', token)
+            .expect(400)
+          expect(res.body.errors[0].field).toEqual(field)
+        }
+      )
     })
 
     describe('/results', () => {
@@ -353,14 +356,14 @@ describe('/api/v2/users', () => {
 
       beforeAll(async () => {
         let res = await request(app)
-          .post('/api/v2/users/auth')
+          .post('/api/v3/users/auth')
           .send({ username, password })
         ;({ token } = res.body)
       })
 
       const get = (token?: string, format?: string) => {
         const url =
-          '/api/v2/users/me/results' +
+          '/api/v3/users/me/results' +
           (format != null ? `?format=${format}` : '')
         return request(app)
           .get(url)
@@ -395,7 +398,7 @@ describe('/api/v2/users', () => {
       it('returns status 200 and results without answers or score for full format when quiz results are not published', async () => {
         // Get the token for studentB who has a graded quiz result where publishResults is false
         let authRes = await request(app)
-          .post('/api/v2/users/auth')
+          .post('/api/v3/users/auth')
           .send({ username: studentB.username, password })
         let { token: testToken } = authRes.body
 
@@ -426,7 +429,7 @@ describe('/api/v2/users', () => {
       it('returns status 200 and listings with no score when quiz results are not published', async () => {
         // Get the token for a different user that doesn't own the quiz
         let authRes = await request(app)
-          .post('/api/v2/users/auth')
+          .post('/api/v3/users/auth')
           .send({ username: studentB.username, password })
         let { token: testToken } = authRes.body
 
@@ -449,14 +452,14 @@ describe('/api/v2/users', () => {
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
 
     describe('/password', () => {
       const get = (token?: string) => {
-        const url = '/api/v2/users/me/password'
+        const url = '/api/v3/users/me/password'
         return request(app)
           .put(url)
           .set('x-auth-token', token ?? '')
@@ -489,7 +492,7 @@ describe('/api/v2/users', () => {
 
     describe('/email', () => {
       const get = (token?: string) => {
-        const url = '/api/v2/users/me/email'
+        const url = '/api/v3/users/me/email'
         return request(app)
           .put(url)
           .set('x-auth-token', token ?? '')
@@ -525,7 +528,7 @@ describe('/api/v2/users', () => {
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v2/users/auth')
+        .post('/api/v3/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
       user = (await usersCol.findOne({ username }))!
@@ -533,7 +536,7 @@ describe('/api/v2/users', () => {
 
     it('removes the student user, their quizzes, and their results', async () => {
       await request(app)
-        .delete('/api/v2/users/me')
+        .delete('/api/v3/users/me')
         .set('x-auth-token', token)
         .expect(204)
       expect(await usersCol.findOne({ username })).toBeNull()

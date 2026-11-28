@@ -1,8 +1,8 @@
-import Result from "models/result"
-import Quiz from "models/quiz"
-import User from "models/user"
-import { WithId, ObjectId } from "mongodb"
-import { MultipleChoiceQuestion } from "models/questiontypes"
+import Result from 'models/result'
+import Quiz from 'models/quiz'
+import User from 'models/user'
+import { WithId, ObjectId } from 'mongodb'
+import { MultipleChoiceQuestion } from 'models/questiontypes'
 
 export function createQuestion(): MultipleChoiceQuestion {
   return {
@@ -48,7 +48,9 @@ export function createResultEntity(
   }
 }
 
-export function createStoredUser(overrides?: Partial<WithId<User>>): WithId<User> {
+export function createStoredUser(
+  overrides?: Partial<WithId<User>>
+): WithId<User> {
   const user = new User(
     'alice',
     'alice@example.com',

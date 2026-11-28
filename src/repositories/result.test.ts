@@ -1,5 +1,4 @@
 import { Collection, ObjectId } from 'mongodb'
-import type DbService from 'services/db'
 import Result from 'models/result'
 import { GradedAnswer } from 'models/answertypes'
 import ResultRepository from './result'
@@ -26,12 +25,7 @@ describe('ResultRepository', () => {
 
   beforeEach(async () => {
     await results.deleteMany({})
-    const dbServiceLike: Pick<DbService, 'results'> = {
-      results,
-    }
-
-    repository = new ResultRepository(dbServiceLike as DbService)
-    repository.onInit()
+    repository = new ResultRepository(results)
   })
 
   function createResult(
@@ -96,7 +90,9 @@ describe('ResultRepository', () => {
       ...forQuiz,
       createResult(new ObjectId(), new ObjectId(), owner),
     ])
-    const expectedIds = forQuiz.map((result) => result._id!.toString()).reverse()
+    const expectedIds = forQuiz
+      .map((result) => result._id!.toString())
+      .reverse()
 
     const first = await repository.findPageByQuizId(quiz, { limit: 2 })
     expect(first).toMatchObject({ total: 3, page: 1, limit: 2 })
@@ -112,9 +108,9 @@ describe('ResultRepository', () => {
       expectedIds.slice(2)
     )
 
-    await expect(
-      repository.findPageByQuizId('bad-id')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    await expect(repository.findPageByQuizId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 
   it('pages results by user id, newest first, and throws for invalid user id', async () => {
@@ -145,9 +141,9 @@ describe('ResultRepository', () => {
       expectedIds.slice(2)
     )
 
-    await expect(
-      repository.findPageByUserId('bad-id')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    await expect(repository.findPageByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
   })
 
   it('deletes results by user id', async () => {

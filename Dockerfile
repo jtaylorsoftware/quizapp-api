@@ -13,9 +13,9 @@ FROM base AS dev
 COPY tsconfig.json .
 COPY openapi openapi
 RUN npx tsc
-ENV NODE_PATH=./build
+ENV NODE_PATH=./build/src
 ENV DEBUG=routes:*,middleware:*,express:router
-ENTRYPOINT ["npx", "nodemon", "--inspect=0.0.0.0:9229", "build/start.js"]
+ENTRYPOINT ["npx", "nodemon", "--inspect=0.0.0.0:9229", "build/src/start.js"]
 
 FROM dev AS test
 COPY e2e e2e

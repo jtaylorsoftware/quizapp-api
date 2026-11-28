@@ -8,21 +8,19 @@ import {
   toPublicUserResponse,
   toUserProfileResponse,
   UserProfileResponse,
-} from 'dto/v2/user'
-import { Service } from 'express-di'
+} from 'dto/user'
 import { ObjectId } from 'mongodb'
-import { NotFoundError, ValidationError } from 'services/v2/errors'
+import { NotFoundError, ValidationError } from 'services/errors'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { Payload } from 'middleware/auth'
 
-@Service()
 /**
  * Provides user and user auth logic, including managing a user's created
  * quizzes and their quiz results (primarily cleaning up references when
  * the user is deleted).
  */
-export default class UserServiceV2 {
+export default class UserService {
   constructor(
     private userRepo: IUserRepository,
     private quizRepo: IQuizRepository,
@@ -231,7 +229,7 @@ export default class UserServiceV2 {
     // Clean up users's quizzes completley including results to those quizzes
     // so clients won't find incomplete data
     const userQuizzes = await this.quizRepo.findByUserId(userId)
-    await this.resultRepo.deleteIfQuizIdIn(userQuizzes.map(quiz => quiz._id))
+    await this.resultRepo.deleteIfQuizIdIn(userQuizzes.map((quiz) => quiz._id))
     await this.quizRepo.deleteByUserId(userId)
 
     await this.userRepo.delete(userId)

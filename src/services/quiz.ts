@@ -9,14 +9,13 @@ import {
   toQuizFormResponse,
   toQuizListingResponse,
   toQuizResponse,
-} from 'dto/v2/quiz'
+} from 'dto/quiz'
 
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { IUserRepository } from 'repositories/user'
 import { Page, PageOptions } from 'repositories/paging'
 
-import { Service } from 'express-di'
 import { isValidExpiration } from 'middleware/validation/quiz'
 import { Question } from 'models/questiontypes'
 import { ObjectId, WithId } from 'mongodb'
@@ -25,14 +24,13 @@ import {
   PermissionError,
   ServiceInvariantError,
   ValidationError,
-} from 'services/v2/errors'
+} from 'services/errors'
 
-@Service()
 /**
  * Provides access to quizzes in listing and full format, and
  * methods for creating, updating, and deleting quizzes.
  */
-export default class QuizServiceV2 {
+export default class QuizService {
   constructor(
     private quizRepo: IQuizRepository,
     private userRepo: IUserRepository,
@@ -225,11 +223,11 @@ export default class QuizServiceV2 {
       throw new NotFoundError('Quiz could not be found')
     }
 
-    if (!QuizServiceV2.userOwnsQuiz(userId, original)) {
+    if (!QuizService.userOwnsQuiz(userId, original)) {
       throw new PermissionError('You do not have permission to edit this quiz')
     }
 
-    const validationErrors = QuizServiceV2.validateQuizEdits(edits, original)
+    const validationErrors = QuizService.validateQuizEdits(edits, original)
     if (validationErrors.length !== 0) {
       return validationErrors
     }
@@ -274,7 +272,7 @@ export default class QuizServiceV2 {
       throw new NotFoundError('Quiz could not be found')
     }
 
-    if (!QuizServiceV2.userOwnsQuiz(userId, quiz)) {
+    if (!QuizService.userOwnsQuiz(userId, quiz)) {
       throw new PermissionError(
         'You do not have permission to delete this quiz'
       )
@@ -321,9 +319,7 @@ export default class QuizServiceV2 {
    *
    * @throws ServiceError with code 500 if the Quiz is malformed (has zero questions).
    */
-  private async convertToForm(
-    quiz: WithId<Quiz>
-  ): Promise<QuizFormResponse> {
+  private async convertToForm(quiz: WithId<Quiz>): Promise<QuizFormResponse> {
     if (quiz.questions.length === 0) {
       throw new ServiceInvariantError('Quiz has no questions')
     }
@@ -381,7 +377,7 @@ export default class QuizServiceV2 {
     if (
       original.questions.length !== edits.questions.length ||
       !original.questions.every((question, ind) =>
-        QuizServiceV2.questionsCompatible(question, edits.questions[ind])
+        QuizService.questionsCompatible(question, edits.questions[ind])
       )
     ) {
       errors.push({

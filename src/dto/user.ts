@@ -4,7 +4,7 @@ import User, { UserRole } from 'models/user'
 // ---- Requests ----
 
 /**
- * Body of `POST /api/v2/users`.
+ * Body of `POST /api/v3/users`.
  */
 export interface RegisterUserRequest {
   username: string
@@ -14,7 +14,7 @@ export interface RegisterUserRequest {
 }
 
 /**
- * Body of `POST /api/v2/users/auth`.
+ * Body of `POST /api/v3/users/auth`.
  */
 export interface AuthorizeUserRequest {
   username: string
@@ -22,14 +22,14 @@ export interface AuthorizeUserRequest {
 }
 
 /**
- * Body of `PUT /api/v2/users/me/email`.
+ * Body of `PUT /api/v3/users/me/email`.
  */
 export interface ChangeEmailRequest {
   email: string
 }
 
 /**
- * Body of `PUT /api/v2/users/me/password`.
+ * Body of `PUT /api/v3/users/me/password`.
  */
 export interface ChangePasswordRequest {
   password: string
@@ -38,7 +38,7 @@ export interface ChangePasswordRequest {
 // ---- Responses ----
 
 /**
- * The signed-in user's own data, returned by `GET /api/v2/users/me`.
+ * The signed-in user's own data, returned by `GET /api/v3/users/me`.
  */
 export interface UserProfileResponse {
   _id: string
@@ -49,7 +49,7 @@ export interface UserProfileResponse {
 }
 
 /**
- * Any user's public data, returned by `GET /api/v2/users/:id`.
+ * Any user's public data, returned by `GET /api/v3/users/:id`.
  */
 export interface PublicUserResponse {
   _id: string

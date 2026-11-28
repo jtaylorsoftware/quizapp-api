@@ -12,8 +12,6 @@
       "*": ["./src/*"],
       "@test-helpers/*": ["./src/__tests__/helpers/*"]
     },
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "inlineSourceMap": true,
     "inlineSources": true,
     "strict": true,

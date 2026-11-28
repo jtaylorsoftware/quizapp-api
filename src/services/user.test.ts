@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { ObjectId } from 'mongodb'
-import UserServiceV2 from './user'
+import UserService from './user'
 import {
   createQuizRepoMock,
   createResultRepoMock,
@@ -12,13 +12,13 @@ import {
 } from '@test-helpers/repo-mocks'
 import { createQuizEntity, createStoredUser } from '@test-helpers/create-entity'
 
-describe('UserServiceV2', () => {
+describe('UserService', () => {
   const originalJwtSecret = process.env.JWT_SECRET
 
   let userRepo: UserRepoMock
   let quizRepo: QuizRepoMock
   let resultRepo: ResultRepoMock
-  let service: UserServiceV2
+  let service: UserService
 
   beforeEach(() => {
     process.env.JWT_SECRET = 'test-secret'
@@ -27,7 +27,7 @@ describe('UserServiceV2', () => {
     quizRepo = createQuizRepoMock()
     resultRepo = createResultRepoMock()
 
-    service = new UserServiceV2(userRepo, quizRepo, resultRepo)
+    service = new UserService(userRepo, quizRepo, resultRepo)
   })
 
   afterAll(() => {
@@ -261,13 +261,13 @@ describe('UserServiceV2', () => {
 
     const userId = new ObjectId()
     const quizId = new ObjectId()
-    userRepo.findById.mockResolvedValueOnce(
-      createStoredUser({ _id: userId })
-    )
+    userRepo.findById.mockResolvedValueOnce(createStoredUser({ _id: userId }))
     resultRepo.deleteByUserId.mockResolvedValueOnce(1)
     resultRepo.deleteIfQuizIdIn.mockResolvedValueOnce(2)
     quizRepo.deleteByUserId.mockResolvedValueOnce(1)
-    quizRepo.findByUserId.mockResolvedValueOnce([createQuizEntity({ _id: quizId, user: userId })])
+    quizRepo.findByUserId.mockResolvedValueOnce([
+      createQuizEntity({ _id: quizId, user: userId }),
+    ])
     userRepo.delete.mockResolvedValueOnce(undefined)
 
     await service.deleteUser(userId)

@@ -1,4 +1,3 @@
-import { Service } from 'express-di'
 import {
   FillInGradedAnswer,
   GradedAnswer,
@@ -14,7 +13,7 @@ import {
   ResultResponse,
   toResultListingResponse,
   toResultResponse,
-} from 'dto/v2/result'
+} from 'dto/result'
 import moment from 'moment'
 import { ObjectId, WithId } from 'mongodb'
 import { IQuizRepository } from 'repositories/quiz'
@@ -26,14 +25,13 @@ import {
   PermissionError,
   ServiceInvariantError,
   ValidationError,
-} from 'services/v2/errors'
+} from 'services/errors'
 
-@Service()
 /**
  * Provides access to quiz results associated with users and quizzes,
  * and the ability to grade quizzes and create a result.
  */
-export default class ResultServiceV2 {
+export default class ResultService {
   constructor(
     private quizRepo: IQuizRepository,
     private resultRepo: IResultRepository,
@@ -440,7 +438,7 @@ export default class ResultServiceV2 {
     }
   }
 
-  // TODO - repeated code (also in services/v2/quiz), extract somewhere sensible
+  // TODO - repeated code (also in services/quiz), extract somewhere sensible
   private canUserViewQuiz(userId: string, quiz: WithId<Quiz>) {
     return (
       quiz.isPublic ||

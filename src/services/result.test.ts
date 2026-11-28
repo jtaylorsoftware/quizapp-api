@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 import { Answer } from 'models/answertypes'
-import ResultServiceV2 from './result'
+import ResultService from './result'
 import {
   createQuizRepoMock,
   createResultRepoMock,
@@ -10,20 +10,24 @@ import {
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
-import { createResultEntity, createQuizEntity, createQuestion } from '@test-helpers/create-entity'
+import {
+  createResultEntity,
+  createQuizEntity,
+  createQuestion,
+} from '@test-helpers/create-entity'
 
-describe('ResultServiceV2', () => {
+describe('ResultService', () => {
   let quizRepo: QuizRepoMock
   let resultRepo: ResultRepoMock
   let userRepo: UserRepoMock
-  let service: ResultServiceV2
+  let service: ResultService
 
   beforeEach(() => {
     quizRepo = createQuizRepoMock()
     resultRepo = createResultRepoMock()
     userRepo = createUserRepoMock()
 
-    service = new ResultServiceV2(quizRepo, resultRepo, userRepo)
+    service = new ResultService(quizRepo, resultRepo, userRepo)
   })
 
   it('returns listing with redacted score/answers when quiz results are unpublished', async () => {
@@ -106,10 +110,11 @@ describe('ResultServiceV2', () => {
       })
     )
 
-    const { items: fullResults, total } = await service.getAllFullResultsForQuiz(
-      quizId.toString(),
-      ownerId.toString()
-    )
+    const { items: fullResults, total } =
+      await service.getAllFullResultsForQuiz(
+        quizId.toString(),
+        ownerId.toString()
+      )
     expect(fullResults).toHaveLength(1)
     expect(total).toEqual(1)
 
