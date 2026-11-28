@@ -9,7 +9,12 @@ import * as validators from 'middleware/validation/result'
 import { Controller, Get, Post } from 'express-di'
 
 import { formatErrorResponse } from 'errors/response'
-import { ResultType } from 'models/result'
+import { IdResponse } from 'dto/v2/common'
+import {
+  ResultListingResponse,
+  ResultResponse,
+  SubmitResultRequest,
+} from 'dto/v2/result'
 import ResultServiceV2 from 'services/v2/result'
 import { Page } from 'repositories/paging'
 import { ALLOWED_ROLES_ANY } from 'models/user'
@@ -50,7 +55,7 @@ export default class ResultControllerV2 {
     if (!queryUser) {
       // No user specified in query, so return a page of all results for quiz if user owns quiz
       const pageOptions = getPageOptions(req)
-      let page: Page<ResultType<'full'>> | Page<ResultType<'listing'>> // must be list of same type
+      let page: Page<ResultResponse> | Page<ResultListingResponse> // must be list of same type
       if (!format || format === 'full') {
         page = await this.resultService.getAllFullResultsForQuiz(
           quizId,
@@ -64,13 +69,11 @@ export default class ResultControllerV2 {
           pageOptions
         )
       }
-      // Keep the list under `results` so existing clients still work
-      const { items, ...pageInfo } = page
-      return res.json({ results: items, ...pageInfo })
+      return res.json(page)
     }
 
     // User and quiz both specified, so return a single result for that user
-    let result: ResultType<'full' | 'listing'> | null
+    let result: ResultResponse | ResultListingResponse | null
     if (!format || format === 'full') {
       result = await this.resultService.getFullUserResultForQuiz(
         queryUser,
@@ -101,7 +104,10 @@ export default class ResultControllerV2 {
     query('quiz', 'Quiz id is required').exists(),
     resolveErrors,
   ])
-  async postResult(req: Request, res: Response) {
+  async postResult(
+    req: Request<{}, IdResponse, SubmitResultRequest>,
+    res: Response
+  ) {
     const { id: userId } = req.user!
     const { answers } = req.body
     const { quiz: quizId } = req.query
@@ -122,6 +128,7 @@ export default class ResultControllerV2 {
       return res.status(400).json({ errors: [...errors] })
     }
 
-    return res.json({ id: resultId })
+    const body: IdResponse = { id: resultId.toHexString() }
+    return res.json(body)
   }
 }

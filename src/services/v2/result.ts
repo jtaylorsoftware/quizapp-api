@@ -1,18 +1,20 @@
 import { Service } from 'express-di'
 import {
-  Answer,
   FillInGradedAnswer,
   GradedAnswer,
   MultipleChoiceGradedAnswer,
 } from 'models/answertypes'
 import { FillInQuestion, MultipleChoiceQuestion } from 'models/questiontypes'
 import Quiz from 'models/quiz'
-import Result, {
-  ResultExtras,
-  ResultListing,
-  ResultType,
-  ResultWithExtras,
-} from 'models/result'
+import Result from 'models/result'
+import {
+  AnswerDto,
+  ResultListingResponse,
+  ResultNames,
+  ResultResponse,
+  toResultListingResponse,
+  toResultResponse,
+} from 'dto/v2/result'
 import moment from 'moment'
 import { ObjectId, WithId } from 'mongodb'
 import { IQuizRepository } from 'repositories/quiz'
@@ -40,7 +42,7 @@ export default class ResultServiceV2 {
 
   /**
    * Gets one page of {@link Result quiz results} for the user with id `userId`,
-   * newest first.
+   * newest first, as listings.
    *
    * @return A page of quiz results for the user.
    */
@@ -48,34 +50,16 @@ export default class ResultServiceV2 {
     userId: string,
     requestUserId: string,
     opts?: PageOptions
-  ): Promise<Page<ResultType<'listing'>>> {
+  ): Promise<Page<ResultListingResponse>> {
     const page = await this.resultRepo.findPageByUserId(userId, opts)
     const items = await Promise.all(
       page.items
         .filter((result) => this.canUserViewResult(requestUserId, result))
         .map(async (result) => {
-          const extras = await this.getExtrasForResult(result)
-
-          // Look up the quiz to check if results have been published
-          const quiz = await this.quizRepo.findById(result.quiz)
-          if (quiz == null) {
-            throw new ServiceInvariantError(
-              'Result references a quiz that could not be found'
-            )
-          }
-          if (!quiz.publishResults) {
-            const { answers, score, ...rest } = result
-            return {
-              ...rest,
-              ...extras,
-            }
-          }
-
-          const { answers, ...listing } = result
-          return {
-            ...listing,
-            ...extras,
-          }
+          const [names, quiz] = await this.getNamesAndQuizForResult(result)
+          return toResultListingResponse(result, names, {
+            redact: !quiz.publishResults,
+          })
         })
     )
     return { ...page, items }
@@ -83,7 +67,7 @@ export default class ResultServiceV2 {
 
   /**
    * Gets one page of {@link Result quiz results} for the user with id `userId`,
-   * newest first.
+   * newest first, in full format.
    *
    * @return A page of quiz results for the user.
    */
@@ -91,57 +75,47 @@ export default class ResultServiceV2 {
     userId: string,
     requestUserId: string,
     opts?: PageOptions
-  ): Promise<Page<ResultType<'full'>>> {
+  ): Promise<Page<ResultResponse>> {
     const page = await this.resultRepo.findPageByUserId(userId, opts)
     const items = await Promise.all(
       page.items
         .filter((result) => this.canUserViewResult(requestUserId, result))
         .map(async (result) => {
-          const extras = await this.getExtrasForResult(result)
-
-          // Look up the quiz to check if results have been published
-          const quiz = await this.quizRepo.findById(result.quiz)
-          if (quiz == null) {
-            throw new ServiceInvariantError(
-              'Result references a quiz that could not be found'
-            )
-          }
-          if (!quiz.publishResults) {
-            const { answers, score, ...rest } = result
-            return {
-              ...rest,
-              ...extras,
-            }
-          }
-
-          return {
-            ...result,
-            ...extras,
-          }
+          const [names, quiz] = await this.getNamesAndQuizForResult(result)
+          return toResultResponse(result, names, {
+            redact: !quiz.publishResults,
+          })
         })
     )
     return { ...page, items }
   }
 
-  private async getExtrasForResult(result: Result): Promise<ResultExtras> {
-    const [ownerUsername] = await this.userRepo.getUsernames([result.quizOwner])
+  /**
+   * Looks up the names a result references, and the quiz it is for.
+   *
+   * @throws ServiceInvariantError If the result references a user or quiz that doesn't exist.
+   */
+  private async getNamesAndQuizForResult(
+    result: Result
+  ): Promise<[ResultNames, WithId<Quiz>]> {
+    const [[ownerUsername], [username], quiz] = await Promise.all([
+      this.userRepo.getUsernames([result.quizOwner]),
+      this.userRepo.getUsernames([result.user]),
+      this.quizRepo.findById(result.quiz),
+    ])
     if (ownerUsername == null) {
       throw new ServiceInvariantError('Quiz owner user could not be found')
     }
-    const [username] = await this.userRepo.getUsernames([result.user])
     if (username == null) {
       throw new ServiceInvariantError('Result user could not be found')
     }
-    const quiz = await this.quizRepo.findById(result.quiz)
     if (quiz == null) {
-      throw new ServiceInvariantError('Result quiz could not be found')
+      throw new ServiceInvariantError(
+        'Result references a quiz that could not be found'
+      )
     }
 
-    return {
-      username,
-      quizTitle: quiz.title,
-      ownerUsername,
-    }
+    return [{ username, quizTitle: quiz.title, ownerUsername }, quiz]
   }
 
   /**
@@ -153,43 +127,19 @@ export default class ResultServiceV2 {
     userId: string,
     quizId: string,
     requestUserId: string
-  ): Promise<ResultWithExtras | null> {
-    const result = await this.resultRepo.findByUserAndQuizId(userId, quizId)
-    if (result == null) {
-      throw new NotFoundError('Result could not be found')
-    }
-    if (!this.canUserViewResult(requestUserId, result)) {
-      throw new PermissionError(
-        'You do not have permission to view this result'
-      )
-    }
-
-    // Look up the quiz to check if results have been published
-    const quiz = await this.quizRepo.findById(quizId)
-    if (quiz == null) {
-      throw new ServiceInvariantError(
-        'Result exists for a quiz that could not be found'
-      )
-    }
-
-    const extras = await this.getExtrasForResult(result)
-
-    if (quiz.user.toString() !== requestUserId && !quiz.publishResults) {
-      const { answers, score, ...rest } = result
-      return {
-        ...rest,
-        ...extras,
-      }
-    }
-
-    return {
-      ...result,
-      ...extras,
-    }
+  ): Promise<ResultResponse | null> {
+    const [result, names, quiz] = await this.getUserResultForQuiz(
+      userId,
+      quizId,
+      requestUserId
+    )
+    return toResultResponse(result, names, {
+      redact: !this.canSeeScore(requestUserId, quiz),
+    })
   }
 
   /**
-   * Gets a single user's full quiz result for a quiz with the given id.
+   * Gets a single user's quiz result listing for a quiz with the given id.
    *
    * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
    */
@@ -197,7 +147,28 @@ export default class ResultServiceV2 {
     userId: string,
     quizId: string,
     requestUserId: string
-  ): Promise<ResultListing | null> {
+  ): Promise<ResultListingResponse | null> {
+    const [result, names, quiz] = await this.getUserResultForQuiz(
+      userId,
+      quizId,
+      requestUserId
+    )
+    return toResultListingResponse(result, names, {
+      redact: !this.canSeeScore(requestUserId, quiz),
+    })
+  }
+
+  /**
+   * Finds a user's result for a quiz, checking the request user can view it.
+   *
+   * @throws ServiceError(404) If the result doesn't exist.
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the result.
+   */
+  private async getUserResultForQuiz(
+    userId: string,
+    quizId: string,
+    requestUserId: string
+  ): Promise<[WithId<Result>, ResultNames, WithId<Quiz>]> {
     const result = await this.resultRepo.findByUserAndQuizId(userId, quizId)
     if (result == null) {
       throw new NotFoundError('Result could not be found')
@@ -208,29 +179,15 @@ export default class ResultServiceV2 {
       )
     }
 
-    // Look up the quiz to check if results have been published
-    const quiz = await this.quizRepo.findById(quizId)
-    if (quiz == null) {
-      throw new ServiceInvariantError(
-        'Result exists for a quiz that could not be found'
-      )
-    }
+    const [names, quiz] = await this.getNamesAndQuizForResult(result)
+    return [result, names, quiz]
+  }
 
-    const extras = await this.getExtrasForResult(result)
-
-    if (quiz.user.toString() !== requestUserId && !quiz.publishResults) {
-      const { answers, score, ...listing } = result
-      return {
-        ...listing,
-        ...extras,
-      }
-    }
-
-    const { answers, ...listing } = result
-    return {
-      ...listing,
-      ...extras,
-    }
+  /**
+   * The quiz owner can always see scores; others only once results are published.
+   */
+  private canSeeScore(requestUserId: string, quiz: WithId<Quiz>): boolean {
+    return quiz.user.toString() === requestUserId || quiz.publishResults
   }
 
   /**
@@ -242,27 +199,14 @@ export default class ResultServiceV2 {
     quizId: string,
     requestUserId: string,
     opts?: PageOptions
-  ): Promise<Page<ResultWithExtras>> {
-    const quiz = await this.quizRepo.findById(quizId)
-    if (quiz == null) {
-      throw new NotFoundError('Quiz could not be found')
-    }
-
-    // Ensure that the request user owns the quiz in order to get all results for it
-    if (quiz.user.toString() !== requestUserId) {
-      throw new PermissionError(
-        'You do not have permission to view these results'
-      )
-    }
+  ): Promise<Page<ResultResponse>> {
+    await this.assertOwnsQuiz(quizId, requestUserId)
 
     const page = await this.resultRepo.findPageByQuizId(quizId, opts)
     const items = await Promise.all(
       page.items.map(async (result) => {
-        const extras = await this.getExtrasForResult(result)
-        return {
-          ...result,
-          ...extras,
-        }
+        const [names] = await this.getNamesAndQuizForResult(result)
+        return toResultResponse(result, names)
       })
     )
     return { ...page, items }
@@ -276,7 +220,27 @@ export default class ResultServiceV2 {
     quizId: string,
     requestUserId: string,
     opts?: PageOptions
-  ): Promise<Page<ResultListing>> {
+  ): Promise<Page<ResultListingResponse>> {
+    await this.assertOwnsQuiz(quizId, requestUserId)
+
+    const page = await this.resultRepo.findPageByQuizId(quizId, opts)
+    const items = await Promise.all(
+      page.items.map(async (result) => {
+        const [names] = await this.getNamesAndQuizForResult(result)
+        return toResultListingResponse(result, names)
+      })
+    )
+    return { ...page, items }
+  }
+
+  /**
+   * @throws ServiceError(404) If the quiz doesn't exist.
+   * @throws ServiceError(403) If `requestUserId` doesn't own the quiz.
+   */
+  private async assertOwnsQuiz(
+    quizId: string,
+    requestUserId: string
+  ): Promise<void> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       throw new NotFoundError('Quiz could not be found')
@@ -288,25 +252,9 @@ export default class ResultServiceV2 {
         'You do not have permission to view these results'
       )
     }
-
-    const page = await this.resultRepo.findPageByQuizId(quizId, opts)
-    const items = await Promise.all(
-      page.items.map(async (result) => {
-        const extras = await this.getExtrasForResult(result)
-        const { answers, ...listing } = result
-        return {
-          ...listing,
-          ...extras,
-        }
-      })
-    )
-    return { ...page, items }
   }
 
-  private canUserViewResult(
-    userId: string,
-    result: ResultType<'full' | 'listing'>
-  ): Boolean {
+  private canUserViewResult(userId: string, result: Result): boolean {
     // Ensure that the request user owns some part of the data they're requesting,
     // either the result itself or the related quiz
     const isResultOwner = result.user.toString() === userId
@@ -326,7 +274,7 @@ export default class ResultServiceV2 {
    * @param quizId id of the Quiz being answered.
    */
   async createResult(
-    answers: Answer[],
+    answers: AnswerDto[],
     userId: string,
     quizId: string
   ): Promise<[ObjectId | null, ValidationError[]]> {

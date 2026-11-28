@@ -91,7 +91,7 @@ describe('/api/v2/results', () => {
     it('if userId is not part of query, returns all results for quiz', async () => {
       // The first teacherA quiz has one result
       let res = await get(quizIds[0], undefined, token).expect(200)
-      expect(res.body.results).toHaveLength(1)
+      expect(res.body.items).toHaveLength(1)
     })
 
     it('if userId is not part of query, returns the requested page with paging info', async () => {
@@ -103,10 +103,10 @@ describe('/api/v2/results', () => {
       // The first teacherA quiz has one result
       let res = await getPage('page=1&limit=1').expect(200)
       expect(res.body).toMatchObject({ total: 1, page: 1, limit: 1 })
-      expect(res.body.results).toHaveLength(1)
+      expect(res.body.items).toHaveLength(1)
 
       res = await getPage('page=2&limit=1').expect(200)
-      expect(res.body).toMatchObject({ results: [], total: 1, page: 2 })
+      expect(res.body).toMatchObject({ items: [], total: 1, page: 2 })
 
       res = await getPage('limit=101').expect(400)
       expect(res.body.errors[0].field).toEqual('limit')
@@ -132,14 +132,14 @@ describe('/api/v2/results', () => {
       // default case
       // @ts-ignore
       let res = await get(quizIds[0], undefined, token).expect(200)
-      expect(res.body.results).not.toHaveLength(0)
-      res.body.results.forEach(expectFullResult)
+      expect(res.body.items).not.toHaveLength(0)
+      res.body.items.forEach(expectFullResult)
 
       // try with full query string
       // @ts-ignore
       await get(quizIds[0], undefined, token, 'full').expect(200)
-      expect(res.body.results).not.toHaveLength(0)
-      res.body.results.forEach(expectFullResult)
+      expect(res.body.items).not.toHaveLength(0)
+      res.body.items.forEach(expectFullResult)
     })
 
     it('returns results with answers and scores if user owns quiz, format=full, quiz results not published', async () => {
@@ -151,8 +151,8 @@ describe('/api/v2/results', () => {
 
       // quizIds[1] has publishResults set to false
       let res = await get(quizIds[1], undefined, token, 'full').expect(200)
-      expect(res.body.results).not.toHaveLength(0)
-      res.body.results.forEach(expectResultListing)
+      expect(res.body.items).not.toHaveLength(0)
+      res.body.items.forEach(expectResultListing)
     })
 
     it('returns results without answers or scores if user does not own quiz, format=full, quiz results not published', async () => {
@@ -173,7 +173,7 @@ describe('/api/v2/results', () => {
       ).expect(200)
 
       // A single result should be returned since userId is in query, so results should not be an array
-      expect(resultRes.body.results).not.toBeDefined()
+      expect(resultRes.body.items).not.toBeDefined()
 
       const result = resultRes.body
       expect(result).not.toHaveProperty('answers')
@@ -189,8 +189,8 @@ describe('/api/v2/results', () => {
 
       // @ts-ignore
       let res = await get(quizIds[0], undefined, token, 'listing').expect(200)
-      expect(res.body.results).not.toHaveLength(0)
-      res.body.results.forEach(expectResultListing)
+      expect(res.body.items).not.toHaveLength(0)
+      res.body.items.forEach(expectResultListing)
     })
 
     it('returns results without answers but with score if user owns quiz, format=listing, quiz results not published', async () => {
@@ -202,8 +202,8 @@ describe('/api/v2/results', () => {
 
       // quizIds[1] has publishResults set to false
       let res = await get(quizIds[1], undefined, token, 'listing').expect(200)
-      expect(res.body.results).not.toHaveLength(0)
-      res.body.results.forEach(expectResultListing)
+      expect(res.body.items).not.toHaveLength(0)
+      res.body.items.forEach(expectResultListing)
     })
 
     it('returns results without answers or scores if user does not own quiz, format=listing, quiz results not published', async () => {
@@ -224,7 +224,7 @@ describe('/api/v2/results', () => {
       ).expect(200)
 
       // A single result should be returned since userId is in query, so results should not be an array
-      expect(resultRes.body.results).not.toBeDefined()
+      expect(resultRes.body.items).not.toBeDefined()
 
       const result = resultRes.body
       expect(result).not.toHaveProperty('answers')

@@ -3,7 +3,7 @@ import Model from './model'
 import { Question } from './questiontypes'
 
 /**
- * Representation of a Quiz document
+ * Represents a stored quiz document.
  */
 export default class Quiz extends Model {
   /**
@@ -13,6 +13,7 @@ export default class Quiz extends Model {
    * @param expiration Expiration date of quiz (as ISO string)
    * @param isPublic Can anyone with link view quiz
    * @param questions Array of questions
+   * @param allowedUsers IDs of users allowed to take a private quiz
    * @param showCorrectAnswers Should results contain the correct answers
    * @param allowMultipleResponses Should multiple responses be used
    * @param publishResults Should results be accessible to users
@@ -31,74 +32,4 @@ export default class Quiz extends Model {
     super()
     this.user = ObjectId.isValid(user) ? user : new ObjectId()
   }
-}
-
-export type QuizFormat = 'full' | 'listing'
-export type QuizType<FormatType> = FormatType extends 'full'
-  ? QuizWithAllowedUsernames
-  : FormatType extends 'listing'
-    ? QuizListing
-    : never
-
-/**
- * The data necessary to upload a new Quiz or edit an existing Quiz.
- */
-export type QuizUploadData = Omit<
-  Quiz,
-  | 'allowMultipleResponses'
-  | 'showCorrectAnswers'
-  | 'publishResults'
-  | 'user'
-  | 'allowedUsers'
-  | 'date'
-> & {
-  allowedUsers?: string[]
-  showCorrectAnswers?: boolean
-  allowMultipleResponses?: boolean
-  publishResults?: boolean
-}
-
-/**
- * QuizForm is a sanitized Quiz type that can safely be
- * given to users that do not own the Quiz.
- */
-export type QuizForm = Omit<
-  Quiz,
-  | 'questions'
-  | 'allowedUsers'
-  | 'allowMultipleResponses'
-  | 'showCorrectAnswers'
-  | 'publishResults'
-  | 'isPublic'
-  | 'user'
-> & {
-  // Original questions but with answers omitted
-  questions?: Omit<Question, 'correctAnswer'>[]
-
-  // Name of the user that created the quiz
-  user?: string
-}
-
-/**
- * A brief format for a Quiz. It omits large data types such as lists or nested
- * objects.
- */
-export type QuizListing = Omit<
-  Quiz,
-  'allowedUsers' | 'questions'
-> & {
-  resultsCount: number
-  questionCount: number
-}
-
-/**
- * A full format for a Quiz that replaces the `allowedUsers` Ids with their usernames.
- */
-export type QuizWithAllowedUsernames = Omit<
-  Quiz,
-  'allowedUsers' | 'questions'
-> & {
-  allowedUsers: string[]
-  resultsCount: number
-  questionCount: number
 }

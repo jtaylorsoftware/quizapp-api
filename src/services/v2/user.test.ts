@@ -40,12 +40,27 @@ describe('UserServiceV2', () => {
 
     const user = await service.getUserById(stored._id)
 
-    expect(user).toMatchObject({
-      _id: stored._id,
+    expect(user).toEqual({
+      _id: stored._id.toHexString(),
+      date: stored.date,
       username: stored.username,
       email: stored.email,
+      role: stored.role,
     })
-    expect(user).not.toHaveProperty('password')
+  })
+
+  it('does not return fields left over in old user documents', async () => {
+    const stored = {
+      ...createStoredUser(),
+      quizzes: [new ObjectId()],
+      results: [new ObjectId()],
+    }
+    userRepo.findById.mockResolvedValue(stored)
+
+    const user = await service.getUserById(stored._id)
+
+    expect(user).not.toHaveProperty('quizzes')
+    expect(user).not.toHaveProperty('results')
   })
 
   it('returns public user data in getPublicUserById', async () => {
@@ -54,15 +69,11 @@ describe('UserServiceV2', () => {
 
     const user = await service.getPublicUserById(stored._id)
 
-    expect(user).toMatchObject({
-      _id: stored._id,
+    expect(user).toEqual({
+      _id: stored._id.toHexString(),
       username: stored.username,
       role: stored.role,
     })
-    expect(user).not.toHaveProperty('password')
-    expect(user).not.toHaveProperty('email')
-    expect(user).not.toHaveProperty('results')
-    expect(user).not.toHaveProperty('date')
   })
 
   it('delegates username/id and quiz/result operations to repository', async () => {

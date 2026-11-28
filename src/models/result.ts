@@ -29,36 +29,3 @@ export default class Result extends Model {
     this.score = score
   }
 }
-
-/**
- * Extra computed data for a Result.
- */
-export type ResultExtras = {
-  // Name of the user for this result
-  username?: string
-
-  // Title of the associated quiz
-  quizTitle?: string
-
-  // Associated quiz owner's username
-  ownerUsername?: string
-}
-
-/**
- * A Result that includes extra details.
- */
-export type ResultWithExtras = Result & ResultExtras
-
-/**
- * A brief format for a quiz Result. It omits large data types such as lists or nested
- * objects.
- */
-export type ResultListing = Omit<Result, 'answers'> & ResultExtras
-
-export type ResultFormat = 'full' | 'listing'
-
-export type ResultType<FormatType> = FormatType extends 'full'
-  ? ResultWithExtras
-  : FormatType extends 'listing'
-    ? ResultListing
-    : never

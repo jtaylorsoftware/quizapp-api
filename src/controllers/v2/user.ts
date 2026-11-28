@@ -8,11 +8,20 @@ import * as validators from 'middleware/validation/user'
 
 import { Controller, Delete, Get, Post, Put } from 'express-di'
 
-import { QuizType } from 'models/quiz'
-import { ResultType } from 'models/result'
+import { TokenResponse } from 'dto/v2/common'
+import { QuizListingResponse, QuizResponse } from 'dto/v2/quiz'
+import { ResultListingResponse, ResultResponse } from 'dto/v2/result'
+import {
+  AuthorizeUserRequest,
+  ChangeEmailRequest,
+  ChangePasswordRequest,
+  PublicUserResponse,
+  RegisterUserRequest,
+  UserProfileResponse,
+} from 'dto/v2/user'
 import QuizServiceV2 from 'services/v2/quiz'
 import ResultServiceV2 from 'services/v2/result'
-import UserServiceV2, { UserRegistrationData } from 'services/v2/user'
+import UserServiceV2 from 'services/v2/user'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 import { Page } from 'repositories/paging'
 
@@ -34,7 +43,7 @@ export default class UserControllerV2 {
    * Returns an authenticated user's info without sensitive info.
    */
   @Get('/me', [authenticate({ allowedRoles: ALLOWED_ROLES_ANY })])
-  async getUserData(req: Request, res: Response) {
+  async getUserData(req: Request, res: Response<UserProfileResponse>) {
     const user = await this.userService.getUserById(req.user!.id)
     if (!user) {
       return res.status(401).end()
@@ -54,11 +63,14 @@ export default class UserControllerV2 {
     ...pagingValidators,
     resolveErrors,
   ])
-  async getUsersQuizzes(req: Request, res: Response) {
+  async getUsersQuizzes(
+    req: Request,
+    res: Response<Page<QuizResponse> | Page<QuizListingResponse>>
+  ) {
     const { format } = req.query
     const { id: userId } = req.user!
     const pageOptions = getPageOptions(req)
-    let quizzes: Page<QuizType<'full'>> | Page<QuizType<'listing'>> // list must be all same type
+    let quizzes: Page<QuizResponse> | Page<QuizListingResponse> // list must be all same type
     if (!format || format === 'full') {
       quizzes = await this.quizService.getFullQuizzesByUser(userId, pageOptions)
     } else {
@@ -81,12 +93,15 @@ export default class UserControllerV2 {
     ...pagingValidators,
     resolveErrors,
   ])
-  async getUsersResults(req: Request, res: Response) {
+  async getUsersResults(
+    req: Request,
+    res: Response<Page<ResultResponse> | Page<ResultListingResponse>>
+  ) {
     const { format } = req.query
     const { id: userId } = req.user!
     const requestUser = userId
     const pageOptions = getPageOptions(req)
-    let results: Page<ResultType<'full'>> | Page<ResultType<'listing'>> // list must be all same type
+    let results: Page<ResultResponse> | Page<ResultListingResponse> // list must be all same type
     if (!format || format === 'full') {
       results = await this.resultService.getAllResultsByUserAsFull(
         userId,
@@ -111,7 +126,10 @@ export default class UserControllerV2 {
     validators.checkEmail,
     resolveErrors,
   ])
-  async changeUserEmail(req: Request, res: Response) {
+  async changeUserEmail(
+    req: Request<{}, unknown, ChangeEmailRequest>,
+    res: Response
+  ) {
     const user = req.user!.id
     const { email } = req.body
     const [success, err] = await this.userService.changeUserEmail(user, email)
@@ -129,7 +147,10 @@ export default class UserControllerV2 {
     validators.checkPassword,
     resolveErrors,
   ])
-  async changeUserPassword(req: Request, res: Response) {
+  async changeUserPassword(
+    req: Request<{}, unknown, ChangePasswordRequest>,
+    res: Response
+  ) {
     const user = req.user!.id
     const { password } = req.body
     await this.userService.changeUserPassword(user, password)
@@ -153,7 +174,7 @@ export default class UserControllerV2 {
   @Get('/:id')
   async getUserById(
     req: Request<UserParams>,
-    res: Response
+    res: Response<PublicUserResponse>
   ) {
     const userData = await this.userService.getPublicUserById(req.params.id)
     if (userData == null) {
@@ -176,7 +197,10 @@ export default class UserControllerV2 {
     }),
     resolveErrors,
   ])
-  async authorizeUser(req: Request, res: Response) {
+  async authorizeUser(
+    req: Request<{}, TokenResponse, AuthorizeUserRequest>,
+    res: Response
+  ) {
     const { username, password } = req.body
     const [token, err] = await this.userService.authorizeUser(
       username,
@@ -199,7 +223,7 @@ export default class UserControllerV2 {
     resolveErrors,
   ])
   async registerUser(
-    req: Request<{}, {}, UserRegistrationData>,
+    req: Request<{}, TokenResponse, RegisterUserRequest>,
     res: Response
   ) {
     const { username, email, password, role } = req.body

@@ -24,7 +24,7 @@ export abstract class IResultRepository {
   abstract findByUserAndQuizId(
     userId: string | ObjectId,
     quizId: string | ObjectId
-  ): Promise<Result | null>
+  ): Promise<WithId<Result> | null>
 
   /**
    * Gets the count of all quiz results with the given quiz id
@@ -37,7 +37,7 @@ export abstract class IResultRepository {
    * Finds all quiz results with the given quiz id
    * @param quizId Id of quiz that the result is for
    */
-  abstract findAllByQuizId(quizId: string | ObjectId): Promise<Result[]>
+  abstract findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]>
 
   /**
    * Gets one page of quiz results with the given quiz id, newest first.
@@ -122,7 +122,7 @@ export default class ResultRepository extends IResultRepository {
   async findByUserAndQuizId(
     userId: string | ObjectId,
     quizId: string | ObjectId
-  ): Promise<Result | null> {
+  ): Promise<WithId<Result> | null> {
     const resolvedUserId = toObjectId(userId)
     const resolvedQuizId = toObjectId(quizId)
     return await this.collection.findOne({
@@ -138,7 +138,7 @@ export default class ResultRepository extends IResultRepository {
     })
   }
 
-  async findAllByQuizId(quizId: string | ObjectId): Promise<Result[]> {
+  async findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]> {
     const resolvedQuizId = toObjectId(quizId)
     return await this.collection
       .find({

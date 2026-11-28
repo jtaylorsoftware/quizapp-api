@@ -1,18 +1,20 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { IUserRepository } from 'repositories/user'
-import User, { PublicUserView, UserWithoutPassword } from 'models/user'
+import User from 'models/user'
+import {
+  PublicUserResponse,
+  RegisterUserRequest,
+  toPublicUserResponse,
+  toUserProfileResponse,
+  UserProfileResponse,
+} from 'dto/v2/user'
 import { Service } from 'express-di'
 import { ObjectId } from 'mongodb'
 import { NotFoundError, ValidationError } from 'services/v2/errors'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { Payload } from 'middleware/auth'
-
-export type UserRegistrationData = Omit<
-  User,
-  '_id' | 'date' | 'quizzes' | 'results'
->
 
 @Service()
 /**
@@ -32,27 +34,19 @@ export default class UserServiceV2 {
    */
   async getUserById(
     userId: string | ObjectId
-  ): Promise<UserWithoutPassword | null> {
+  ): Promise<UserProfileResponse | null> {
     const user = await this.userRepo.findById(userId)
-    if (user) {
-      const { password, ...userData } = user
-      return userData
-    }
-    return null
+    return user ? toUserProfileResponse(user) : null
   }
 
   /**
-   * Gets a {@link PublicUserView user's public data}.
+   * Gets a {@link PublicUserResponse user's public data}.
    */
   async getPublicUserById(
     userId: string | ObjectId
-  ): Promise<PublicUserView | null> {
+  ): Promise<PublicUserResponse | null> {
     const user = await this.userRepo.findById(userId)
-    if (user) {
-      const { email, date, password, ...userData } = user
-      return userData
-    }
-    return null
+    return user ? toPublicUserResponse(user) : null
   }
 
   /**
@@ -170,7 +164,7 @@ export default class UserServiceV2 {
     username,
     password,
     role,
-  }: UserRegistrationData): Promise<[string | null, ValidationError[] | null]> {
+  }: RegisterUserRequest): Promise<[string | null, ValidationError[] | null]> {
     const errors: ValidationError[] = []
 
     // Check if email is already in use

@@ -1,21 +1,14 @@
-import { WithId } from 'mongodb'
 import Model from './model'
-
-export type UserWithoutPassword = Omit<WithId<User>, 'password'>
-
-export type PublicUserView = Omit<
-  UserWithoutPassword,
-  'email' | 'date'
->
 
 export type UserRole = 'teacher' | 'student'
 export const ALLOWED_ROLES_ANY: UserRole[] = ['teacher', 'student']
 
 /**
- * Represents a user document
- * @property username
- * @property email
- * @property password
+ * Represents a stored user document.
+ * @param username The user-facing identifier for this user
+ * @param email The email address for this user
+ * @param password bcrypt hash of the user-supplied password
+ * @param role The user's role in the application, which determines their permissions.
  */
 export default class User extends Model {
   constructor(

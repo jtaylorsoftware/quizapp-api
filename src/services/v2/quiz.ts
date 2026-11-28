@@ -1,10 +1,15 @@
-import Quiz, {
-  QuizForm,
-  QuizListing,
-  QuizType,
-  QuizUploadData,
-  QuizWithAllowedUsernames,
-} from 'models/quiz'
+import Quiz from 'models/quiz'
+import {
+  CreateQuizRequest,
+  EditQuizRequest,
+  QuizFormResponse,
+  QuizListingResponse,
+  QuizResponse,
+  toQuestion,
+  toQuizFormResponse,
+  toQuizListingResponse,
+  toQuizResponse,
+} from 'dto/v2/quiz'
 
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
@@ -43,14 +48,12 @@ export default class QuizServiceV2 {
   async getQuizzesByUserAsListing(
     userId: string,
     opts?: PageOptions
-  ): Promise<Page<QuizListing>> {
+  ): Promise<Page<QuizListingResponse>> {
     const page = await this.quizRepo.findPageByUserId(userId, opts)
-    return {
-      ...page,
-      items: await Promise.all(
-        page.items.map(this.convertQuizToListing, this)
-      ),
-    }
+    const items = await Promise.all(
+      page.items.map(this.convertQuizToListing, this)
+    )
+    return { ...page, items }
   }
 
   /**
@@ -62,16 +65,16 @@ export default class QuizServiceV2 {
   async getFullQuizzesByUser(
     userId: string,
     opts?: PageOptions
-  ): Promise<Page<QuizWithAllowedUsernames>> {
+  ): Promise<Page<QuizResponse>> {
     const page = await this.quizRepo.findPageByUserId(userId, opts)
-    return {
-      ...page,
-      items: await Promise.all(page.items.map(this.convertToFullQuiz, this)),
-    }
+    const items = await Promise.all(
+      page.items.map(this.convertToFullQuiz, this)
+    )
+    return { ...page, items }
   }
 
   /**
-   * Gets a single {@link QuizListing} by its `quizId`.
+   * Gets a single {@link QuizListingResponse} by its `quizId`.
    *
    * @throws ServiceError If the user does not own the quiz.
    *
@@ -81,7 +84,7 @@ export default class QuizServiceV2 {
   async getQuizListing(
     quizId: string,
     ownerId: string
-  ): Promise<QuizType<'listing'> | null> {
+  ): Promise<QuizListingResponse | null> {
     const quiz = await this.getQuizIfOwner(quizId, ownerId)
 
     if (quiz == null) {
@@ -92,7 +95,7 @@ export default class QuizServiceV2 {
   }
 
   /**
-   * Gets a single {@link QuizWithAllowedUsernames} by its `quizId`.
+   * Gets a single {@link QuizResponse} by its `quizId`.
    *
    * @throws ServiceError If the user does not own the quiz.
    *
@@ -102,7 +105,7 @@ export default class QuizServiceV2 {
   async getFullQuiz(
     quizId: string,
     ownerId: string
-  ): Promise<QuizType<'full'> | null> {
+  ): Promise<QuizResponse | null> {
     const quiz = await this.getQuizIfOwner(quizId, ownerId)
     if (quiz == null) {
       return null
@@ -111,37 +114,32 @@ export default class QuizServiceV2 {
     return this.convertToFullQuiz(quiz)
   }
 
-  private async convertToFullQuiz(
-    quiz: Quiz
-  ): Promise<QuizWithAllowedUsernames> {
-    const allowedUsernames = await this.userRepo.getUsernames(quiz.allowedUsers)
-    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz._id!)
-    return {
-      ...quiz,
-      allowedUsers: allowedUsernames,
-      resultsCount: resultsCount,
-      questionCount: quiz.questions?.length,
-    }
+  private async convertToFullQuiz(quiz: WithId<Quiz>): Promise<QuizResponse> {
+    const [allowedUsernames, resultsCount] = await Promise.all([
+      this.userRepo.getUsernames(quiz.allowedUsers),
+      this.resultsRepo.getResultCountForQuiz(quiz._id),
+    ])
+    return toQuizResponse(quiz, resultsCount, allowedUsernames)
   }
 
-  private async convertQuizToListing(quiz: Quiz): Promise<QuizListing> {
-    const { questions, allowedUsers, ...rest } = quiz
-    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz._id!)
-    return {
-      ...rest,
-      resultsCount: resultsCount,
-      questionCount: questions?.length,
-    }
+  private async convertQuizToListing(
+    quiz: WithId<Quiz>
+  ): Promise<QuizListingResponse> {
+    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz._id)
+    return toQuizListingResponse(quiz, resultsCount)
   }
 
   /**
-   * Gets a {@link QuizForm} by its quiz's `quizId`.
+   * Gets a {@link QuizFormResponse} by its quiz's `quizId`.
    *
    * @throws ServiceError(403) If the user does not have permission to view the quiz.
    *
    * @return The form for the Quiz, if it exists, or  `null` if the Quiz doesn't exist.
    */
-  async getQuizForm(quizId: string, userId: string): Promise<QuizForm | null> {
+  async getQuizForm(
+    quizId: string,
+    userId: string
+  ): Promise<QuizFormResponse | null> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       return null
@@ -163,7 +161,7 @@ export default class QuizServiceV2 {
    * @param userId The user to identify as the Quiz owner.
    */
   async createQuiz(
-    quizData: QuizUploadData,
+    quizData: CreateQuizRequest,
     userId: string
   ): Promise<ObjectId> {
     const user = await this.userRepo.findById(userId)
@@ -189,7 +187,7 @@ export default class QuizServiceV2 {
         title,
         expiration,
         isPublic,
-        questions,
+        questions.map(toQuestion),
         allowedUserIds,
         showCorrectAnswers,
         allowMultipleResponses,
@@ -220,7 +218,7 @@ export default class QuizServiceV2 {
   async updateQuiz(
     quizId: string,
     userId: string,
-    edits: QuizUploadData
+    edits: EditQuizRequest
   ): Promise<ValidationError[]> {
     const original = await this.quizRepo.findById(quizId)
     if (!original) {
@@ -251,7 +249,11 @@ export default class QuizServiceV2 {
     }
 
     await this.quizRepo.update(quizId, {
-      ...edits,
+      title: edits.title,
+      expiration: edits.expiration,
+      isPublic: edits.isPublic,
+      publishResults: edits.publishResults,
+      questions: edits.questions.map(toQuestion),
       allowedUsers: [...allowedUsers],
     })
 
@@ -285,7 +287,7 @@ export default class QuizServiceV2 {
   private async getQuizIfOwner(
     quizId: string,
     userId: string
-  ): Promise<Quiz | null> {
+  ): Promise<WithId<Quiz> | null> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       return null
@@ -313,43 +315,27 @@ export default class QuizServiceV2 {
   }
 
   /**
-   * Converts a Quiz to a QuizForm by removing extra data that users shouldn't see,
+   * Converts a Quiz to a QuizFormResponse by removing extra data that users shouldn't see,
    * such as the "correctAnswer" value so that users can't cheat by inspecting the object
    * or obtain sensitive data.
    *
    * @throws ServiceError with code 500 if the Quiz is malformed (has zero questions).
    */
-  private async convertToForm(quiz: WithId<Quiz>): Promise<QuizForm> {
-    const {
-      user,
-      allowedUsers,
-      showCorrectAnswers,
-      allowMultipleResponses,
-      isPublic,
-      questions,
-      ...form
-    } = quiz
-
-    const quizForm: QuizForm = { ...form }
-
-    if (questions.length === 0) {
+  private async convertToForm(
+    quiz: WithId<Quiz>
+  ): Promise<QuizFormResponse> {
+    if (quiz.questions.length === 0) {
       throw new ServiceInvariantError('Quiz has no questions')
-    }
-
-    quizForm.questions = new Array(questions.length)
-
-    for (let i = 0; i < quizForm.questions.length; ++i) {
-      const { correctAnswer, ...question } = questions[i]
-      quizForm.questions[i] = question
     }
 
     // Return the quiz creator's username as part of the form because this
     // data is intended for users rather than the server
     const [username] = await this.userRepo.getUsernames([quiz.user])
+    if (username == null) {
+      throw new ServiceInvariantError('Quiz owner user could not be found')
+    }
 
-    quizForm.user = username
-
-    return quizForm
+    return toQuizFormResponse(quiz, username)
   }
 
   /**
@@ -376,7 +362,7 @@ export default class QuizServiceV2 {
    * Validates edits to a Quiz, returning any errors in the process.
    */
   private static validateQuizEdits(
-    edits: QuizUploadData,
+    edits: EditQuizRequest,
     original: Quiz
   ): ValidationError[] {
     const errors = []

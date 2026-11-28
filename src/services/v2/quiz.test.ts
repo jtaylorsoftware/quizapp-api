@@ -1,5 +1,8 @@
 import { ObjectId, WithId } from 'mongodb'
-import { QuizUploadData } from 'models/quiz'
+import { CreateQuizRequest, EditQuizRequest } from 'dto/v2/quiz'
+
+// Satisfies both requests so the same data can create or edit a quiz
+type QuizRequestData = CreateQuizRequest & EditQuizRequest
 import { createQuestion, createQuizEntity, createResultEntity } from '@test-helpers/create-entity'
 import User from 'models/user'
 import QuizServiceV2 from './quiz'
@@ -13,7 +16,9 @@ import {
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
 
-function createUploadData(overrides?: Partial<QuizUploadData>): QuizUploadData {
+function createUploadData(
+  overrides?: Partial<QuizRequestData>
+): QuizRequestData {
   return {
     title: 'Updated Quiz',
     expiration: new Date(Date.now() + 120_000).toISOString(),

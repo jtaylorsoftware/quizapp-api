@@ -7,7 +7,14 @@ import authenticate from 'middleware/auth'
 import * as validators from 'middleware/validation/quiz'
 import resolveErrors from 'middleware/validation/resolve-errors-v2'
 
-import { QuizUploadData } from 'models/quiz'
+import { IdResponse } from 'dto/v2/common'
+import {
+  CreateQuizRequest,
+  EditQuizRequest,
+  QuizFormResponse,
+  QuizListingResponse,
+  QuizResponse,
+} from 'dto/v2/quiz'
 import QuizServiceV2 from 'services/v2/quiz'
 import { ALLOWED_ROLES_ANY } from 'models/user'
 
@@ -32,7 +39,10 @@ export default class QuizControllerV2 {
       .optional(),
     resolveErrors,
   ])
-  async getQuiz(req: Request<QuizParams>, res: Response) {
+  async getQuiz(
+    req: Request<QuizParams>,
+    res: Response<QuizResponse | QuizListingResponse>
+  ) {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
     const { format } = req.query
@@ -59,7 +69,7 @@ export default class QuizControllerV2 {
   @Get('/:id/form', [authenticate({ allowedRoles: ALLOWED_ROLES_ANY })])
   async getQuizForm(
     req: Request<QuizParams>,
-    res: Response
+    res: Response<QuizFormResponse>
   ) {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
@@ -84,7 +94,10 @@ export default class QuizControllerV2 {
     validators.checkQuestions,
     resolveErrors,
   ])
-  async createQuiz(req: Request, res: Response) {
+  async createQuiz(
+    req: Request<{}, IdResponse, CreateQuizRequest>,
+    res: Response<IdResponse>
+  ) {
     const { id: userId } = req.user!
     const {
       title,
@@ -94,12 +107,10 @@ export default class QuizControllerV2 {
       showCorrectAnswers,
       allowMultipleResponses,
       publishResults,
-      ...rest
     } = req.body
-    const expiration = new Date(req.body.expiration).toISOString()
-    const quizData: QuizUploadData = {
+    const quizData: CreateQuizRequest = {
       title,
-      expiration,
+      expiration: new Date(req.body.expiration).toISOString(),
       isPublic,
       questions,
       allowedUsers,
@@ -108,7 +119,7 @@ export default class QuizControllerV2 {
       publishResults,
     }
     const quizId = await this.quizService.createQuiz(quizData, userId)
-    return res.json({ id: quizId })
+    return res.json({ id: quizId.toHexString() })
   }
 
   /**
@@ -123,7 +134,7 @@ export default class QuizControllerV2 {
     validators.checkQuestions,
     resolveErrors,
   ])
-  async editQuiz(req: Request<QuizParams>, res: Response) {
+  async editQuiz(req: Request<QuizParams, unknown, EditQuizRequest>, res: Response) {
     const { user } = req
     const {
       title,
@@ -132,11 +143,10 @@ export default class QuizControllerV2 {
       expiration,
       questions,
       allowedUsers,
-      ...rest
     } = req.body
     const { id: quizId } = req.params
 
-    const edits: QuizUploadData = {
+    const edits: EditQuizRequest = {
       title,
       expiration,
       isPublic,
