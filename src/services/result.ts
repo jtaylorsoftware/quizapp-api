@@ -8,6 +8,7 @@ import Quiz from 'models/quiz'
 import Result from 'models/result'
 import {
   AnswerDto,
+  ResultConvertOptions,
   ResultListingResponse,
   ResultNames,
   ResultResponse,
@@ -86,6 +87,61 @@ export default class ResultService {
         })
     )
     return { ...page, items }
+  }
+
+  /**
+   * Gets all {@link Result quiz results} for the user with id `userId`, as
+   * listings. Unlike {@link getAllResultsByUserAsListing}, the list isn't paged.
+   *
+   * @return All quiz results for the user that `requestUserId` can view.
+   */
+  async listResultsByUserAsListing(
+    userId: string,
+    requestUserId: string
+  ): Promise<ResultListingResponse[]> {
+    const results = await this.resultRepo.findByUserId(userId)
+    return this.convertUserResults(
+      results,
+      requestUserId,
+      toResultListingResponse
+    )
+  }
+
+  /**
+   * Gets all {@link Result quiz results} for the user with id `userId`, in full
+   * format. Unlike {@link getAllResultsByUserAsFull}, the list isn't paged.
+   *
+   * @return All quiz results for the user that `requestUserId` can view.
+   */
+  async listResultsByUserAsFull(
+    userId: string,
+    requestUserId: string
+  ): Promise<ResultResponse[]> {
+    const results = await this.resultRepo.findByUserId(userId)
+    return this.convertUserResults(results, requestUserId, toResultResponse)
+  }
+
+  /**
+   * Converts a user's results, leaving out ones `requestUserId` can't view and
+   * redacting scores and answers for quizzes whose results aren't published.
+   */
+  private async convertUserResults<T>(
+    results: WithId<Result>[],
+    requestUserId: string,
+    convert: (
+      result: WithId<Result>,
+      names: ResultNames,
+      options: ResultConvertOptions
+    ) => T
+  ): Promise<T[]> {
+    return Promise.all(
+      results
+        .filter((result) => this.canUserViewResult(requestUserId, result))
+        .map(async (result) => {
+          const [names, quiz] = await this.getNamesAndQuizForResult(result)
+          return convert(result, names, { redact: !quiz.publishResults })
+        })
+    )
   }
 
   /**
@@ -229,6 +285,48 @@ export default class ResultService {
       })
     )
     return { ...page, items }
+  }
+
+  /**
+   * Gets all full quiz results for a quiz with the given id. Unlike
+   * {@link getAllFullResultsForQuiz}, the list isn't paged.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
+  async listFullResultsForQuiz(
+    quizId: string,
+    requestUserId: string
+  ): Promise<ResultResponse[]> {
+    await this.assertOwnsQuiz(quizId, requestUserId)
+
+    const results = await this.resultRepo.findAllByQuizId(quizId)
+    return Promise.all(
+      results.map(async (result) => {
+        const [names] = await this.getNamesAndQuizForResult(result)
+        return toResultResponse(result, names)
+      })
+    )
+  }
+
+  /**
+   * Gets all quiz result listings for a quiz with the given id. Unlike
+   * {@link getAllResultListingForQuiz}, the list isn't paged.
+   *
+   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   */
+  async listResultListingForQuiz(
+    quizId: string,
+    requestUserId: string
+  ): Promise<ResultListingResponse[]> {
+    await this.assertOwnsQuiz(quizId, requestUserId)
+
+    const results = await this.resultRepo.findAllByQuizId(quizId)
+    return Promise.all(
+      results.map(async (result) => {
+        const [names] = await this.getNamesAndQuizForResult(result)
+        return toResultListingResponse(result, names)
+      })
+    )
   }
 
   /**

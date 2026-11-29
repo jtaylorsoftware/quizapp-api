@@ -78,6 +78,55 @@ describe('ResultRepository', () => {
     )
   })
 
+  it('finds result ids by quiz id, oldest first, and throws for invalid quiz id', async () => {
+    const quiz = new ObjectId()
+    const owner = new ObjectId()
+    const forQuiz = [
+      createResult(new ObjectId(), quiz, owner),
+      createResult(new ObjectId(), quiz, owner),
+    ]
+    await results.insertMany([
+      ...forQuiz,
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+
+    const ids = await repository.findIdsByQuizId(quiz)
+    expect(ids.map((id) => id.toString())).toEqual(
+      forQuiz.map((result) => result._id!.toString())
+    )
+
+    await expect(repository.findIdsByQuizId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+  })
+
+  it('finds results and result ids by user id, oldest first, and throws for invalid user id', async () => {
+    const user = new ObjectId()
+    const owner = new ObjectId()
+    const byUser = [
+      createResult(user, new ObjectId(), owner),
+      createResult(user, new ObjectId(), owner),
+    ]
+    await results.insertMany([
+      ...byUser,
+      createResult(new ObjectId(), new ObjectId(), owner),
+    ])
+    const expectedIds = byUser.map((result) => result._id!.toString())
+
+    const found = await repository.findByUserId(user)
+    expect(found.map((result) => result._id.toString())).toEqual(expectedIds)
+
+    const ids = await repository.findIdsByUserId(user)
+    expect(ids.map((id) => id.toString())).toEqual(expectedIds)
+
+    await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+    await expect(repository.findIdsByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+  })
+
   it('pages results by quiz id, newest first, and throws for invalid quiz id', async () => {
     const quiz = new ObjectId()
     const owner = new ObjectId()

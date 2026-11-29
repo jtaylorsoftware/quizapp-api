@@ -15,9 +15,11 @@ import {
   loadTestData,
   clearTestData,
   teacherB,
-} from './data'
+  teacherAQuizzes,
+  results,
+} from '../data'
 
-describe('/api/v3/quizzes', () => {
+describe('/api/v2/quizzes', () => {
   let dbClient: mongo.MongoClient
   let app: express.Express
 
@@ -43,7 +45,7 @@ describe('/api/v3/quizzes', () => {
 
     const get = (id: string, token?: string, format?: string) => {
       const url =
-        `/api/v3/quizzes/${id}` + (format != null ? `?format=${format}` : '')
+        `/api/v2/quizzes/${id}` + (format != null ? `?format=${format}` : '')
       return request(app)
         .get(url)
         .set('x-auth-token', token ?? '')
@@ -51,7 +53,7 @@ describe('/api/v3/quizzes', () => {
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -62,7 +64,7 @@ describe('/api/v3/quizzes', () => {
 
     it('if user does not own quiz returns status 403', async () => {
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username: studentB.username, password })
       let { token } = res.body
 
@@ -72,10 +74,22 @@ describe('/api/v3/quizzes', () => {
       res = await get(quiz._id.toHexString(), token).expect(403)
     })
 
+    it("full format includes the ids of the quiz's results", async () => {
+      const quiz = teacherAQuizzes[0]
+      const expectedIds = results
+        .filter((result) => result.quiz.equals(quiz._id!))
+        .map((result) => result._id!.toHexString())
+      expect(expectedIds).toHaveLength(1)
+
+      const res = await get(quiz._id!.toHexString(), token).expect(200)
+      expect(res.body.results).toEqual(expectedIds)
+    })
+
     it('by default or if format=full returns status 200 and full quiz', async () => {
       // @ts-ignore
       const expectQuizIsFull = (quiz) => {
         expect(quiz).toHaveProperty('allowedUsers')
+        expect(quiz).toHaveProperty('results')
         expect(quiz).toHaveProperty('questions')
       }
 
@@ -96,6 +110,7 @@ describe('/api/v3/quizzes', () => {
         expect(quiz).toHaveProperty('resultsCount')
         expect(quiz).toHaveProperty('questionCount')
         expect(quiz).not.toHaveProperty('allowedUsers')
+        expect(quiz).not.toHaveProperty('results')
         expect(quiz).not.toHaveProperty('questions')
       }
 
@@ -110,7 +125,7 @@ describe('/api/v3/quizzes', () => {
 
     describe('/form', () => {
       const get = (id: string, token?: string) => {
-        const url = `/api/v3/quizzes/${id}/form`
+        const url = `/api/v2/quizzes/${id}/form`
         return request(app)
           .get(url)
           .set('x-auth-token', token ?? '')
@@ -121,6 +136,7 @@ describe('/api/v3/quizzes', () => {
         expect(quiz).not.toHaveProperty('showCorrectAnswers')
         expect(quiz).not.toHaveProperty('allowMultipleResponses')
         expect(quiz).not.toHaveProperty('isPublic')
+        expect(quiz).not.toHaveProperty('results')
         expect(quiz).toHaveProperty('publishResults')
       }
 
@@ -144,7 +160,7 @@ describe('/api/v3/quizzes', () => {
 
       it('if quiz is public returns the quiz form for any user', async () => {
         let res = await request(app)
-          .post('/api/v3/users/auth')
+          .post('/api/v2/users/auth')
           .send({ username: studentB.username, password })
 
         let { token } = res.body
@@ -156,7 +172,7 @@ describe('/api/v3/quizzes', () => {
 
       it('if user is in allowedUsers list of private quiz returns the quiz form', async () => {
         let res = await request(app)
-          .post('/api/v3/users/auth')
+          .post('/api/v2/users/auth')
           .send({ username: studentB.username, password })
 
         let { token } = res.body
@@ -175,13 +191,13 @@ describe('/api/v3/quizzes', () => {
 
     const post = (token?: string) => {
       return request(app)
-        .post('/api/v3/quizzes/')
+        .post('/api/v2/quizzes/')
         .set('x-auth-token', token ?? '')
     }
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -328,13 +344,13 @@ describe('/api/v3/quizzes', () => {
 
     const put = (id: string, token?: string) => {
       return request(app)
-        .put(`/api/v3/quizzes/${id}/edit`)
+        .put(`/api/v2/quizzes/${id}/edit`)
         .set('x-auth-token', token ?? '')
     }
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -350,7 +366,7 @@ describe('/api/v3/quizzes', () => {
     it('if user does not own quiz returns status 403', async () => {
       // Authenticate as a user that does not own the quiz (teacherB owns the quiz)
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username: teacherA.username, password })
 
       let { token } = res.body
@@ -513,13 +529,13 @@ describe('/api/v3/quizzes', () => {
 
     const deleteQuiz = (id: string, token?: string) => {
       return request(app)
-        .delete(`/api/v3/quizzes/${id}`)
+        .delete(`/api/v2/quizzes/${id}`)
         .set('x-auth-token', token ?? '')
     }
 
     beforeAll(async () => {
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username, password })
       ;({ token } = res.body)
     })
@@ -539,7 +555,7 @@ describe('/api/v3/quizzes', () => {
     it('if user does not own quiz returns error 403', async () => {
       // Authenticate as a user that does not own the quiz (teacherB owns the quiz)
       let res = await request(app)
-        .post('/api/v3/users/auth')
+        .post('/api/v2/users/auth')
         .send({ username: teacherA.username, password })
 
       let { token } = res.body

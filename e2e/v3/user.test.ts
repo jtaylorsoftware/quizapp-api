@@ -15,7 +15,7 @@ import {
   loadTestData,
   studentB,
   teacherAQuizzes,
-} from './data'
+} from '../data'
 import Quiz from 'models/quiz'
 import Result from 'models/result'
 

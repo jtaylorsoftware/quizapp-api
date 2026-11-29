@@ -16,7 +16,8 @@ export default function quizRoutes(c: QuizController): Router {
     '/:id',
     authenticate({ allowedRoles: ['teacher'] }),
     versioned({
-      3: [checkFormat, resolveErrors, c.getQuizV3],
+      2: [checkFormat, resolveErrors, c.getQuizV2],
+      3: [checkFormat, resolveErrors, c.getQuiz],
     })
   )
 
@@ -24,7 +25,7 @@ export default function quizRoutes(c: QuizController): Router {
   router.get(
     '/:id/form',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    c.getQuizFormV2
+    c.getQuizForm
   )
 
   // Creates a new quiz
@@ -38,7 +39,7 @@ export default function quizRoutes(c: QuizController): Router {
     validators.checkAllowedUsers,
     validators.checkQuestions,
     resolveErrors,
-    c.createQuizV2
+    c.createQuiz
   )
 
   // Edits an existing quiz
@@ -51,14 +52,14 @@ export default function quizRoutes(c: QuizController): Router {
     validators.checkAllowedUsers,
     validators.checkQuestions,
     resolveErrors,
-    c.editQuizV2
+    c.editQuiz
   )
 
   // Deletes a quiz
   router.delete(
     '/:id',
     authenticate({ allowedRoles: ['teacher'] }),
-    c.deleteQuizV2
+    c.deleteQuiz
   )
 
   return router

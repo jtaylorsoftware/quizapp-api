@@ -63,6 +63,21 @@ describe('QuizRepository', () => {
     )
   })
 
+  it('finds quiz ids by user id, oldest first, and throws for invalid id', async () => {
+    const ownerId = new ObjectId()
+    const owned = [createQuiz(ownerId), createQuiz(ownerId)]
+    await quizzes.insertMany([...owned, createQuiz(new ObjectId())])
+
+    const ids = await repository.findIdsByUserId(ownerId)
+    expect(ids.map((id) => id.toString())).toEqual(
+      owned.map((quiz) => quiz._id!.toString())
+    )
+
+    await expect(repository.findIdsByUserId('bad-id')).rejects.toBeInstanceOf(
+      InvalidObjectIdError
+    )
+  })
+
   it('pages quizzes by user id, newest first, with total count', async () => {
     const ownerId = new ObjectId()
     const owned = Array.from({ length: 5 }, () => createQuiz(ownerId))

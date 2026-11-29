@@ -48,6 +48,20 @@ export default class UserService {
   }
 
   /**
+   * Gets the ids of all quizzes the user created, oldest first.
+   */
+  async getUserQuizIds(userId: string | ObjectId): Promise<ObjectId[]> {
+    return this.quizRepo.findIdsByUserId(userId)
+  }
+
+  /**
+   * Gets the ids of all results the user submitted, oldest first.
+   */
+  async getUserResultIds(userId: string | ObjectId): Promise<ObjectId[]> {
+    return this.resultRepo.findIdsByUserId(userId)
+  }
+
+  /**
    * Returns a list of usernames with matching user ids
    */
   async getUsernamesFromIds(

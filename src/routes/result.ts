@@ -18,6 +18,13 @@ export default function resultRoutes(c: ResultController): Router {
     '/',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
+      2: [
+        checkFormat,
+        query('quiz', 'Quiz id is required').exists(),
+        query('user').exists().optional(),
+        resolveErrors,
+        c.getResultsV2,
+      ],
       3: [
         checkFormat,
         query('quiz', 'Quiz id is required').exists(),
@@ -25,7 +32,7 @@ export default function resultRoutes(c: ResultController): Router {
         // Only used when listing all results for a quiz (no `user` query)
         ...pagingValidators,
         resolveErrors,
-        c.getResultsV3,
+        c.getResults,
       ],
     })
   )
@@ -37,7 +44,7 @@ export default function resultRoutes(c: ResultController): Router {
     validators.checkAnswers,
     query('quiz', 'Quiz id is required').exists(),
     resolveErrors,
-    c.submitResultV2
+    c.submitResult
   )
 
   return router

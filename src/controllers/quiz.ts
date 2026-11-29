@@ -7,6 +7,8 @@ import {
   QuizFormResponse,
   QuizListingResponse,
   QuizResponse,
+  QuizResponseV2,
+  toQuizResponseV2,
 } from 'dto/quiz'
 import QuizService from 'services/quiz'
 
@@ -18,10 +20,38 @@ export default class QuizController {
   constructor(private quizService: QuizService) {}
 
   /**
+   * v2 only: returns a quiz's data as a listing or full format only if the request user
+   * owns the quiz. The full format includes the ids of the quiz's results.
+   */
+  getQuizV2 = async (
+    req: Request<QuizParams>,
+    res: Response<QuizResponseV2 | QuizListingResponse>
+  ) => {
+    const { id: userId } = req.user!
+    const { id: quizId } = req.params
+    const { format } = req.query
+    if (!format || format === 'full') {
+      const quiz = await this.quizService.getFullQuiz(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      }
+      const resultIds = await this.quizService.getResultIdsForQuiz(quiz._id)
+      return res.json(toQuizResponseV2(quiz, resultIds))
+    } else {
+      const quiz = await this.quizService.getQuizListing(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      } else {
+        return res.json(quiz)
+      }
+    }
+  }
+
+  /**
    * Returns a quiz's data as a listing or full format only if the request user
    * owns the quiz.
    */
-  getQuizV3 = async (
+  getQuiz = async (
     req: Request<QuizParams>,
     res: Response<QuizResponse | QuizListingResponse>
   ) => {
@@ -48,7 +78,7 @@ export default class QuizController {
   /**
    * Returns a quiz as a form for a user to answer.
    */
-  getQuizFormV2 = async (
+  getQuizForm = async (
     req: Request<QuizParams>,
     res: Response<QuizFormResponse>
   ) => {
@@ -65,7 +95,7 @@ export default class QuizController {
   /**
    * Creates a new quiz
    */
-  createQuizV2 = async (
+  createQuiz = async (
     req: Request<{}, IdResponse, CreateQuizRequest>,
     res: Response<IdResponse>
   ) => {
@@ -96,7 +126,7 @@ export default class QuizController {
   /**
    * Edits an existing quiz
    */
-  editQuizV2 = async (
+  editQuiz = async (
     req: Request<QuizParams, unknown, EditQuizRequest>,
     res: Response
   ) => {
@@ -130,7 +160,7 @@ export default class QuizController {
   /**
    * Deletes a quiz
    */
-  deleteQuizV2 = async (req: Request<QuizParams>, res: Response) => {
+  deleteQuiz = async (req: Request<QuizParams>, res: Response) => {
     const { user } = req
     const { id: quizId } = req.params
 

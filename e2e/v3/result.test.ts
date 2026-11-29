@@ -16,7 +16,7 @@ import {
   loadTestData,
   users,
   teacherAQuizzes,
-} from './data'
+} from '../data'
 
 describe('/api/v3/results', () => {
   let dbClient: mongo.MongoClient

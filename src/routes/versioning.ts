@@ -17,6 +17,11 @@ export function apiVersion(version: number): RequestHandler {
  * that is not above its own, so a chain keeps serving later versions until a
  * newer one replaces it. If no chain applies, the request continues to the
  * next matching route (usually a 404).
+ *
+ * Naming: unsuffixed handlers and DTOs are current. A `V<n>` suffix marks a
+ * legacy one kept only for version n and older. When a new version breaks an
+ * endpoint, rename its current handler to `V<last version it served>` and
+ * give the new behavior the unsuffixed name.
  */
 export function versioned(
   // Handlers may declare their own route params, body and query types

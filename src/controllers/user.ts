@@ -3,15 +3,24 @@ import { Request, Response } from 'express'
 import { getPageOptions } from 'middleware/validation/paging'
 
 import { TokenResponse } from 'dto/common'
-import { QuizListingResponse, QuizResponse } from 'dto/quiz'
+import {
+  QuizListingResponse,
+  QuizResponse,
+  QuizResponseV2,
+  toQuizResponseV2,
+} from 'dto/quiz'
 import { ResultListingResponse, ResultResponse } from 'dto/result'
 import {
   AuthorizeUserRequest,
   ChangeEmailRequest,
   ChangePasswordRequest,
   PublicUserResponse,
+  PublicUserResponseV2,
   RegisterUserRequest,
+  toPublicUserResponseV2,
+  toUserProfileResponseV2,
   UserProfileResponse,
+  UserProfileResponseV2,
 } from 'dto/user'
 import QuizService from 'services/quiz'
 import ResultService from 'services/result'
@@ -30,9 +39,29 @@ export default class UserController {
   ) {}
 
   /**
+   * v2 only: returns an authenticated user's info without sensitive info, plus the ids
+   * of their quizzes and results.
+   */
+  getUserDataV2 = async (
+    req: Request,
+    res: Response<UserProfileResponseV2>
+  ) => {
+    const { id: userId } = req.user!
+    const user = await this.userService.getUserById(userId)
+    if (!user) {
+      return res.status(401).end()
+    }
+    const [quizIds, resultIds] = await Promise.all([
+      this.userService.getUserQuizIds(userId),
+      this.userService.getUserResultIds(userId),
+    ])
+    return res.json(toUserProfileResponseV2(user, quizIds, resultIds))
+  }
+
+  /**
    * Returns an authenticated user's info without sensitive info.
    */
-  getUserDataV3 = async (req: Request, res: Response<UserProfileResponse>) => {
+  getUserData = async (req: Request, res: Response<UserProfileResponse>) => {
     const user = await this.userService.getUserById(req.user!.id)
     if (!user) {
       return res.status(401).end()
@@ -41,10 +70,35 @@ export default class UserController {
   }
 
   /**
+   * v2 only: returns all the request user's quizzes, unpaged, as either listing or full
+   * data. By default, returns full format if no query string supplied.
+   */
+  getUsersQuizzesV2 = async (
+    req: Request,
+    res: Response<QuizResponseV2[] | QuizListingResponse[]>
+  ) => {
+    const { format } = req.query
+    const { id: userId } = req.user!
+    if (!format || format === 'full') {
+      const quizzes = await this.quizService.listFullQuizzesByUser(userId)
+      const withResultIds = await Promise.all(
+        quizzes.map(async (quiz) =>
+          toQuizResponseV2(
+            quiz,
+            await this.quizService.getResultIdsForQuiz(quiz._id)
+          )
+        )
+      )
+      return res.json(withResultIds)
+    }
+    return res.json(await this.quizService.listQuizzesByUserAsListing(userId))
+  }
+
+  /**
    * Returns the request user's quizzes as either listing or full data.
    * By default, returns full format if no query string supplied.
    */
-  getUsersQuizzesV3 = async (
+  getUsersQuizzes = async (
     req: Request,
     res: Response<Page<QuizResponse> | Page<QuizListingResponse>>
   ) => {
@@ -64,9 +118,34 @@ export default class UserController {
   }
 
   /**
+   * v2 only: returns all the user's results, unpaged, as listing or full format.
+   */
+  getUsersResultsV2 = async (
+    req: Request,
+    res: Response<ResultResponse[] | ResultListingResponse[]>
+  ) => {
+    const { format } = req.query
+    const { id: userId } = req.user!
+    const requestUser = userId
+    let results: ResultResponse[] | ResultListingResponse[] // list must be all same type
+    if (!format || format === 'full') {
+      results = await this.resultService.listResultsByUserAsFull(
+        userId,
+        requestUser
+      )
+    } else {
+      results = await this.resultService.listResultsByUserAsListing(
+        userId,
+        requestUser
+      )
+    }
+    return res.json(results)
+  }
+
+  /**
    * Returns the user's results for all quizzes as listing or full format.
    */
-  getUsersResultsV3 = async (
+  getUsersResults = async (
     req: Request,
     res: Response<Page<ResultResponse> | Page<ResultListingResponse>>
   ) => {
@@ -94,7 +173,7 @@ export default class UserController {
   /**
    * Updates the authenticated user's email
    */
-  changeUserEmailV2 = async (
+  changeUserEmail = async (
     req: Request<{}, unknown, ChangeEmailRequest>,
     res: Response
   ) => {
@@ -110,7 +189,7 @@ export default class UserController {
   /**
    * Updates the authenticated user's password
    */
-  changeUserPasswordV2 = async (
+  changeUserPassword = async (
     req: Request<{}, unknown, ChangePasswordRequest>,
     res: Response
   ) => {
@@ -123,17 +202,33 @@ export default class UserController {
   /**
    * Deletes a user
    */
-  deleteUserV2 = async (req: Request, res: Response) => {
+  deleteUser = async (req: Request, res: Response) => {
     const userId = req.user!.id
     await this.userService.deleteUser(userId)
     return res.status(204).end()
   }
 
   /**
+   * v2 only: returns a user by their id without their email, password, or registration
+   * date, plus the ids of their quizzes.
+   */
+  getUserByIdV2 = async (
+    req: Request<UserParams>,
+    res: Response<PublicUserResponseV2>
+  ) => {
+    const userData = await this.userService.getPublicUserById(req.params.id)
+    if (userData == null) {
+      return res.status(404).end()
+    }
+    const quizIds = await this.userService.getUserQuizIds(req.params.id)
+    return res.json(toPublicUserResponseV2(userData, quizIds))
+  }
+
+  /**
    * Returns a user by their id without their email, password, or registration date
    * TODO: change omission of date to omission of results (not sure why I omitted date - not really sensitive)
    */
-  getUserByIdV3 = async (
+  getUserById = async (
     req: Request<UserParams>,
     res: Response<PublicUserResponse>
   ) => {
@@ -147,7 +242,7 @@ export default class UserController {
   /**
    * Authorizes a user
    */
-  authorizeUserV2 = async (
+  authorizeUser = async (
     req: Request<{}, TokenResponse, AuthorizeUserRequest>,
     res: Response
   ) => {
@@ -166,7 +261,7 @@ export default class UserController {
   /**
    * Registers a user
    */
-  registerUserV2 = async (
+  registerUser = async (
     req: Request<{}, TokenResponse, RegisterUserRequest>,
     res: Response
   ) => {

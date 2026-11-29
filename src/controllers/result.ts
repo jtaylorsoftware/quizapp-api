@@ -5,6 +5,7 @@ import { getPageOptions } from 'middleware/validation/paging'
 import { formatErrorResponse } from 'errors/response'
 import { IdResponse } from 'dto/common'
 import {
+  QuizResultsResponseV2,
   ResultListingResponse,
   ResultResponse,
   SubmitResultRequest,
@@ -16,9 +17,69 @@ export default class ResultController {
   constructor(private resultService: ResultService) {}
 
   /**
+   * v2 only: gets a user's or all results for a quiz as listings or full. All results
+   * for a quiz come back unpaged, wrapped in `{ results }`.
+   */
+  getResultsV2 = async (req: Request, res: Response) => {
+    const { id: userId } = req.user!
+    const { format, user: queryUser, quiz: quizId } = req.query
+    const requestUser = userId
+    if (
+      !(typeof quizId === 'string') ||
+      (queryUser != null && !(typeof queryUser === 'string'))
+    ) {
+      return res
+        .status(400)
+        .json(
+          formatErrorResponse([{ message: 'Query parameters must be strings' }])
+        )
+    }
+
+    if (!queryUser) {
+      // No user specified in query, so return all for quiz if user owns quiz
+      let results: QuizResultsResponseV2['results'] // must be list of same type
+      if (!format || format === 'full') {
+        results = await this.resultService.listFullResultsForQuiz(
+          quizId,
+          requestUser
+        )
+      } else {
+        results = await this.resultService.listResultListingForQuiz(
+          quizId,
+          requestUser
+        )
+      }
+      const body: QuizResultsResponseV2 = { results }
+      return res.json(body)
+    }
+
+    // User and quiz both specified, so return a single result for that user
+    let result: ResultResponse | ResultListingResponse | null
+    if (!format || format === 'full') {
+      result = await this.resultService.getFullUserResultForQuiz(
+        queryUser,
+        quizId,
+        requestUser
+      )
+    } else {
+      result = await this.resultService.getUserResultListingForQuiz(
+        queryUser,
+        quizId,
+        requestUser
+      )
+    }
+
+    if (result == null) {
+      return res.status(404).end()
+    }
+
+    return res.json(result)
+  }
+
+  /**
    * Gets a user's or all results for a quiz as listings or full
    */
-  getResultsV3 = async (req: Request, res: Response) => {
+  getResults = async (req: Request, res: Response) => {
     const { id: userId } = req.user!
     const { format, user: queryUser, quiz: quizId } = req.query
     const requestUser = userId
@@ -79,7 +140,7 @@ export default class ResultController {
   /**
    * Posts a response to a quiz
    */
-  submitResultV2 = async (
+  submitResult = async (
     req: Request<{}, IdResponse, SubmitResultRequest>,
     res: Response
   ) => {

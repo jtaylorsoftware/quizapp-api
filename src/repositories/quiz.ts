@@ -17,6 +17,14 @@ export interface IQuizRepository extends IRepository<Quiz> {
   findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]>
 
   /**
+   * Gets the ids of all quizzes created by the user with `_id` equal to `user`,
+   * oldest first.
+   *
+   * @param user id of the user to search by
+   */
+  findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]>
+
+  /**
    * Gets one page of quizzes created by the user with `_id` equal to `user`,
    * newest first.
    *
@@ -51,6 +59,15 @@ export default class QuizRepository
   async findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]> {
     const userId = toObjectId(user)
     return this.collection.find({ user: userId }).toArray()
+  }
+
+  async findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]> {
+    const userId = toObjectId(user)
+    return this.collection
+      .find({ user: userId }, { projection: { _id: 1 } })
+      .sort({ _id: 1 })
+      .map((quiz) => quiz._id)
+      .toArray()
   }
 
   async findPageByUserId(

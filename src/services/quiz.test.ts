@@ -95,6 +95,39 @@ describe('QuizService', () => {
     expect(full[0].questionCount).toEqual(2)
   })
 
+  it("lists all of a user's quizzes unpaged, as listings or full", async () => {
+    const quiz = createQuizEntity({
+      allowedUsers: [new ObjectId()],
+      questions: [createQuestion()],
+    })
+    quizRepo.findByUserId.mockResolvedValue([quiz, quiz])
+    userRepo.getUsernames.mockResolvedValue(['u1'])
+    resultRepo.getResultCountForQuiz.mockResolvedValue(3)
+    const userId = new ObjectId().toString()
+
+    const listings = await service.listQuizzesByUserAsListing(userId)
+    expect(listings).toHaveLength(2)
+    expect(listings[0]).toMatchObject({ resultsCount: 3, questionCount: 1 })
+    expect(listings[0]).not.toHaveProperty('questions')
+
+    const full = await service.listFullQuizzesByUser(userId)
+    expect(full).toHaveLength(2)
+    expect(full[0]).toMatchObject({ allowedUsers: ['u1'], resultsCount: 3 })
+    expect(quizRepo.findByUserId).toHaveBeenCalledWith(userId)
+    expect(quizRepo.findPageByUserId).not.toHaveBeenCalled()
+  })
+
+  it('gets the result ids for a quiz from the repository', async () => {
+    const quizId = new ObjectId()
+    const resultIds = [new ObjectId(), new ObjectId()]
+    resultRepo.findIdsByQuizId.mockResolvedValue(resultIds)
+
+    await expect(service.getResultIdsForQuiz(quizId)).resolves.toEqual(
+      resultIds
+    )
+    expect(resultRepo.findIdsByQuizId).toHaveBeenCalledWith(quizId)
+  })
+
   it('enforces owner checks for getQuizListing/getFullQuiz and returns null when missing', async () => {
     const ownerId = new ObjectId()
     const quiz = createQuizEntity({ user: ownerId })

@@ -9,7 +9,7 @@ import userRoutes from './user'
 import { apiVersion } from './versioning'
 
 /** API versions served, each at `/v<n>`. */
-export const SUPPORTED_VERSIONS = [3]
+export const SUPPORTED_VERSIONS = [2, 3]
 
 export interface Controllers {
   quiz: QuizController

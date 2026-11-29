@@ -17,7 +17,7 @@ export default function userRoutes(c: UserController): Router {
   router.get(
     '/me',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    versioned({ 3: [c.getUserDataV3] })
+    versioned({ 2: [c.getUserDataV2], 3: [c.getUserData] })
   )
 
   // The authenticated user's quizzes as listing or full format
@@ -25,7 +25,8 @@ export default function userRoutes(c: UserController): Router {
     '/me/quizzes',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
-      3: [checkFormat, ...pagingValidators, resolveErrors, c.getUsersQuizzesV3],
+      2: [checkFormat, resolveErrors, c.getUsersQuizzesV2],
+      3: [checkFormat, ...pagingValidators, resolveErrors, c.getUsersQuizzes],
     })
   )
 
@@ -34,7 +35,8 @@ export default function userRoutes(c: UserController): Router {
     '/me/results',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
-      3: [checkFormat, ...pagingValidators, resolveErrors, c.getUsersResultsV3],
+      2: [checkFormat, resolveErrors, c.getUsersResultsV2],
+      3: [checkFormat, ...pagingValidators, resolveErrors, c.getUsersResults],
     })
   )
 
@@ -43,7 +45,7 @@ export default function userRoutes(c: UserController): Router {
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     validators.checkEmail,
     resolveErrors,
-    c.changeUserEmailV2
+    c.changeUserEmail
   )
 
   router.put(
@@ -51,17 +53,17 @@ export default function userRoutes(c: UserController): Router {
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     validators.checkPassword,
     resolveErrors,
-    c.changeUserPasswordV2
+    c.changeUserPassword
   )
 
   router.delete(
     '/me',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    c.deleteUserV2
+    c.deleteUser
   )
 
   // Any user's public info. Must come after the /me routes.
-  router.get('/:id', versioned({ 3: [c.getUserByIdV3] }))
+  router.get('/:id', versioned({ 2: [c.getUserByIdV2], 3: [c.getUserById] }))
 
   router.post(
     '/auth',
@@ -74,7 +76,7 @@ export default function userRoutes(c: UserController): Router {
       max: 50,
     }),
     resolveErrors,
-    c.authorizeUserV2
+    c.authorizeUser
   )
 
   // Registers a user
@@ -84,7 +86,7 @@ export default function userRoutes(c: UserController): Router {
     validators.checkEmail,
     validators.checkPassword,
     resolveErrors,
-    c.registerUserV2
+    c.registerUser
   )
 
   return router

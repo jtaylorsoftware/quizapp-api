@@ -70,6 +70,48 @@ describe('ResultService', () => {
     })
   })
 
+  it("lists all of a user's results unpaged, redacting unpublished ones and leaving out ones the request user cannot view", async () => {
+    const quizId = new ObjectId()
+    const ownerId = new ObjectId()
+    const userId = new ObjectId()
+    const viewable = createResultEntity({
+      quiz: quizId,
+      quizOwner: ownerId,
+      user: userId,
+      answers: [{ type: 'MultipleChoice', choice: 0, isCorrect: true }],
+      score: 1,
+    })
+    // Neither submitted by nor for a quiz owned by the request user
+    const hidden = createResultEntity({
+      quiz: quizId,
+      quizOwner: new ObjectId(),
+      user: new ObjectId(),
+    })
+
+    resultRepo.findByUserId.mockResolvedValue([viewable, hidden])
+    userRepo.getUsernames.mockResolvedValue(['name'])
+    quizRepo.findById.mockResolvedValue(
+      createQuizEntity({ _id: quizId, user: ownerId, publishResults: false })
+    )
+
+    const full = await service.listResultsByUserAsFull(
+      userId.toString(),
+      userId.toString()
+    )
+    expect(full).toHaveLength(1)
+    expect(full[0]._id).toEqual(viewable._id.toHexString())
+    expect(full[0]).not.toHaveProperty('answers')
+    expect(full[0]).not.toHaveProperty('score')
+
+    const listings = await service.listResultsByUserAsListing(
+      userId.toString(),
+      userId.toString()
+    )
+    expect(listings).toHaveLength(1)
+    expect(listings[0]).not.toHaveProperty('score')
+    expect(resultRepo.findPageByUserId).not.toHaveBeenCalled()
+  })
+
   it('throws on forbidden access when requesting another users result', async () => {
     const quizId = new ObjectId()
     const ownerId = new ObjectId()
@@ -123,6 +165,47 @@ describe('ResultService', () => {
     )
     await expect(
       service.getAllFullResultsForQuiz(
+        quizId.toString(),
+        new ObjectId().toString()
+      )
+    ).rejects.toMatchObject({ name: 'PermissionError' })
+  })
+
+  it('lists all results for a quiz unpaged, for the quiz owner only', async () => {
+    const quizId = new ObjectId()
+    const ownerId = new ObjectId()
+    const quiz = createQuizEntity({ _id: quizId, user: ownerId })
+
+    quizRepo.findById.mockResolvedValue(quiz)
+    resultRepo.findAllByQuizId.mockResolvedValue([
+      createResultEntity({ quiz: quizId, quizOwner: ownerId }),
+      createResultEntity({ quiz: quizId, quizOwner: ownerId }),
+    ])
+    userRepo.getUsernames.mockResolvedValue(['name'])
+
+    const full = await service.listFullResultsForQuiz(
+      quizId.toString(),
+      ownerId.toString()
+    )
+    expect(full).toHaveLength(2)
+    expect(full[0]).toHaveProperty('answers')
+
+    const listings = await service.listResultListingForQuiz(
+      quizId.toString(),
+      ownerId.toString()
+    )
+    expect(listings).toHaveLength(2)
+    expect(listings[0]).not.toHaveProperty('answers')
+    expect(resultRepo.findPageByQuizId).not.toHaveBeenCalled()
+
+    await expect(
+      service.listFullResultsForQuiz(
+        quizId.toString(),
+        new ObjectId().toString()
+      )
+    ).rejects.toMatchObject({ name: 'PermissionError' })
+    await expect(
+      service.listResultListingForQuiz(
         quizId.toString(),
         new ObjectId().toString()
       )

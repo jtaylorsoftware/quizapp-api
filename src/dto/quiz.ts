@@ -1,4 +1,4 @@
-import { WithId } from 'mongodb'
+import { ObjectId, WithId } from 'mongodb'
 import Quiz from 'models/quiz'
 import { Question } from 'models/questiontypes'
 
@@ -50,7 +50,7 @@ export type FormQuestionDto =
 // ---- Requests ----
 
 /**
- * Body of `POST /api/v3/quizzes`.
+ * Body of `POST /quizzes`.
  */
 export interface CreateQuizRequest {
   title: string
@@ -66,7 +66,7 @@ export interface CreateQuizRequest {
 }
 
 /**
- * Body of `PUT /api/v3/quizzes/:id/edit`.
+ * Body of `PUT /quizzes/:id/edit`.
  */
 export interface EditQuizRequest {
   title: string
@@ -106,6 +106,15 @@ export interface QuizResponse extends QuizListingResponse {
   questions: QuestionDto[]
   /** Usernames of users allowed to take a private quiz. */
   allowedUsers: string[]
+}
+
+/**
+ * The full format for a quiz in v2. Same as {@link QuizResponse} plus the ids
+ * of the quiz's results.
+ */
+export interface QuizResponseV2 extends QuizResponse {
+  /** Ids of the results submitted for the quiz, oldest first. */
+  results: string[]
 }
 
 /**
@@ -220,5 +229,15 @@ export function toQuizFormResponse(
     expiration: quiz.expiration,
     publishResults: quiz.publishResults,
     questions: quiz.questions.map(toFormQuestionDto),
+  }
+}
+
+export function toQuizResponseV2(
+  quiz: QuizResponse,
+  resultIds: ObjectId[]
+): QuizResponseV2 {
+  return {
+    ...quiz,
+    results: resultIds.map((id) => id.toHexString()),
   }
 }

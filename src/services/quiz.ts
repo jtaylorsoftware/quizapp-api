@@ -112,6 +112,39 @@ export default class QuizService {
     return this.convertToFullQuiz(quiz)
   }
 
+  /**
+   * Gets all {@link Quiz quizzes} created by `userId` as listings format.
+   * Unlike {@link getQuizzesByUserAsListing}, the list isn't paged.
+   *
+   * @return All quizzes created by the user.
+   */
+  async listQuizzesByUserAsListing(
+    userId: string
+  ): Promise<QuizListingResponse[]> {
+    const quizzes = await this.quizRepo.findByUserId(userId)
+    return Promise.all(quizzes.map(this.convertQuizToListing, this))
+  }
+
+  /**
+   * Gets all {@link Quiz quizzes} created by `userId` in full format but with
+   * `allowedUser` ids converted to usernames. Unlike
+   * {@link getFullQuizzesByUser}, the list isn't paged.
+   *
+   * @return All quizzes created by the user.
+   */
+  async listFullQuizzesByUser(userId: string): Promise<QuizResponse[]> {
+    const quizzes = await this.quizRepo.findByUserId(userId)
+    return Promise.all(quizzes.map(this.convertToFullQuiz, this))
+  }
+
+  /**
+   * Gets the ids of all results submitted for a quiz, oldest first. Callers
+   * must check the request user may see the quiz first.
+   */
+  async getResultIdsForQuiz(quizId: string | ObjectId): Promise<ObjectId[]> {
+    return this.resultsRepo.findIdsByQuizId(quizId)
+  }
+
   private async convertToFullQuiz(quiz: WithId<Quiz>): Promise<QuizResponse> {
     const [allowedUsernames, resultsCount] = await Promise.all([
       this.userRepo.getUsernames(quiz.allowedUsers),

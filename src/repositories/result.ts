@@ -32,6 +32,28 @@ export interface IResultRepository extends Omit<IRepository<Result>, 'update'> {
   findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]>
 
   /**
+   * Gets the ids of all quiz results with the given quiz id, oldest first.
+   * @param quizId Id of quiz that the results are for
+   */
+  findIdsByQuizId(quizId: string | ObjectId): Promise<ObjectId[]>
+
+  /**
+   * Gets all quiz results for the user with `_id` equal to `user`, oldest first.
+   *
+   * @param user id of the user to search by - results with a `user` field
+   * equal to this value will be returned.
+   */
+  findByUserId(user: string | ObjectId): Promise<WithId<Result>[]>
+
+  /**
+   * Gets the ids of all quiz results for the user with `_id` equal to `user`,
+   * oldest first.
+   *
+   * @param user id of the user to search by
+   */
+  findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]>
+
+  /**
    * Gets one page of quiz results with the given quiz id, newest first.
    * @param quizId Id of quiz that the results are for
    * @param opts page number and size
@@ -118,6 +140,29 @@ export default class ResultRepository
       .find({
         quiz: resolvedQuizId,
       })
+      .toArray()
+  }
+
+  async findIdsByQuizId(quizId: string | ObjectId): Promise<ObjectId[]> {
+    const resolvedQuizId = toObjectId(quizId)
+    return this.collection
+      .find({ quiz: resolvedQuizId }, { projection: { _id: 1 } })
+      .sort({ _id: 1 })
+      .map((result) => result._id)
+      .toArray()
+  }
+
+  async findByUserId(user: string | ObjectId): Promise<WithId<Result>[]> {
+    const userId = toObjectId(user)
+    return this.collection.find({ user: userId }).sort({ _id: 1 }).toArray()
+  }
+
+  async findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]> {
+    const userId = toObjectId(user)
+    return this.collection
+      .find({ user: userId }, { projection: { _id: 1 } })
+      .sort({ _id: 1 })
+      .map((result) => result._id)
       .toArray()
   }
 

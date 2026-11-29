@@ -88,6 +88,19 @@ describe('UserService', () => {
     await expect(service.getIdsFromUsernames(['u1'])).resolves.toEqual([userId])
   })
 
+  it("gets the ids of a user's quizzes and results from the repositories", async () => {
+    const userId = new ObjectId()
+    const quizIds = [new ObjectId()]
+    const resultIds = [new ObjectId(), new ObjectId()]
+    quizRepo.findIdsByUserId.mockResolvedValue(quizIds)
+    resultRepo.findIdsByUserId.mockResolvedValue(resultIds)
+
+    await expect(service.getUserQuizIds(userId)).resolves.toEqual(quizIds)
+    await expect(service.getUserResultIds(userId)).resolves.toEqual(resultIds)
+    expect(quizRepo.findIdsByUserId).toHaveBeenCalledWith(userId)
+    expect(resultRepo.findIdsByUserId).toHaveBeenCalledWith(userId)
+  })
+
   it('returns validation errors for unknown user or bad password in authorizeUser', async () => {
     userRepo.findByUsername.mockResolvedValueOnce(null)
 
