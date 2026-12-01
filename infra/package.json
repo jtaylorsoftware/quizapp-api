@@ -1,0 +1,24 @@
+{
+  "name": "quiznow-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AWS CDK app for quiznow: the quizapp-api ECS service, CloudFront and DNS, on the shared jtaylorsoftware platform",
+  "scripts": {
+    "build": "tsc",
+    "test": "jest",
+    "cdk": "cdk"
+  },
+  "devDependencies": {
+    "@types/jest": "^30",
+    "@types/node": "^24.12.2",
+    "aws-cdk": "^2.1117.0",
+    "jest": "^30",
+    "ts-jest": "^29",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.248.0",
+    "constructs": "^10.6.0"
+  }
+}

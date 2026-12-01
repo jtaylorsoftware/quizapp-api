@@ -7,7 +7,13 @@ const config: Config.InitialOptions = {
   setupFiles: ['dotenv/config'],
   globalSetup: '<rootDir>/e2e/setup.ts',
   globalTeardown: '<rootDir>/e2e/teardown.ts',
-  testPathIgnorePatterns: ['<rootDir>/build', '<rootDir>/client'],
+  // infra/ is a separate CDK package with its own jest config
+  testPathIgnorePatterns: [
+    '<rootDir>/build',
+    '<rootDir>/client',
+    '<rootDir>/infra',
+  ],
+  modulePathIgnorePatterns: ['<rootDir>/infra'],
   transform: {
     '^.+\\.ts$': 'ts-jest',
   },

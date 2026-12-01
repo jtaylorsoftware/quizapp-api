@@ -1,0 +1,10 @@
+*.js
+!jest.config.js
+# CloudFront Function source is plain JS, not compiled output
+!lib/functions/*.js
+*.d.ts
+node_modules
+
+# CDK asset staging directory
+.cdk.staging
+cdk.out

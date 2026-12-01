@@ -8,3 +8,6 @@ README.md
 
 client
 node_modules
+
+# CDK app; not part of the API image
+infra

@@ -1,0 +1,69 @@
+# Reusable deploy of the quiznow CDK stack (infra/) to one environment.
+#
+# Called by ci.yaml (prod, on release tags) and infra.yaml (manual dispatch).
+# Authenticates through GitHub OIDC with the AWS_DEPLOY_ROLE_ARN secret of the
+# target GitHub Environment. The roles come from the platform repo's
+# jtaylorsoftware-ci-access stack and trust only that environment, so the prod
+# role is usable only after the `prod` Environment's manual approval.
+#
+# The ARN isn't a credential on its own, but it's stored as a secret rather than
+# a variable so GitHub masks it in this public repo's logs: it contains the AWS
+# account ID.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Platform environment and GitHub Environment (dev or prod)
+        type: string
+        required: true
+      image_tag:
+        description: quizapp-api image tag to deploy; empty keeps the running image
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  id-token: write # OIDC token for AWS
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    # Never run two deploys of the same stack at once; queue instead of cancelling.
+    concurrency:
+      group: deploy-quiznow-${{ inputs.environment }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-west-2
+
+      - run: npm ci
+
+      # Inputs go through env vars rather than being interpolated into the script.
+      # Without --parameters, cdk deploy reuses the stack's current ImageTag.
+      - name: cdk deploy
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          PARAMS=()
+          if [ -n "$IMAGE_TAG" ]; then
+            PARAMS=(--parameters "ImageTag=$IMAGE_TAG")
+          fi
+          npx cdk deploy "quiznow-$TARGET_ENV" --require-approval never "${PARAMS[@]}"

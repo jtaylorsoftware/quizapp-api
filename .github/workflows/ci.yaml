@@ -1,9 +1,15 @@
 name: CI
 
+# Builds and tests the API on every push. On a semver tag it also pushes the
+# image to GHCR and deploys it to prod (after manual approval in the `prod`
+# GitHub Environment). Dev is deployed by hand; see infra/README.md.
 on:
   push:
     branches: ['**']
     tags: ['[0-9]+.[0-9]+.[0-9]+']
+    # Infra-only pushes are covered by infra.yaml. GitHub doesn't apply path
+    # filters to tag pushes, so release tags always build and deploy.
+    paths-ignore: ['infra/**']
 
 permissions:
   contents: read
@@ -74,3 +80,16 @@ jobs:
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
           docker tag quizapp-api:prod "$IMAGE"
           docker push "$IMAGE"
+
+  # Deploys the tagged image to prod. Waits for approval in the `prod` GitHub
+  # Environment. The deploy also applies any infra/ changes at this commit.
+  deploy_prod:
+    needs: push_ghcr
+    if: github.ref_type == 'tag'
+    permissions:
+      contents: read
+      id-token: write # OIDC; the reusable workflow can't request more than its caller grants
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      environment: prod
+      image_tag: ${{ github.ref_name }}

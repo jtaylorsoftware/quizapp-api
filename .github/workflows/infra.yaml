@@ -1,0 +1,62 @@
+# CI for the quiznow CDK app (infra/), plus manual deploys.
+#
+# - Push touching infra/ or the deploy workflows: run the infra tests and synth.
+#   Synth needs no AWS credentials, because platform values are read from SSM
+#   at deploy time.
+# - Manual dispatch: deploy dev or prod. Leave image_tag empty for an infra-only
+#   change (keeps the running image), or set any tag already in GHCR, e.g. to
+#   put a release on dev while it's up. Prod still waits for approval.
+name: Infra
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra.yaml'
+      - '.github/workflows/deploy.yaml'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [dev, prod]
+        required: true
+      image_tag:
+        description: Image tag to deploy (empty keeps the running image)
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npx cdk synth --quiet
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      id-token: write # OIDC; the reusable workflow can't request more than its caller grants
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      environment: ${{ inputs.environment }}
+      image_tag: ${{ inputs.image_tag }}
