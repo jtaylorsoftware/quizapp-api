@@ -200,7 +200,8 @@ export class QuizNowStack extends Stack {
 
     if (frontendBucket) {
       // CDK can't add the OAC grant to an imported bucket, so own the policy here.
-      // This replaces the bucket's previous hand-written policy.
+      // CloudFormation won't take over an existing bucket policy: the bucket must
+      // have none when this stack first creates it (delete the old one first).
       Annotations.of(distribution).acknowledgeWarning(
         '@aws-cdk/aws-cloudfront-origins:updateImportedBucketPolicyOac',
         'The frontend bucket policy is managed explicitly by FrontendBucketPolicy'
