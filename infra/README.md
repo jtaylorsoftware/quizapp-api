@@ -1,6 +1,6 @@
 # quiznow infra
 
-AWS CDK app for quiznow's infrastructure. It runs the quizapp-api container on the shared jtaylorsoftware platform, which lives in a separate repo (`jtaylorsoftware/quizapp-api-cdk-stack`).
+AWS CDK app for quiznow's infrastructure. It runs the quizapp-api container on the shared jtaylorsoftware platform, which lives in a separate repo (`jtaylorsoftware/jtaylorsoftware-platform-cdk`).
 
 | Stack          | Contents                                                                                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

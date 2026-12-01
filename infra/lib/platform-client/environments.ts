@@ -1,4 +1,4 @@
-// Copied from the platform repo (github.com/jtaylorsoftware/quizapp-api-cdk-stack), platform-client/ @ f2e193b. Edit there, not here.
+// Copied from the platform repo (github.com/jtaylorsoftware/jtaylorsoftware-platform-cdk), platform-client/ @ 5612b60. Edit there, not here.
 /** Name of a platform environment. Stack names and SSM paths are built from it. */
 export type EnvName = 'dev' | 'prod';
 

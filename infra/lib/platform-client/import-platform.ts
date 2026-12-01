@@ -1,4 +1,4 @@
-// Copied from the platform repo (github.com/jtaylorsoftware/quizapp-api-cdk-stack), platform-client/ @ f2e193b. Edit there, not here.
+// Copied from the platform repo (github.com/jtaylorsoftware/jtaylorsoftware-platform-cdk), platform-client/ @ 5612b60. Edit there, not here.
 import { Stack, Validations } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';

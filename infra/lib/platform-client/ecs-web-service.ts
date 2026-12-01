@@ -1,4 +1,4 @@
-// Copied from the platform repo (github.com/jtaylorsoftware/quizapp-api-cdk-stack), platform-client/ @ f2e193b. Edit there, not here.
+// Copied from the platform repo (github.com/jtaylorsoftware/jtaylorsoftware-platform-cdk), platform-client/ @ 5612b60. Edit there, not here.
 import { Duration } from 'aws-cdk-lib';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
