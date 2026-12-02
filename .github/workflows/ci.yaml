@@ -9,7 +9,7 @@ on:
     tags: ['[0-9]+.[0-9]+.[0-9]+']
     # Infra-only pushes are covered by infra.yaml. GitHub doesn't apply path
     # filters to tag pushes, so release tags always build and deploy.
-    paths-ignore: ['infra/**']
+    paths-ignore: ['infra/**', 'scripts/**']
 
 permissions:
   contents: read
