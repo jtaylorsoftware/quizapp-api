@@ -7,7 +7,9 @@ import { ObjectId } from 'mongodb'
 
 import { Database, openDatabase } from 'database/db'
 import { Question } from 'models/questiontypes'
+import { GradedAnswer } from 'models/answertypes'
 import Quiz from 'models/quiz'
+import Result from 'models/result'
 import User, { UserRole } from 'models/user'
 
 /** Password shared by every seeded user. */
@@ -18,15 +20,19 @@ const FIXED_SALT = '$2b$10$quizappseedsaltquizapp'
 
 // Far enough out that seeded quizzes never expire during development.
 const OPEN_EXPIRATION = '2099-12-31T23:59:59.000Z'
-const EXPIRED_EXPIRATION = '2025-01-01T00:00:00.000Z'
 
+// Fixed dates in the past, so every run produces the same data.
 const USERS_CREATED_AT = Date.parse('2026-01-01T00:00:00.000Z')
 const QUIZZES_CREATED_AT = Date.parse('2026-02-01T00:00:00.000Z')
 const MINUTE = 60 * 1000
-const DAY = 24 * 60 * MINUTE
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
 
 const QUIZ_COUNT = 20
 const QUESTION_COUNTS = [10, 20, 30]
+
+/** Index of the one quiz no student has taken (an open, public quiz). */
+export const UNTAKEN_QUIZ_INDEX = 17
 
 /**
  * Builds an ObjectId whose embedded timestamp matches `time`.
@@ -118,7 +124,8 @@ function seedQuiz(quizIndex: number): Quiz & { _id: ObjectId } {
   const questionCount = QUESTION_COUNTS[quizIndex % QUESTION_COUNTS.length]
   // Every fifth quiz is private and restricted to the first two students.
   const isPublic = quizIndex % 5 !== 4
-  // The last two quizzes are expired so the UI's expired state has data.
+  // The last two quizzes are expired so the UI's expired state has data. They
+  // were open for a week, which is when their seeded results were submitted.
   const isExpired = quizIndex >= QUIZ_COUNT - 2
 
   return {
@@ -126,7 +133,9 @@ function seedQuiz(quizIndex: number): Quiz & { _id: ObjectId } {
     date: new Date(time).toISOString(),
     user: seedUsers.teacher1._id,
     title: `Arithmetic Quiz ${quizIndex + 1}`,
-    expiration: isExpired ? EXPIRED_EXPIRATION : OPEN_EXPIRATION,
+    expiration: isExpired
+      ? new Date(time + 7 * DAY).toISOString()
+      : OPEN_EXPIRATION,
     isPublic,
     questions: Array.from({ length: questionCount }, (_, q) =>
       buildQuestion(quizIndex, q, questionType(quizIndex, q))
@@ -145,6 +154,95 @@ export const seedQuizzes = Array.from({ length: QUIZ_COUNT }, (_, i) =>
   seedQuiz(i)
 )
 
+const students = [
+  seedUsers.student1,
+  seedUsers.student2,
+  seedUsers.student3,
+  seedUsers.student4,
+]
+
+// Out of 13, how many questions each student gets right. 13 doesn't divide the
+// question counts, so scores also vary from quiz to quiz.
+const STUDENT_SKILL = [12, 9, 7, 4]
+
+/**
+ * Picks which students took a quiz: none for {@link UNTAKEN_QUIZ_INDEX},
+ * otherwise 1 to 4 students in a rotating order, limited to `allowedUsers`
+ * for private quizzes.
+ */
+function takersOf(quizIndex: number, quiz: Quiz): number[] {
+  if (quizIndex === UNTAKEN_QUIZ_INDEX) {
+    return []
+  }
+  const eligible = students
+    .map((_, s) => s)
+    .filter(
+      (s) =>
+        quiz.isPublic ||
+        quiz.allowedUsers.some((id) => id.equals(students[s]._id))
+    )
+  const count = (quizIndex % eligible.length) + 1
+  return Array.from(
+    { length: count },
+    (_, i) => eligible[(quizIndex + i) % eligible.length]
+  )
+}
+
+/**
+ * Builds a graded result the same way the API's grading does, including
+ * accumulating the score as `1 / questionCount` per correct answer.
+ */
+function seedResult(
+  quizIndex: number,
+  quiz: Quiz & { _id: ObjectId },
+  studentIndex: number
+): Result & { _id: ObjectId } {
+  // Submitted a few hours after the quiz was created, before any expiration.
+  const time = Date.parse(quiz.date) + (studentIndex + 1) * HOUR
+  const questionCount = quiz.questions.length
+  let score = 0
+
+  const answers = quiz.questions.map((question, q): GradedAnswer => {
+    const isCorrect =
+      (q * 7 + quizIndex * 3 + studentIndex) % 13 < STUDENT_SKILL[studentIndex]
+    if (isCorrect) {
+      score += 1 / questionCount
+    }
+    if (question.type === 'FillIn') {
+      return {
+        type: 'FillIn',
+        answer: isCorrect
+          ? question.correctAnswer
+          : String(Number(question.correctAnswer) + 1),
+        isCorrect,
+      }
+    }
+    return {
+      type: 'MultipleChoice',
+      choice: isCorrect
+        ? question.correctAnswer
+        : (question.correctAnswer + 1) % question.answers.length,
+      isCorrect,
+      ...(quiz.showCorrectAnswers && { correctAnswer: question.correctAnswer }),
+    }
+  })
+
+  return {
+    _id: idAt(time),
+    date: new Date(time).toISOString(),
+    user: students[studentIndex]._id,
+    quiz: quiz._id,
+    quizOwner: quiz.user,
+    answers,
+    score,
+  }
+}
+
+/** The seeded results: every quiz except {@link UNTAKEN_QUIZ_INDEX} has at least one. */
+export const seedResults = seedQuizzes.flatMap((quiz, i) =>
+  takersOf(i, quiz).map((s) => seedResult(i, quiz, s))
+)
+
 /**
  * Wipes all users, quizzes and results, then writes the seed data. Documents
  * are cleared rather than the collections dropped so the indexes
@@ -159,6 +257,7 @@ export async function seed(database: Database): Promise<void> {
 
   await database.users.insertMany(Object.values(seedUsers))
   await database.quizzes.insertMany(seedQuizzes)
+  await database.results.insertMany(seedResults)
 }
 
 async function main() {
@@ -174,7 +273,7 @@ async function main() {
   try {
     await seed(database)
     console.log(
-      `Seeded ${Object.keys(seedUsers).length} users and ${seedQuizzes.length} quizzes (password: "${SEED_PASSWORD}")`
+      `Seeded ${Object.keys(seedUsers).length} users, ${seedQuizzes.length} quizzes and ${seedResults.length} results (password: "${SEED_PASSWORD}")`
     )
   } finally {
     await database.client.close()

@@ -21,7 +21,7 @@ The required environment variables are:
 
 ## Seeding a development database
 
-`npm run seed` writes fixed test data to the database at `DB_URL`: users `teacher1`, `teacher2` and `student1`–`student4` (all with password `password`), plus 20 quizzes owned by `teacher1`.
+`npm run seed` writes fixed test data to the database at `DB_URL`: users `teacher1`, `teacher2` and `student1`–`student4` (all with password `password`), plus 20 quizzes owned by `teacher1` and student results for all but one of them.
 **It deletes all existing users, quizzes and results first.** It refuses to run when `NODE_ENV=production`.
 
 ## Related projects:
