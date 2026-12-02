@@ -19,6 +19,11 @@ The required environment variables are:
 - `DB_URL=<valid MongoDB URI>`
 - `JWT_SECRET=<some generated secure string>`
 
+## Seeding a development database
+
+`npm run seed` writes fixed test data to the database at `DB_URL`: users `teacher1`, `teacher2` and `student1`–`student4` (all with password `password`), plus 20 quizzes owned by `teacher1`.
+**It deletes all existing users, quizzes and results first.** It refuses to run when `NODE_ENV=production`.
+
 ## Related projects:
 
 - [React + Redux SPA](https://github.com/jtaylorsoftware/quizapp-web)
