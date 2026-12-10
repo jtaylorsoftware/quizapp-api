@@ -1,5 +1,6 @@
-import { ObjectId, WithId } from 'mongodb'
-import Quiz from 'models/quiz'
+import Quiz from 'domain/quiz'
+import Saved from 'domain/saved'
+import { WithIdV2, withIdV2 } from './common'
 import { Question } from 'models/questiontypes'
 
 // ---- Questions ----
@@ -85,7 +86,7 @@ export interface EditQuizRequest {
  * A brief format for a quiz that summarizes its questions and results.
  */
 export interface QuizListingResponse {
-  _id: string
+  id: string
   date: string
   /** Id of the quiz owner. */
   user: string
@@ -109,10 +110,16 @@ export interface QuizResponse extends QuizListingResponse {
 }
 
 /**
- * The full format for a quiz in v2. Same as {@link QuizResponse} plus the ids
- * of the quiz's results.
+ * The listing format for a quiz in v2: {@link QuizListingResponse} with its id
+ * as `_id`.
  */
-export interface QuizResponseV2 extends QuizResponse {
+export type QuizListingResponseV2 = WithIdV2<QuizListingResponse>
+
+/**
+ * The full format for a quiz in v2: {@link QuizResponse} with its id as `_id`,
+ * plus the ids of the quiz's results.
+ */
+export type QuizResponseV2 = WithIdV2<QuizResponse> & {
   /** Ids of the results submitted for the quiz, oldest first. */
   results: string[]
 }
@@ -122,7 +129,7 @@ export interface QuizResponseV2 extends QuizResponse {
  * matter to the owner are left out.
  */
 export interface QuizFormResponse {
-  _id: string
+  id: string
   date: string
   /** Username of the quiz owner. */
   user: string
@@ -131,6 +138,11 @@ export interface QuizFormResponse {
   publishResults: boolean
   questions: FormQuestionDto[]
 }
+
+/**
+ * A quiz form in v2: {@link QuizFormResponse} with its id as `_id`.
+ */
+export type QuizFormResponseV2 = WithIdV2<QuizFormResponse>
 
 // ---- Converters ----
 
@@ -187,13 +199,13 @@ export function toFormQuestionDto(question: Question): FormQuestionDto {
 }
 
 export function toQuizListingResponse(
-  quiz: WithId<Quiz>,
+  quiz: Saved<Quiz>,
   resultsCount: number
 ): QuizListingResponse {
   return {
-    _id: quiz._id.toHexString(),
+    id: quiz.id,
     date: quiz.date,
-    user: quiz.user.toHexString(),
+    user: quiz.user,
     title: quiz.title,
     expiration: quiz.expiration,
     isPublic: quiz.isPublic,
@@ -206,7 +218,7 @@ export function toQuizListingResponse(
 }
 
 export function toQuizResponse(
-  quiz: WithId<Quiz>,
+  quiz: Saved<Quiz>,
   resultsCount: number,
   allowedUsernames: string[]
 ): QuizResponse {
@@ -218,11 +230,11 @@ export function toQuizResponse(
 }
 
 export function toQuizFormResponse(
-  quiz: WithId<Quiz>,
+  quiz: Saved<Quiz>,
   ownerUsername: string
 ): QuizFormResponse {
   return {
-    _id: quiz._id.toHexString(),
+    id: quiz.id,
     date: quiz.date,
     user: ownerUsername,
     title: quiz.title,
@@ -234,10 +246,10 @@ export function toQuizFormResponse(
 
 export function toQuizResponseV2(
   quiz: QuizResponse,
-  resultIds: ObjectId[]
+  resultIds: string[]
 ): QuizResponseV2 {
   return {
-    ...quiz,
-    results: resultIds.map((id) => id.toHexString()),
+    ...withIdV2(quiz),
+    results: resultIds,
   }
 }

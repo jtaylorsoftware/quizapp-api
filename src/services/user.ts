@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { IUserRepository } from 'repositories/user'
-import User from 'models/user'
 import {
   PublicUserResponse,
   RegisterUserRequest,
@@ -9,7 +8,6 @@ import {
   toUserProfileResponse,
   UserProfileResponse,
 } from 'dto/user'
-import { ObjectId } from 'mongodb'
 import { NotFoundError, ValidationError } from 'services/errors'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
@@ -30,9 +28,7 @@ export default class UserService {
   /**
    * Gets a user's data from their id
    */
-  async getUserById(
-    userId: string | ObjectId
-  ): Promise<UserProfileResponse | null> {
+  async getUserById(userId: string): Promise<UserProfileResponse | null> {
     const user = await this.userRepo.findById(userId)
     return user ? toUserProfileResponse(user) : null
   }
@@ -40,9 +36,7 @@ export default class UserService {
   /**
    * Gets a {@link PublicUserResponse user's public data}.
    */
-  async getPublicUserById(
-    userId: string | ObjectId
-  ): Promise<PublicUserResponse | null> {
+  async getPublicUserById(userId: string): Promise<PublicUserResponse | null> {
     const user = await this.userRepo.findById(userId)
     return user ? toPublicUserResponse(user) : null
   }
@@ -50,30 +44,28 @@ export default class UserService {
   /**
    * Gets the ids of all quizzes the user created, oldest first.
    */
-  async getUserQuizIds(userId: string | ObjectId): Promise<ObjectId[]> {
+  async getUserQuizIds(userId: string): Promise<string[]> {
     return this.quizRepo.findIdsByUserId(userId)
   }
 
   /**
    * Gets the ids of all results the user submitted, oldest first.
    */
-  async getUserResultIds(userId: string | ObjectId): Promise<ObjectId[]> {
+  async getUserResultIds(userId: string): Promise<string[]> {
     return this.resultRepo.findIdsByUserId(userId)
   }
 
   /**
    * Returns a list of usernames with matching user ids
    */
-  async getUsernamesFromIds(
-    userIds: Array<string | ObjectId>
-  ): Promise<string[]> {
+  async getUsernamesFromIds(userIds: string[]): Promise<string[]> {
     return await this.userRepo.getUsernames(userIds)
   }
 
   /**
    * Returns a list of user ids with matching usernames
    */
-  async getIdsFromUsernames(usernames: string[]): Promise<ObjectId[]> {
+  async getIdsFromUsernames(usernames: string[]): Promise<string[]> {
     return await this.userRepo.getUserIds(usernames)
   }
 
@@ -113,7 +105,7 @@ export default class UserService {
       } else {
         // The JWT will contain the user's id, username, and role.
         const payload: Payload = {
-          id: user._id.toString(),
+          id: user.id,
           name: user.username,
           role: user.role,
         }
@@ -135,7 +127,7 @@ export default class UserService {
    * went wrong if the call failed.
    */
   async changeUserEmail(
-    userId: string | ObjectId,
+    userId: string,
     email: string
   ): Promise<[boolean, ValidationError | null]> {
     const existingUser = await this.userRepo.findByEmail(email)
@@ -156,10 +148,7 @@ export default class UserService {
   /**
    * Updates the user's password.
    */
-  async changeUserPassword(
-    userId: string | ObjectId,
-    password: string
-  ): Promise<void> {
+  async changeUserPassword(userId: string, password: string): Promise<void> {
     const salt = await bcrypt.genSalt(10)
     const encryptedPass = await bcrypt.hash(password, salt)
     await this.userRepo.updatePassword(userId, encryptedPass)
@@ -201,18 +190,21 @@ export default class UserService {
 
     // Present user with a JWT on successful registration (no conflicts)
     if (errors.length === 0) {
-      let user = new User(username, email, password, role)
-
       const salt = await bcrypt.genSalt(10)
-      user.password = await bcrypt.hash(password, salt)
+      const hashedPassword = await bcrypt.hash(password, salt)
 
-      const userId = await this.userRepo.insert(user)
+      const userId = await this.userRepo.insert({
+        username,
+        email,
+        password: hashedPassword,
+        role,
+      })
 
       // The JWT will contain the user's id, username, and role.
       const payload: Payload = {
-        id: userId.toString(),
-        name: user.username,
-        role: user.role,
+        id: userId,
+        name: username,
+        role,
       }
 
       const token = jwt.sign(payload, process.env.JWT_SECRET as string, {
@@ -231,7 +223,7 @@ export default class UserService {
    * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
    * calls to delete in a short timespan).
    */
-  async deleteUser(userId: string | ObjectId): Promise<void> {
+  async deleteUser(userId: string): Promise<void> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {
       throw new NotFoundError('User could not be found')
@@ -243,7 +235,7 @@ export default class UserService {
     // Clean up users's quizzes completley including results to those quizzes
     // so clients won't find incomplete data
     const userQuizzes = await this.quizRepo.findByUserId(userId)
-    await this.resultRepo.deleteIfQuizIdIn(userQuizzes.map((quiz) => quiz._id))
+    await this.resultRepo.deleteIfQuizIdIn(userQuizzes.map((quiz) => quiz.id))
     await this.quizRepo.deleteByUserId(userId)
 
     await this.userRepo.delete(userId)

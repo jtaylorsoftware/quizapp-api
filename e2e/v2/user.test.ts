@@ -269,6 +269,8 @@ describe('/api/v2/users', () => {
           .set('x-auth-token', token)
           .expect(200)
         expect(res.body.username).toEqual(username)
+        expect(res.body._id).toEqual(user._id!.toHexString())
+        expect(res.body).not.toHaveProperty('id')
       })
 
       it("includes the ids of the user's quizzes and results", async () => {
@@ -320,6 +322,8 @@ describe('/api/v2/users', () => {
       it('by default or if format=full returns status 200 and full quizzes', async () => {
         // @ts-ignore
         const expectQuizIsFull = (quiz) => {
+          expect(quiz).toHaveProperty('_id')
+          expect(quiz).not.toHaveProperty('id')
           expect(quiz).toHaveProperty('allowedUsers')
           expect(quiz).toHaveProperty('results')
           expect(quiz).toHaveProperty('questions')
@@ -337,6 +341,8 @@ describe('/api/v2/users', () => {
       it('if format=listing returns status 200 and listings', async () => {
         // @ts-ignore
         const expectQuizIsListing = (quiz) => {
+          expect(quiz).toHaveProperty('_id')
+          expect(quiz).not.toHaveProperty('id')
           expect(quiz).toHaveProperty('resultsCount')
           expect(quiz).toHaveProperty('questionCount')
           expect(quiz).not.toHaveProperty('allowedUsers')
@@ -384,6 +390,8 @@ describe('/api/v2/users', () => {
       it('by default or if format=full returns status 200 and full results', async () => {
         // @ts-ignore
         const expectFullResult = (result) => {
+          expect(result).toHaveProperty('_id')
+          expect(result).not.toHaveProperty('id')
           expect(result).toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
@@ -406,6 +414,8 @@ describe('/api/v2/users', () => {
 
         // @ts-ignore
         const expectFullResult = (result) => {
+          expect(result).toHaveProperty('_id')
+          expect(result).not.toHaveProperty('id')
           expect(result).not.toHaveProperty('answers')
           expect(result).not.toHaveProperty('score')
         }
@@ -422,6 +432,8 @@ describe('/api/v2/users', () => {
       it('if format=listing returns status 200 and listings', async () => {
         // @ts-ignore
         const expectResultListing = (result) => {
+          expect(result).toHaveProperty('_id')
+          expect(result).not.toHaveProperty('id')
           expect(result).not.toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
@@ -440,6 +452,8 @@ describe('/api/v2/users', () => {
 
         // @ts-ignore
         const expectResultListing = (result) => {
+          expect(result).toHaveProperty('_id')
+          expect(result).not.toHaveProperty('id')
           expect(result).not.toHaveProperty('answers')
           expect(result).not.toHaveProperty('score')
         }

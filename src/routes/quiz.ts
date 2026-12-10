@@ -25,7 +25,7 @@ export default function quizRoutes(c: QuizController): Router {
   router.get(
     '/:id/form',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    c.getQuizForm
+    versioned({ 2: [c.getQuizFormV2], 3: [c.getQuizForm] })
   )
 
   // Creates a new quiz

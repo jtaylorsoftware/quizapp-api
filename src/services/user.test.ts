@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { ObjectId } from 'mongodb'
 import UserService from './user'
 import {
   createQuizRepoMock,
@@ -10,7 +9,7 @@ import {
   ResultRepoMock,
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
-import { createQuizEntity, createStoredUser } from '@test-helpers/create-entity'
+import { createId, createQuiz, createUser } from '@test-helpers/factories'
 
 describe('UserService', () => {
   const originalJwtSecret = process.env.JWT_SECRET
@@ -35,13 +34,13 @@ describe('UserService', () => {
   })
 
   it('returns user without password in getUserById', async () => {
-    const stored = createStoredUser({ password: 'secret-password' })
+    const stored = createUser({ password: 'secret-password' })
     userRepo.findById.mockResolvedValue(stored)
 
-    const user = await service.getUserById(stored._id)
+    const user = await service.getUserById(stored.id)
 
     expect(user).toEqual({
-      _id: stored._id.toHexString(),
+      id: stored.id,
       date: stored.date,
       username: stored.username,
       email: stored.email,
@@ -51,34 +50,34 @@ describe('UserService', () => {
 
   it('does not return fields left over in old user documents', async () => {
     const stored = {
-      ...createStoredUser(),
-      quizzes: [new ObjectId()],
-      results: [new ObjectId()],
+      ...createUser(),
+      quizzes: [createId()],
+      results: [createId()],
     }
     userRepo.findById.mockResolvedValue(stored)
 
-    const user = await service.getUserById(stored._id)
+    const user = await service.getUserById(stored.id)
 
     expect(user).not.toHaveProperty('quizzes')
     expect(user).not.toHaveProperty('results')
   })
 
   it('returns public user data in getPublicUserById', async () => {
-    const stored = createStoredUser({ password: 'secret-password' })
+    const stored = createUser({ password: 'secret-password' })
     userRepo.findById.mockResolvedValue(stored)
 
-    const user = await service.getPublicUserById(stored._id)
+    const user = await service.getPublicUserById(stored.id)
 
     expect(user).toEqual({
-      _id: stored._id.toHexString(),
+      id: stored.id,
       username: stored.username,
       role: stored.role,
     })
   })
 
   it('delegates username/id and quiz/result operations to repository', async () => {
-    const userId = new ObjectId()
-    const resolvedUser = createStoredUser({ _id: userId })
+    const userId = createId()
+    const resolvedUser = createUser({ id: userId })
 
     userRepo.getUsernames.mockResolvedValue(['u1'])
     userRepo.getUserIds.mockResolvedValue([userId])
@@ -89,9 +88,9 @@ describe('UserService', () => {
   })
 
   it("gets the ids of a user's quizzes and results from the repositories", async () => {
-    const userId = new ObjectId()
-    const quizIds = [new ObjectId()]
-    const resultIds = [new ObjectId(), new ObjectId()]
+    const userId = createId()
+    const quizIds = [createId()]
+    const resultIds = [createId(), createId()]
     quizRepo.findIdsByUserId.mockResolvedValue(quizIds)
     resultRepo.findIdsByUserId.mockResolvedValue(resultIds)
 
@@ -115,7 +114,7 @@ describe('UserService', () => {
 
     const hashed = await bcrypt.hash('correct-password', 10)
     userRepo.findByUsername.mockResolvedValueOnce(
-      createStoredUser({ username: 'alice', password: hashed })
+      createUser({ username: 'alice', password: hashed })
     )
 
     await expect(
@@ -131,7 +130,7 @@ describe('UserService', () => {
 
   it('returns a signed JWT for authorized user', async () => {
     const hashed = await bcrypt.hash('correct-password', 10)
-    const stored = createStoredUser({
+    const stored = createUser({
       username: 'alice',
       role: 'teacher',
       password: hashed,
@@ -156,14 +155,14 @@ describe('UserService', () => {
     }
 
     expect(payload).toMatchObject({
-      id: stored._id.toString(),
+      id: stored.id,
       name: 'alice',
       role: 'teacher',
     })
   })
 
   it('changes user email when available and returns validation error on conflict', async () => {
-    const userId = new ObjectId()
+    const userId = createId()
 
     userRepo.findByEmail.mockResolvedValueOnce(null)
     await expect(
@@ -175,7 +174,7 @@ describe('UserService', () => {
     )
 
     userRepo.findByEmail.mockResolvedValueOnce(
-      createStoredUser({ email: 'used@example.com' })
+      createUser({ email: 'used@example.com' })
     )
     await expect(
       service.changeUserEmail(userId, 'used@example.com')
@@ -190,7 +189,7 @@ describe('UserService', () => {
   })
 
   it('hashes password before updating it', async () => {
-    const userId = new ObjectId()
+    const userId = createId()
 
     await service.changeUserPassword(userId, 'new-password')
 
@@ -203,10 +202,10 @@ describe('UserService', () => {
 
   it('returns conflict errors during registerUser and inserts/signed token on success', async () => {
     userRepo.findByEmail.mockResolvedValueOnce(
-      createStoredUser({ email: 'dup@example.com' })
+      createUser({ email: 'dup@example.com' })
     )
     userRepo.findByUsername.mockResolvedValueOnce(
-      createStoredUser({ username: 'dup-user' })
+      createUser({ username: 'dup-user' })
     )
 
     await expect(
@@ -232,7 +231,7 @@ describe('UserService', () => {
       ],
     ])
 
-    const insertedId = new ObjectId()
+    const insertedId = createId()
     userRepo.findByEmail.mockResolvedValueOnce(null)
     userRepo.findByUsername.mockResolvedValueOnce(null)
     userRepo.insert.mockResolvedValueOnce(insertedId)
@@ -256,7 +255,7 @@ describe('UserService', () => {
       role: string
     }
     expect(payload).toMatchObject({
-      id: insertedId.toString(),
+      id: insertedId,
       name: 'new-user',
       role: 'student',
     })
@@ -266,20 +265,18 @@ describe('UserService', () => {
   it('throws not found when deleting missing user and cascades cleanup when deleting existing user', async () => {
     userRepo.findById.mockResolvedValueOnce(null)
 
-    await expect(
-      service.deleteUser(new ObjectId().toString())
-    ).rejects.toMatchObject({
+    await expect(service.deleteUser(createId())).rejects.toMatchObject({
       name: 'NotFoundError',
     })
 
-    const userId = new ObjectId()
-    const quizId = new ObjectId()
-    userRepo.findById.mockResolvedValueOnce(createStoredUser({ _id: userId }))
+    const userId = createId()
+    const quizId = createId()
+    userRepo.findById.mockResolvedValueOnce(createUser({ id: userId }))
     resultRepo.deleteByUserId.mockResolvedValueOnce(1)
     resultRepo.deleteIfQuizIdIn.mockResolvedValueOnce(2)
     quizRepo.deleteByUserId.mockResolvedValueOnce(1)
     quizRepo.findByUserId.mockResolvedValueOnce([
-      createQuizEntity({ _id: quizId, user: userId }),
+      createQuiz({ id: quizId, user: userId }),
     ])
     userRepo.delete.mockResolvedValueOnce(undefined)
 

@@ -75,6 +75,8 @@ describe('/api/v3/quizzes', () => {
     it('by default or if format=full returns status 200 and full quiz', async () => {
       // @ts-ignore
       const expectQuizIsFull = (quiz) => {
+        expect(quiz).toHaveProperty('id')
+        expect(quiz).not.toHaveProperty('_id')
         expect(quiz).toHaveProperty('allowedUsers')
         expect(quiz).toHaveProperty('questions')
       }
@@ -93,6 +95,8 @@ describe('/api/v3/quizzes', () => {
     it('if format=listing returns status 200 and quiz in listing format', async () => {
       // @ts-ignore
       const expectQuizIsListing = (quiz) => {
+        expect(quiz).toHaveProperty('id')
+        expect(quiz).not.toHaveProperty('_id')
         expect(quiz).toHaveProperty('resultsCount')
         expect(quiz).toHaveProperty('questionCount')
         expect(quiz).not.toHaveProperty('allowedUsers')
@@ -117,6 +121,8 @@ describe('/api/v3/quizzes', () => {
       }
       // @ts-ignore
       const expectIsAnswerForm = (quiz) => {
+        expect(quiz).toHaveProperty('id')
+        expect(quiz).not.toHaveProperty('_id')
         expect(quiz).not.toHaveProperty('allowedUsers')
         expect(quiz).not.toHaveProperty('showCorrectAnswers')
         expect(quiz).not.toHaveProperty('allowMultipleResponses')

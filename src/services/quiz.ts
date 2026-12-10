@@ -1,4 +1,5 @@
-import Quiz from 'models/quiz'
+import Quiz from 'domain/quiz'
+import Saved from 'domain/saved'
 import {
   CreateQuizRequest,
   EditQuizRequest,
@@ -18,7 +19,6 @@ import { Page, PageOptions } from 'repositories/paging'
 
 import { isValidExpiration } from 'middleware/validation/quiz'
 import { Question } from 'models/questiontypes'
-import { ObjectId, WithId } from 'mongodb'
 import {
   NotFoundError,
   PermissionError,
@@ -141,22 +141,22 @@ export default class QuizService {
    * Gets the ids of all results submitted for a quiz, oldest first. Callers
    * must check the request user may see the quiz first.
    */
-  async getResultIdsForQuiz(quizId: string | ObjectId): Promise<ObjectId[]> {
+  async getResultIdsForQuiz(quizId: string): Promise<string[]> {
     return this.resultsRepo.findIdsByQuizId(quizId)
   }
 
-  private async convertToFullQuiz(quiz: WithId<Quiz>): Promise<QuizResponse> {
+  private async convertToFullQuiz(quiz: Saved<Quiz>): Promise<QuizResponse> {
     const [allowedUsernames, resultsCount] = await Promise.all([
       this.userRepo.getUsernames(quiz.allowedUsers),
-      this.resultsRepo.getResultCountForQuiz(quiz._id),
+      this.resultsRepo.getResultCountForQuiz(quiz.id),
     ])
     return toQuizResponse(quiz, resultsCount, allowedUsernames)
   }
 
   private async convertQuizToListing(
-    quiz: WithId<Quiz>
+    quiz: Saved<Quiz>
   ): Promise<QuizListingResponse> {
-    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz._id)
+    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz.id)
     return toQuizListingResponse(quiz, resultsCount)
   }
 
@@ -194,7 +194,7 @@ export default class QuizService {
   async createQuiz(
     quizData: CreateQuizRequest,
     userId: string
-  ): Promise<ObjectId> {
+  ): Promise<string> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {
       throw new ServiceInvariantError('Quiz owner user could not be found')
@@ -212,21 +212,17 @@ export default class QuizService {
     } = quizData
     const allowedUserIds = await this.userRepo.getUserIds(allowedUsers ?? [])
 
-    const quizId = await this.quizRepo.insert(
-      new Quiz(
-        user._id,
-        title,
-        expiration,
-        isPublic,
-        questions.map(toQuestion),
-        allowedUserIds,
-        showCorrectAnswers,
-        allowMultipleResponses,
-        publishResults
-      )
-    )
-
-    return quizId
+    return this.quizRepo.insert({
+      user: user.id,
+      title,
+      expiration,
+      isPublic,
+      questions: questions.map(toQuestion),
+      allowedUsers: allowedUserIds,
+      showCorrectAnswers: showCorrectAnswers ?? true,
+      allowMultipleResponses: allowMultipleResponses ?? false,
+      publishResults: publishResults ?? false,
+    })
   }
 
   /**
@@ -275,7 +271,7 @@ export default class QuizService {
     for (const result of resultsForQuiz) {
       const user = await this.userRepo.findById(result.user)
       if (user != null) {
-        allowedUsers.add(user._id as ObjectId)
+        allowedUsers.add(user.id)
       }
     }
 
@@ -318,12 +314,12 @@ export default class QuizService {
   private async getQuizIfOwner(
     quizId: string,
     userId: string
-  ): Promise<WithId<Quiz> | null> {
+  ): Promise<Saved<Quiz> | null> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
       return null
     }
-    const isQuizOwner = userId === quiz.user.toString()
+    const isQuizOwner = userId === quiz.user
     if (!isQuizOwner) {
       throw new PermissionError(
         'You do not have permission to access this quiz'
@@ -336,13 +332,13 @@ export default class QuizService {
   private canUserViewQuiz(userId: string, quiz: Quiz) {
     return (
       quiz.isPublic ||
-      quiz.user.toString() === userId ||
-      quiz.allowedUsers.some((id: ObjectId) => id.equals(userId))
+      quiz.user === userId ||
+      quiz.allowedUsers.includes(userId)
     )
   }
 
-  private static userOwnsQuiz(userId: string, quiz: WithId<Quiz>) {
-    return quiz.user.equals(userId)
+  private static userOwnsQuiz(userId: string, quiz: Quiz) {
+    return quiz.user === userId
   }
 
   /**
@@ -352,7 +348,7 @@ export default class QuizService {
    *
    * @throws ServiceError with code 500 if the Quiz is malformed (has zero questions).
    */
-  private async convertToForm(quiz: WithId<Quiz>): Promise<QuizFormResponse> {
+  private async convertToForm(quiz: Saved<Quiz>): Promise<QuizFormResponse> {
     if (quiz.questions.length === 0) {
       throw new ServiceInvariantError('Quiz has no questions')
     }

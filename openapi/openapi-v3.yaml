@@ -113,19 +113,19 @@ components:
       description: Data for an arbitrary user. It does not include private information.
       type: object
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         username:
           $ref: '#/components/schemas/Username'
         role:
           $ref: '#/components/schemas/Role'
-      required: [_id, username, role]
+      required: [id, username, role]
 
     UserProfile:
       description: Data for the signed-in user.
       type: object
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         date:
           $ref: '#/components/schemas/Date'
@@ -135,7 +135,7 @@ components:
           $ref: '#/components/schemas/Email'
         role:
           $ref: '#/components/schemas/Role'
-      required: [_id, date, username, email, role]
+      required: [id, date, username, email, role]
 
     QuestionType:
       type: string
@@ -201,7 +201,7 @@ components:
         number of questions.
       type: object
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         date:
           $ref: '#/components/schemas/Date'
@@ -225,7 +225,7 @@ components:
           type: integer
       required:
         [
-          _id,
+          id,
           date,
           user,
           title,
@@ -242,7 +242,7 @@ components:
       description: A quiz object created by a user.
       type: object
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         date:
           $ref: '#/components/schemas/Date'
@@ -295,7 +295,7 @@ components:
         and other data not relevant to responders are omitted.
       type: object
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         date:
           $ref: '#/components/schemas/Date'
@@ -320,7 +320,7 @@ components:
               mapping:
                 FillIn: '#/components/schemas/FillInQuestion'
                 MultipleChoice: '#/components/schemas/MultipleChoiceQuestion'
-      required: [_id, date, user, title, expiration, publishResults, questions]
+      required: [id, date, user, title, expiration, publishResults, questions]
 
     GradedAnswer:
       description: A graded answer (or "response") to a question.
@@ -365,7 +365,7 @@ components:
         A partial result object that omits the full graded answers list.
       type: object
       properties:
-        _id:
+        id:
           $ref: '#/components/schemas/ObjectId'
         date:
           $ref: '#/components/schemas/Date'
@@ -387,7 +387,7 @@ components:
         ownerUsername:
           type: string
       required:
-        [_id, date, user, quiz, quizOwner, username, quizTitle, ownerUsername]
+        [id, date, user, quiz, quizOwner, username, quizTitle, ownerUsername]
 
     Result:
       description: A full result object that includes a graded answers list.

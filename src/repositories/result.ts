@@ -1,57 +1,61 @@
-import { Collection, ObjectId, WithId } from 'mongodb'
-import Result from 'models/result'
+import { Collection } from 'mongodb'
+import Result from 'domain/result'
+import ResultModel from 'models/result'
+import { IdType } from 'domain/id'
+import Saved from 'domain/saved'
 import Repository, { IRepository } from './repository'
+import ResultMapper from './mappers/result'
 import { toObjectId, toObjectIds } from './objectid'
-import { findPage, Page, PageOptions } from './paging'
+import { Page, PageOptions } from './paging'
 
 /**
  * Abstraction layer for result data access.
  */
-export interface IResultRepository extends Omit<IRepository<Result>, 'update'> {
+export interface IResultRepository extends IRepository<Result> {
   /**
    * Finds a quiz result by the user id and quiz id
    * @param userId Id of user that has the result
    * @param quizId Id of quiz that the result is for
    */
   findByUserAndQuizId(
-    userId: string | ObjectId,
-    quizId: string | ObjectId
-  ): Promise<WithId<Result> | null>
+    userId: IdType,
+    quizId: IdType
+  ): Promise<Saved<Result> | null>
 
   /**
    * Gets the count of all quiz results with the given quiz id
    * @param quizId Id of quiz to count results for
    * @returns Count of results for the quiz
    */
-  getResultCountForQuiz(quizId: string | ObjectId): Promise<number>
+  getResultCountForQuiz(quizId: IdType): Promise<number>
 
   /**
    * Finds all quiz results with the given quiz id
    * @param quizId Id of quiz that the result is for
    */
-  findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]>
+  findAllByQuizId(quizId: IdType): Promise<Saved<Result>[]>
 
   /**
    * Gets the ids of all quiz results with the given quiz id, oldest first.
    * @param quizId Id of quiz that the results are for
    */
-  findIdsByQuizId(quizId: string | ObjectId): Promise<ObjectId[]>
+  findIdsByQuizId(quizId: IdType): Promise<IdType[]>
 
   /**
-   * Gets all quiz results for the user with `_id` equal to `user`, oldest first.
+   * Gets all quiz results for the user with `id` equal to `user`, oldest first.
    *
    * @param user id of the user to search by - results with a `user` field
    * equal to this value will be returned.
    */
-  findByUserId(user: string | ObjectId): Promise<WithId<Result>[]>
+  findByUserId(user: IdType): Promise<Saved<Result>[]>
 
   /**
-   * Gets the ids of all quiz results for the user with `_id` equal to `user`,
+   * Gets the ids of all quiz results for the user with `id` equal to `user`,
    * oldest first.
    *
    * @param user id of the user to search by
    */
-  findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]>
+  findIdsByUserId(user: IdType): Promise<IdType[]>
 
   /**
    * Gets one page of quiz results with the given quiz id, newest first.
@@ -59,12 +63,12 @@ export interface IResultRepository extends Omit<IRepository<Result>, 'update'> {
    * @param opts page number and size
    */
   findPageByQuizId(
-    quizId: string | ObjectId,
+    quizId: IdType,
     opts?: PageOptions
-  ): Promise<Page<WithId<Result>>>
+  ): Promise<Page<Saved<Result>>>
 
   /**
-   * Gets one page of quiz results for the user with `_id` equal to `user`,
+   * Gets one page of quiz results for the user with `id` equal to `user`,
    * newest first.
    *
    * @param user id of the user to search by - results with a `user` field
@@ -72,29 +76,29 @@ export interface IResultRepository extends Omit<IRepository<Result>, 'update'> {
    * @param opts page number and size
    */
   findPageByUserId(
-    user: string | ObjectId,
+    user: IdType,
     opts?: PageOptions
-  ): Promise<Page<WithId<Result>>>
+  ): Promise<Page<Saved<Result>>>
 
   /**
-   * Deletes all quiz results for the user with `_id` equal to `user`.
+   * Deletes all quiz results for the user with `id` equal to `user`.
    *
    * @param user id of the user to search by - results with a `user` field
    * equal to this value will be deleted.
    *
    * @returns Count deleted.
    */
-  deleteByUserId(user: string | ObjectId): Promise<number>
+  deleteByUserId(user: IdType): Promise<number>
 
   /**
-   * Deletes all quiz results for the quiz with `_id` equal to `quiz`.
+   * Deletes all quiz results for the quiz with `id` equal to `quiz`.
    *
    * @param quiz id of the quiz to search by - results with a `quiz` field
    * equal to this value will be deleted.
    *
    * @returns Count deleted.
    */
-  deleteByQuizId(quiz: string | ObjectId): Promise<number>
+  deleteByQuizId(quiz: IdType): Promise<number>
 
   /**
    * Deletes quiz results by their `quiz` value.
@@ -104,85 +108,91 @@ export interface IResultRepository extends Omit<IRepository<Result>, 'update'> {
    *
    * @returns Count deleted.
    */
-  deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number>
+  deleteIfQuizIdIn(quizIds: IdType[]): Promise<number>
 }
 
 export default class ResultRepository
-  extends Repository<Result>
+  extends Repository<Result, ResultModel>
   implements IResultRepository
 {
-  constructor(collection: Collection<Result>) {
-    super(collection)
+  constructor(collection: Collection<ResultModel>) {
+    super(collection, new ResultMapper())
   }
 
   async findByUserAndQuizId(
-    userId: string | ObjectId,
-    quizId: string | ObjectId
-  ): Promise<WithId<Result> | null> {
+    userId: IdType,
+    quizId: IdType
+  ): Promise<Saved<Result> | null> {
     const resolvedUserId = toObjectId(userId)
     const resolvedQuizId = toObjectId(quizId)
-    return await this.collection.findOne({
+    const doc = await this.collection.findOne({
       user: resolvedUserId,
       quiz: resolvedQuizId,
     })
+    return doc == null ? null : this.mapper.fromEntity(doc)
   }
 
-  async getResultCountForQuiz(quizId: string | ObjectId): Promise<number> {
+  async getResultCountForQuiz(quizId: IdType): Promise<number> {
     const resolvedQuizId = toObjectId(quizId)
     return await this.collection.countDocuments({
       quiz: resolvedQuizId,
     })
   }
 
-  async findAllByQuizId(quizId: string | ObjectId): Promise<WithId<Result>[]> {
+  async findAllByQuizId(quizId: IdType): Promise<Saved<Result>[]> {
     const resolvedQuizId = toObjectId(quizId)
     return await this.collection
       .find({
         quiz: resolvedQuizId,
       })
+      .map((doc) => this.mapper.fromEntity(doc))
       .toArray()
   }
 
-  async findIdsByQuizId(quizId: string | ObjectId): Promise<ObjectId[]> {
+  async findIdsByQuizId(quizId: IdType): Promise<IdType[]> {
     const resolvedQuizId = toObjectId(quizId)
     return this.collection
       .find({ quiz: resolvedQuizId }, { projection: { _id: 1 } })
       .sort({ _id: 1 })
-      .map((result) => result._id)
+      .map((result) => result._id.toHexString())
       .toArray()
   }
 
-  async findByUserId(user: string | ObjectId): Promise<WithId<Result>[]> {
+  async findByUserId(user: IdType): Promise<Saved<Result>[]> {
     const userId = toObjectId(user)
-    return this.collection.find({ user: userId }).sort({ _id: 1 }).toArray()
+    return this.collection
+      .find({ user: userId })
+      .sort({ _id: 1 })
+      .map((doc) => this.mapper.fromEntity(doc))
+      .toArray()
   }
 
-  async findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]> {
+  async findIdsByUserId(user: IdType): Promise<IdType[]> {
     const userId = toObjectId(user)
     return this.collection
       .find({ user: userId }, { projection: { _id: 1 } })
       .sort({ _id: 1 })
-      .map((result) => result._id)
+      .map((result) => result._id.toHexString())
       .toArray()
   }
 
   async findPageByQuizId(
-    quizId: string | ObjectId,
+    quizId: IdType,
     opts?: PageOptions
-  ): Promise<Page<WithId<Result>>> {
+  ): Promise<Page<Saved<Result>>> {
     const resolvedQuizId = toObjectId(quizId)
-    return findPage(this.collection, { quiz: resolvedQuizId }, opts)
+    return this.findConvertedPage({ quiz: resolvedQuizId }, opts)
   }
 
   async findPageByUserId(
-    user: string | ObjectId,
+    user: IdType,
     opts?: PageOptions
-  ): Promise<Page<WithId<Result>>> {
+  ): Promise<Page<Saved<Result>>> {
     const userId = toObjectId(user)
-    return findPage(this.collection, { user: userId }, opts)
+    return this.findConvertedPage({ user: userId }, opts)
   }
 
-  async deleteByUserId(user: string | ObjectId): Promise<number> {
+  async deleteByUserId(user: IdType): Promise<number> {
     const userId = toObjectId(user)
 
     return (
@@ -192,7 +202,7 @@ export default class ResultRepository
     ).deletedCount
   }
 
-  async deleteByQuizId(quiz: string | ObjectId): Promise<number> {
+  async deleteByQuizId(quiz: IdType): Promise<number> {
     const quizId = toObjectId(quiz)
 
     return (
@@ -202,7 +212,7 @@ export default class ResultRepository
     ).deletedCount
   }
 
-  async deleteIfQuizIdIn(quizIds: string[] | ObjectId[]): Promise<number> {
+  async deleteIfQuizIdIn(quizIds: IdType[]): Promise<number> {
     const ids = toObjectIds(quizIds)
 
     return (

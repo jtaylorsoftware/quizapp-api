@@ -1,5 +1,7 @@
-import { ObjectId, WithId } from 'mongodb'
-import User, { UserRole } from 'models/user'
+import User from 'domain/user'
+import Saved from 'domain/saved'
+import { UserRole } from 'models/user'
+import { WithIdV2, withIdV2 } from './common'
 
 // ---- Requests ----
 
@@ -41,7 +43,7 @@ export interface ChangePasswordRequest {
  * The signed-in user's own data, returned by `GET /api/v3/users/me`.
  */
 export interface UserProfileResponse {
-  _id: string
+  id: string
   date: string
   username: string
   email: string
@@ -52,16 +54,17 @@ export interface UserProfileResponse {
  * Any user's public data, returned by `GET /api/v3/users/:id`.
  */
 export interface PublicUserResponse {
-  _id: string
+  id: string
   username: string
   role: UserRole
 }
 
 /**
  * The signed-in user's own data, returned by `GET /api/v2/users/me`. Same as
- * {@link UserProfileResponse} plus the ids of the user's quizzes and results.
+ * {@link UserProfileResponse} with its id as `_id`, plus the ids of the user's
+ * quizzes and results.
  */
-export interface UserProfileResponseV2 extends UserProfileResponse {
+export type UserProfileResponseV2 = WithIdV2<UserProfileResponse> & {
   /** Ids of the quizzes the user created, oldest first. */
   quizzes: string[]
   /** Ids of the results the user submitted, oldest first. */
@@ -70,18 +73,19 @@ export interface UserProfileResponseV2 extends UserProfileResponse {
 
 /**
  * Any user's public data, returned by `GET /api/v2/users/:id`. Same as
- * {@link PublicUserResponse} plus the ids of the user's quizzes.
+ * {@link PublicUserResponse} with its id as `_id`, plus the ids of the user's
+ * quizzes.
  */
-export interface PublicUserResponseV2 extends PublicUserResponse {
+export type PublicUserResponseV2 = WithIdV2<PublicUserResponse> & {
   /** Ids of the quizzes the user created, oldest first. */
   quizzes: string[]
 }
 
 // ---- Converters ----
 
-export function toUserProfileResponse(user: WithId<User>): UserProfileResponse {
+export function toUserProfileResponse(user: Saved<User>): UserProfileResponse {
   return {
-    _id: user._id.toHexString(),
+    id: user.id,
     date: user.date,
     username: user.username,
     email: user.email,
@@ -89,9 +93,9 @@ export function toUserProfileResponse(user: WithId<User>): UserProfileResponse {
   }
 }
 
-export function toPublicUserResponse(user: WithId<User>): PublicUserResponse {
+export function toPublicUserResponse(user: Saved<User>): PublicUserResponse {
   return {
-    _id: user._id.toHexString(),
+    id: user.id,
     username: user.username,
     role: user.role,
   }
@@ -99,22 +103,22 @@ export function toPublicUserResponse(user: WithId<User>): PublicUserResponse {
 
 export function toUserProfileResponseV2(
   profile: UserProfileResponse,
-  quizIds: ObjectId[],
-  resultIds: ObjectId[]
+  quizIds: string[],
+  resultIds: string[]
 ): UserProfileResponseV2 {
   return {
-    ...profile,
-    quizzes: quizIds.map((id) => id.toHexString()),
-    results: resultIds.map((id) => id.toHexString()),
+    ...withIdV2(profile),
+    quizzes: quizIds,
+    results: resultIds,
   }
 }
 
 export function toPublicUserResponseV2(
   user: PublicUserResponse,
-  quizIds: ObjectId[]
+  quizIds: string[]
 ): PublicUserResponseV2 {
   return {
-    ...user,
-    quizzes: quizIds.map((id) => id.toHexString()),
+    ...withIdV2(user),
+    quizzes: quizIds,
   }
 }

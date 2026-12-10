@@ -2,14 +2,20 @@ import { Request, Response } from 'express'
 
 import { getPageOptions } from 'middleware/validation/paging'
 
-import { TokenResponse } from 'dto/common'
+import { TokenResponse, withIdV2 } from 'dto/common'
 import {
   QuizListingResponse,
+  QuizListingResponseV2,
   QuizResponse,
   QuizResponseV2,
   toQuizResponseV2,
 } from 'dto/quiz'
-import { ResultListingResponse, ResultResponse } from 'dto/result'
+import {
+  ResultListingResponse,
+  ResultListingResponseV2,
+  ResultResponse,
+  ResultResponseV2,
+} from 'dto/result'
 import {
   AuthorizeUserRequest,
   ChangeEmailRequest,
@@ -75,7 +81,7 @@ export default class UserController {
    */
   getUsersQuizzesV2 = async (
     req: Request,
-    res: Response<QuizResponseV2[] | QuizListingResponse[]>
+    res: Response<QuizResponseV2[] | QuizListingResponseV2[]>
   ) => {
     const { format } = req.query
     const { id: userId } = req.user!
@@ -85,13 +91,14 @@ export default class UserController {
         quizzes.map(async (quiz) =>
           toQuizResponseV2(
             quiz,
-            await this.quizService.getResultIdsForQuiz(quiz._id)
+            await this.quizService.getResultIdsForQuiz(quiz.id)
           )
         )
       )
       return res.json(withResultIds)
     }
-    return res.json(await this.quizService.listQuizzesByUserAsListing(userId))
+    const listings = await this.quizService.listQuizzesByUserAsListing(userId)
+    return res.json(listings.map(withIdV2))
   }
 
   /**
@@ -122,22 +129,20 @@ export default class UserController {
    */
   getUsersResultsV2 = async (
     req: Request,
-    res: Response<ResultResponse[] | ResultListingResponse[]>
+    res: Response<ResultResponseV2[] | ResultListingResponseV2[]>
   ) => {
     const { format } = req.query
     const { id: userId } = req.user!
     const requestUser = userId
-    let results: ResultResponse[] | ResultListingResponse[] // list must be all same type
+    let results: ResultResponseV2[] | ResultListingResponseV2[] // list must be all same type
     if (!format || format === 'full') {
-      results = await this.resultService.listResultsByUserAsFull(
-        userId,
-        requestUser
-      )
+      results = (
+        await this.resultService.listResultsByUserAsFull(userId, requestUser)
+      ).map(withIdV2)
     } else {
-      results = await this.resultService.listResultsByUserAsListing(
-        userId,
-        requestUser
-      )
+      results = (
+        await this.resultService.listResultsByUserAsListing(userId, requestUser)
+      ).map(withIdV2)
     }
     return res.json(results)
   }

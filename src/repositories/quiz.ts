@@ -1,84 +1,94 @@
-import { Collection, ObjectId, WithId } from 'mongodb'
-import Quiz from 'models/quiz'
+import { Collection } from 'mongodb'
+import Quiz from 'domain/quiz'
+import QuizModel from 'models/quiz'
+import { IdType } from 'domain/id'
+import Saved from 'domain/saved'
 import Repository, { IRepository } from './repository'
+import QuizMapper from './mappers/quiz'
 import { toObjectId } from './objectid'
-import { findPage, Page, PageOptions } from './paging'
+import { Page, PageOptions } from './paging'
 
 /**
  * Abstraction layer for quiz data access.
  */
 export interface IQuizRepository extends IRepository<Quiz> {
   /**
-   * Gets all quizzes created by the user with `_id` equal to `user`.
+   * Gets all quizzes created by the user with `id` equal to `user`.
    *
    * @param user id of the user to search by - quizzes with a `user` field
    * equal to this value will be returned.
    */
-  findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]>
+  findByUserId(user: IdType): Promise<Saved<Quiz>[]>
 
   /**
-   * Gets the ids of all quizzes created by the user with `_id` equal to `user`,
+   * Gets the ids of all quizzes created by the user with `id` equal to `user`,
    * oldest first.
    *
    * @param user id of the user to search by
    */
-  findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]>
+  findIdsByUserId(user: IdType): Promise<IdType[]>
 
   /**
-   * Gets one page of quizzes created by the user with `_id` equal to `user`,
+   * Gets one page of quizzes created by the user with `id` equal to `user`,
    * newest first.
    *
    * @param user id of the user to search by - quizzes with a `user` field
    * equal to this value will be returned.
    * @param opts page number and size
    */
-  findPageByUserId(
-    user: string | ObjectId,
-    opts?: PageOptions
-  ): Promise<Page<WithId<Quiz>>>
+  findPageByUserId(user: IdType, opts?: PageOptions): Promise<Page<Saved<Quiz>>>
 
   /**
-   * Deletes all quizzes created by the user with `_id` equal to `user`.
+   * Deletes all quizzes created by the user with `id` equal to `user`.
    *
    * @param user id of the user to search by - quizzes with a `user` field
    * equal to this value will be deleted.
    *
    * @returns Count deleted.
    */
-  deleteByUserId(user: string | ObjectId): Promise<number>
+  deleteByUserId(user: IdType): Promise<number>
+
+  /**
+   * Replaces the given fields of one, except its `id` and `date`.
+   * @param data values to replace current values with
+   */
+  update(id: IdType, data: Partial<Quiz>): Promise<void>
 }
 
 export default class QuizRepository
-  extends Repository<Quiz>
+  extends Repository<Quiz, QuizModel>
   implements IQuizRepository
 {
-  constructor(collection: Collection<Quiz>) {
-    super(collection)
+  constructor(collection: Collection<QuizModel>) {
+    super(collection, new QuizMapper())
   }
 
-  async findByUserId(user: string | ObjectId): Promise<WithId<Quiz>[]> {
+  async findByUserId(user: IdType): Promise<Saved<Quiz>[]> {
     const userId = toObjectId(user)
-    return this.collection.find({ user: userId }).toArray()
+    return this.collection
+      .find({ user: userId })
+      .map((doc) => this.mapper.fromEntity(doc))
+      .toArray()
   }
 
-  async findIdsByUserId(user: string | ObjectId): Promise<ObjectId[]> {
+  async findIdsByUserId(user: IdType): Promise<IdType[]> {
     const userId = toObjectId(user)
     return this.collection
       .find({ user: userId }, { projection: { _id: 1 } })
       .sort({ _id: 1 })
-      .map((quiz) => quiz._id)
+      .map((quiz) => quiz._id.toHexString())
       .toArray()
   }
 
   async findPageByUserId(
-    user: string | ObjectId,
+    user: IdType,
     opts?: PageOptions
-  ): Promise<Page<WithId<Quiz>>> {
+  ): Promise<Page<Saved<Quiz>>> {
     const userId = toObjectId(user)
-    return findPage(this.collection, { user: userId }, opts)
+    return this.findConvertedPage({ user: userId }, opts)
   }
 
-  async deleteByUserId(user: string | ObjectId): Promise<number> {
+  async deleteByUserId(user: IdType): Promise<number> {
     const userId = toObjectId(user)
 
     return (

@@ -1,14 +1,14 @@
-import { ObjectId, WithId } from 'mongodb'
 import { CreateQuizRequest, EditQuizRequest } from 'dto/quiz'
 
 // Satisfies both requests so the same data can create or edit a quiz
 type QuizRequestData = CreateQuizRequest & EditQuizRequest
 import {
+  createId,
   createQuestion,
-  createQuizEntity,
-  createResultEntity,
-} from '@test-helpers/create-entity'
-import User from 'models/user'
+  createQuiz,
+  createResult,
+  createUser,
+} from '@test-helpers/factories'
 import QuizService from './quiz'
 import {
   createQuizRepoMock,
@@ -52,16 +52,15 @@ describe('QuizService', () => {
 
   it('returns quizzes as listing format with counts', async () => {
     const quizzes = [
-      createQuizEntity({
+      createQuiz({
         questions: [createQuestion(), createQuestion()],
       }),
     ]
     quizRepo.findPageByUserId.mockResolvedValue(pageOf(quizzes))
     resultRepo.getResultCountForQuiz.mockResolvedValue(1)
 
-    const { items: listings, total } = await service.getQuizzesByUserAsListing(
-      new ObjectId().toString()
-    )
+    const { items: listings, total } =
+      await service.getQuizzesByUserAsListing(createId())
 
     expect(total).toEqual(1)
     expect(listings).toHaveLength(1)
@@ -75,8 +74,8 @@ describe('QuizService', () => {
   })
 
   it('returns full quizzes with allowed usernames', async () => {
-    const allowedIds = [new ObjectId(), new ObjectId()]
-    const quiz = createQuizEntity({
+    const allowedIds = [createId(), createId()]
+    const quiz = createQuiz({
       allowedUsers: allowedIds,
       questions: [createQuestion(), createQuestion()],
     })
@@ -85,9 +84,7 @@ describe('QuizService', () => {
     userRepo.getUsernames.mockResolvedValue(['u1', 'u2'])
     resultRepo.getResultCountForQuiz.mockResolvedValue(1)
 
-    const { items: full } = await service.getFullQuizzesByUser(
-      new ObjectId().toString()
-    )
+    const { items: full } = await service.getFullQuizzesByUser(createId())
 
     expect(full).toHaveLength(1)
     expect(full[0].allowedUsers).toEqual(['u1', 'u2'])
@@ -96,14 +93,14 @@ describe('QuizService', () => {
   })
 
   it("lists all of a user's quizzes unpaged, as listings or full", async () => {
-    const quiz = createQuizEntity({
-      allowedUsers: [new ObjectId()],
+    const quiz = createQuiz({
+      allowedUsers: [createId()],
       questions: [createQuestion()],
     })
     quizRepo.findByUserId.mockResolvedValue([quiz, quiz])
     userRepo.getUsernames.mockResolvedValue(['u1'])
     resultRepo.getResultCountForQuiz.mockResolvedValue(3)
-    const userId = new ObjectId().toString()
+    const userId = createId()
 
     const listings = await service.listQuizzesByUserAsListing(userId)
     expect(listings).toHaveLength(2)
@@ -118,8 +115,8 @@ describe('QuizService', () => {
   })
 
   it('gets the result ids for a quiz from the repository', async () => {
-    const quizId = new ObjectId()
-    const resultIds = [new ObjectId(), new ObjectId()]
+    const quizId = createId()
+    const resultIds = [createId(), createId()]
     resultRepo.findIdsByQuizId.mockResolvedValue(resultIds)
 
     await expect(service.getResultIdsForQuiz(quizId)).resolves.toEqual(
@@ -129,32 +126,30 @@ describe('QuizService', () => {
   })
 
   it('enforces owner checks for getQuizListing/getFullQuiz and returns null when missing', async () => {
-    const ownerId = new ObjectId()
-    const quiz = createQuizEntity({ user: ownerId })
+    const ownerId = createId()
+    const quiz = createQuiz({ user: ownerId })
 
     quizRepo.findById.mockResolvedValueOnce(null)
     await expect(
-      service.getQuizListing(new ObjectId().toString(), ownerId.toString())
+      service.getQuizListing(createId(), ownerId)
     ).resolves.toBeNull()
 
     quizRepo.findById.mockResolvedValueOnce(quiz)
     await expect(
-      service.getQuizListing(quiz._id.toString(), new ObjectId().toString())
+      service.getQuizListing(quiz.id, createId())
     ).rejects.toMatchObject({
       name: 'PermissionError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(quiz)
     userRepo.getUsernames.mockResolvedValueOnce([])
-    await expect(
-      service.getFullQuiz(quiz._id.toString(), ownerId.toString())
-    ).resolves.not.toBeNull()
+    await expect(service.getFullQuiz(quiz.id, ownerId)).resolves.not.toBeNull()
   })
 
   it('returns sanitized quiz form and enforces access control', async () => {
-    const ownerId = new ObjectId()
-    const viewerId = new ObjectId()
-    const quiz = createQuizEntity({
+    const ownerId = createId()
+    const viewerId = createId()
+    const quiz = createQuiz({
       user: ownerId,
       isPublic: false,
       allowedUsers: [viewerId],
@@ -164,10 +159,7 @@ describe('QuizService', () => {
     quizRepo.findById.mockResolvedValueOnce(quiz)
     userRepo.getUsernames.mockResolvedValueOnce(['owner'])
 
-    const form = await service.getQuizForm(
-      quiz._id.toString(),
-      viewerId.toString()
-    )
+    const form = await service.getQuizForm(quiz.id, viewerId)
 
     expect(form?.questions).toEqual([
       {
@@ -179,50 +171,44 @@ describe('QuizService', () => {
     expect(form?.user).toEqual('owner')
 
     quizRepo.findById.mockResolvedValueOnce(
-      createQuizEntity({ isPublic: false, allowedUsers: [], user: ownerId })
+      createQuiz({ isPublic: false, allowedUsers: [], user: ownerId })
     )
     await expect(
-      service.getQuizForm(new ObjectId().toString(), viewerId.toString())
+      service.getQuizForm(createId(), viewerId)
     ).rejects.toMatchObject({
       name: 'PermissionError',
     })
   })
 
   it('creates quiz when user exists and throws not found when user is missing', async () => {
-    const ownerId = new ObjectId()
+    const ownerId = createId()
     const upload = createUploadData({ allowedUsers: ['alice'] })
 
     userRepo.findById.mockResolvedValueOnce(null)
-    await expect(
-      service.createQuiz(upload, ownerId.toString())
-    ).rejects.toMatchObject({
+    await expect(service.createQuiz(upload, ownerId)).rejects.toMatchObject({
       name: 'ServiceInvariantError',
     })
 
     userRepo.findById.mockResolvedValueOnce(
-      Object.assign(new User('owner', 'o@example.com', 'pw', 'teacher'), {
-        _id: ownerId,
-        quizzes: [],
-        results: [],
-      }) as WithId<User>
+      createUser({ id: ownerId, username: 'owner' })
     )
-    userRepo.getUserIds.mockResolvedValueOnce([new ObjectId()])
+    userRepo.getUserIds.mockResolvedValueOnce([createId()])
 
-    const quizId = new ObjectId()
+    const quizId = createId()
     quizRepo.insert.mockResolvedValueOnce(quizId)
 
-    const createdId = await service.createQuiz(upload, ownerId.toString())
+    const createdId = await service.createQuiz(upload, ownerId)
 
     expect(createdId).toEqual(quizId)
   })
 
   it('returns validation errors for invalid updates and merges allowed users on success', async () => {
-    const ownerId = new ObjectId()
-    const quizId = new ObjectId()
-    const responderId = new ObjectId()
+    const ownerId = createId()
+    const quizId = createId()
+    const responderId = createId()
 
-    const original = createQuizEntity({
-      _id: quizId,
+    const original = createQuiz({
+      id: quizId,
       user: ownerId,
       questions: [createQuestion()],
       allowedUsers: [],
@@ -231,22 +217,14 @@ describe('QuizService', () => {
 
     quizRepo.findById.mockResolvedValueOnce(null)
     await expect(
-      service.updateQuiz(
-        quizId.toString(),
-        ownerId.toString(),
-        createUploadData()
-      )
+      service.updateQuiz(quizId, ownerId, createUploadData())
     ).rejects.toMatchObject({
       name: 'NotFoundError',
     })
 
     quizRepo.findById.mockResolvedValueOnce(original)
     await expect(
-      service.updateQuiz(
-        quizId.toString(),
-        new ObjectId().toString(),
-        createUploadData()
-      )
+      service.updateQuiz(quizId, createId(), createUploadData())
     ).rejects.toMatchObject({
       name: 'PermissionError',
     })
@@ -262,7 +240,7 @@ describe('QuizService', () => {
     })
 
     await expect(
-      service.updateQuiz(quizId.toString(), ownerId.toString(), incompatible)
+      service.updateQuiz(quizId, ownerId, incompatible)
     ).resolves.toEqual([
       {
         field: 'questions',
@@ -273,25 +251,21 @@ describe('QuizService', () => {
 
     quizRepo.findById.mockResolvedValueOnce(original)
     resultRepo.findAllByQuizId.mockResolvedValueOnce([
-      createResultEntity({
+      createResult({
         user: responderId,
         quiz: quizId,
         quizOwner: ownerId,
       }),
     ])
     userRepo.findById.mockResolvedValueOnce(
-      Object.assign(new User('responder', 'r@example.com', 'pw', 'student'), {
-        _id: responderId,
-        quizzes: [],
-        results: [],
-      }) as WithId<User>
+      createUser({ id: responderId, username: 'responder' })
     )
-    userRepo.getUserIds.mockResolvedValueOnce([new ObjectId()])
+    userRepo.getUserIds.mockResolvedValueOnce([createId()])
 
     const validEdits = createUploadData({ allowedUsers: ['existing-user'] })
 
     await expect(
-      service.updateQuiz(quizId.toString(), ownerId.toString(), validEdits)
+      service.updateQuiz(quizId, ownerId, validEdits)
     ).resolves.toEqual([])
 
     expect(quizRepo.update).toHaveBeenCalledTimes(1)
@@ -302,37 +276,35 @@ describe('QuizService', () => {
   })
 
   it('deletes quiz and cleans related results with ownership enforcement', async () => {
-    const ownerId = new ObjectId()
-    const otherUserId = new ObjectId()
-    const quizId = new ObjectId()
-    const resultId = new ObjectId()
+    const ownerId = createId()
+    const otherUserId = createId()
+    const quizId = createId()
+    const resultId = createId()
 
     quizRepo.findById.mockResolvedValueOnce(null)
-    await expect(
-      service.deleteQuiz(quizId.toString(), ownerId.toString())
-    ).rejects.toMatchObject({
+    await expect(service.deleteQuiz(quizId, ownerId)).rejects.toMatchObject({
       name: 'NotFoundError',
     })
 
-    const quiz = createQuizEntity({
-      _id: quizId,
+    const quiz = createQuiz({
+      id: quizId,
       user: ownerId,
     })
     quizRepo.findById.mockResolvedValueOnce(quiz)
-    await expect(
-      service.deleteQuiz(quizId.toString(), otherUserId.toString())
-    ).rejects.toMatchObject({
-      name: 'PermissionError',
-    })
+    await expect(service.deleteQuiz(quizId, otherUserId)).rejects.toMatchObject(
+      {
+        name: 'PermissionError',
+      }
+    )
 
     quizRepo.findById.mockResolvedValueOnce(quiz)
     resultRepo.findAllByQuizId.mockResolvedValueOnce([
-      createResultEntity({ _id: resultId, user: otherUserId, quiz: quizId }),
+      createResult({ id: resultId, user: otherUserId, quiz: quizId }),
     ])
 
-    await service.deleteQuiz(quizId.toString(), ownerId.toString())
+    await service.deleteQuiz(quizId, ownerId)
 
-    expect(resultRepo.deleteByQuizId).toHaveBeenCalledWith(quizId.toString())
-    expect(quizRepo.delete).toHaveBeenCalledWith(quizId.toString())
+    expect(resultRepo.deleteByQuizId).toHaveBeenCalledWith(quizId)
+    expect(quizRepo.delete).toHaveBeenCalledWith(quizId)
   })
 })

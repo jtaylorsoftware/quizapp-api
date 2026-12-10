@@ -1,11 +1,13 @@
 import { Request, Response } from 'express'
 
-import { IdResponse } from 'dto/common'
+import { IdResponse, withIdV2 } from 'dto/common'
 import {
   CreateQuizRequest,
   EditQuizRequest,
   QuizFormResponse,
+  QuizFormResponseV2,
   QuizListingResponse,
+  QuizListingResponseV2,
   QuizResponse,
   QuizResponseV2,
   toQuizResponseV2,
@@ -25,7 +27,7 @@ export default class QuizController {
    */
   getQuizV2 = async (
     req: Request<QuizParams>,
-    res: Response<QuizResponseV2 | QuizListingResponse>
+    res: Response<QuizResponseV2 | QuizListingResponseV2>
   ) => {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
@@ -35,14 +37,14 @@ export default class QuizController {
       if (quiz == null) {
         return res.status(404).end()
       }
-      const resultIds = await this.quizService.getResultIdsForQuiz(quiz._id)
+      const resultIds = await this.quizService.getResultIdsForQuiz(quiz.id)
       return res.json(toQuizResponseV2(quiz, resultIds))
     } else {
       const quiz = await this.quizService.getQuizListing(quizId, userId)
       if (quiz == null) {
         return res.status(404).end()
       } else {
-        return res.json(quiz)
+        return res.json(withIdV2(quiz))
       }
     }
   }
@@ -73,6 +75,22 @@ export default class QuizController {
         return res.json(quiz)
       }
     }
+  }
+
+  /**
+   * v2 only: returns a quiz as a form for a user to answer, with its id as `_id`.
+   */
+  getQuizFormV2 = async (
+    req: Request<QuizParams>,
+    res: Response<QuizFormResponseV2>
+  ) => {
+    const { id: userId } = req.user!
+    const { id: quizId } = req.params
+    const form = await this.quizService.getQuizForm(quizId, userId)
+    if (form == null) {
+      return res.status(404).end()
+    }
+    return res.json(withIdV2(form))
   }
 
   /**
@@ -120,7 +138,7 @@ export default class QuizController {
       publishResults,
     }
     const quizId = await this.quizService.createQuiz(quizData, userId)
-    return res.json({ id: quizId.toHexString() })
+    return res.json({ id: quizId })
   }
 
   /**

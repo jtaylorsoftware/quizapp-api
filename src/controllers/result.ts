@@ -3,7 +3,7 @@ import { Request, Response } from 'express'
 import { getPageOptions } from 'middleware/validation/paging'
 
 import { formatErrorResponse } from 'errors/response'
-import { IdResponse } from 'dto/common'
+import { IdResponse, withIdV2 } from 'dto/common'
 import {
   QuizResultsResponseV2,
   ResultListingResponse,
@@ -39,15 +39,13 @@ export default class ResultController {
       // No user specified in query, so return all for quiz if user owns quiz
       let results: QuizResultsResponseV2['results'] // must be list of same type
       if (!format || format === 'full') {
-        results = await this.resultService.listFullResultsForQuiz(
-          quizId,
-          requestUser
-        )
+        results = (
+          await this.resultService.listFullResultsForQuiz(quizId, requestUser)
+        ).map(withIdV2)
       } else {
-        results = await this.resultService.listResultListingForQuiz(
-          quizId,
-          requestUser
-        )
+        results = (
+          await this.resultService.listResultListingForQuiz(quizId, requestUser)
+        ).map(withIdV2)
       }
       const body: QuizResultsResponseV2 = { results }
       return res.json(body)
@@ -73,7 +71,7 @@ export default class ResultController {
       return res.status(404).end()
     }
 
-    return res.json(result)
+    return res.json(withIdV2(result))
   }
 
   /**
@@ -168,7 +166,7 @@ export default class ResultController {
       return res.status(400).json({ errors: [...errors] })
     }
 
-    const body: IdResponse = { id: resultId.toHexString() }
+    const body: IdResponse = { id: resultId }
     return res.json(body)
   }
 }

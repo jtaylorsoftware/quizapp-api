@@ -1,4 +1,3 @@
-import { ObjectId } from 'mongodb'
 import { Answer } from 'models/answertypes'
 import ResultService from './result'
 import {
@@ -11,10 +10,11 @@ import {
   UserRepoMock,
 } from '@test-helpers/repo-mocks'
 import {
-  createResultEntity,
-  createQuizEntity,
+  createResult,
+  createQuiz,
   createQuestion,
-} from '@test-helpers/create-entity'
+  createId,
+} from '@test-helpers/factories'
 
 describe('ResultService', () => {
   let quizRepo: QuizRepoMock
@@ -31,10 +31,10 @@ describe('ResultService', () => {
   })
 
   it('returns listing with redacted score/answers when quiz results are unpublished', async () => {
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
-    const userId = new ObjectId()
-    const result = createResultEntity({
+    const quizId = createId()
+    const ownerId = createId()
+    const userId = createId()
+    const result = createResult({
       quiz: quizId,
       quizOwner: ownerId,
       user: userId,
@@ -47,8 +47,8 @@ describe('ResultService', () => {
       .mockResolvedValueOnce(['owner'])
       .mockResolvedValueOnce(['student'])
     quizRepo.findById.mockResolvedValue(
-      createQuizEntity({
-        _id: quizId,
+      createQuiz({
+        id: quizId,
         user: ownerId,
         title: 'Quiz title',
         publishResults: false,
@@ -56,8 +56,8 @@ describe('ResultService', () => {
     )
 
     const { items: listings } = await service.getAllResultsByUserAsListing(
-      userId.toString(),
-      userId.toString()
+      userId,
+      userId
     )
 
     expect(listings).toHaveLength(1)
@@ -71,10 +71,10 @@ describe('ResultService', () => {
   })
 
   it("lists all of a user's results unpaged, redacting unpublished ones and leaving out ones the request user cannot view", async () => {
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
-    const userId = new ObjectId()
-    const viewable = createResultEntity({
+    const quizId = createId()
+    const ownerId = createId()
+    const userId = createId()
+    const viewable = createResult({
       quiz: quizId,
       quizOwner: ownerId,
       user: userId,
@@ -82,70 +82,60 @@ describe('ResultService', () => {
       score: 1,
     })
     // Neither submitted by nor for a quiz owned by the request user
-    const hidden = createResultEntity({
+    const hidden = createResult({
       quiz: quizId,
-      quizOwner: new ObjectId(),
-      user: new ObjectId(),
+      quizOwner: createId(),
+      user: createId(),
     })
 
     resultRepo.findByUserId.mockResolvedValue([viewable, hidden])
     userRepo.getUsernames.mockResolvedValue(['name'])
     quizRepo.findById.mockResolvedValue(
-      createQuizEntity({ _id: quizId, user: ownerId, publishResults: false })
+      createQuiz({ id: quizId, user: ownerId, publishResults: false })
     )
 
-    const full = await service.listResultsByUserAsFull(
-      userId.toString(),
-      userId.toString()
-    )
+    const full = await service.listResultsByUserAsFull(userId, userId)
     expect(full).toHaveLength(1)
-    expect(full[0]._id).toEqual(viewable._id.toHexString())
+    expect(full[0].id).toEqual(viewable.id)
     expect(full[0]).not.toHaveProperty('answers')
     expect(full[0]).not.toHaveProperty('score')
 
-    const listings = await service.listResultsByUserAsListing(
-      userId.toString(),
-      userId.toString()
-    )
+    const listings = await service.listResultsByUserAsListing(userId, userId)
     expect(listings).toHaveLength(1)
     expect(listings[0]).not.toHaveProperty('score')
     expect(resultRepo.findPageByUserId).not.toHaveBeenCalled()
   })
 
   it('throws on forbidden access when requesting another users result', async () => {
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
-    const userId = new ObjectId()
+    const quizId = createId()
+    const ownerId = createId()
+    const userId = createId()
 
     resultRepo.findByUserAndQuizId.mockResolvedValue(
-      createResultEntity({ quiz: quizId, quizOwner: ownerId, user: userId })
+      createResult({ quiz: quizId, quizOwner: ownerId, user: userId })
     )
 
     await expect(
-      service.getFullUserResultForQuiz(
-        userId.toString(),
-        quizId.toString(),
-        new ObjectId().toString()
-      )
+      service.getFullUserResultForQuiz(userId, quizId, createId())
     ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
   it('returns full results for quiz owner only', async () => {
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
+    const quizId = createId()
+    const ownerId = createId()
 
     quizRepo.findById.mockResolvedValueOnce(
-      createQuizEntity({ _id: quizId, user: ownerId, publishResults: true })
+      createQuiz({ id: quizId, user: ownerId, publishResults: true })
     )
     resultRepo.findPageByQuizId.mockResolvedValueOnce(
-      pageOf([createResultEntity({ quiz: quizId, quizOwner: ownerId })])
+      pageOf([createResult({ quiz: quizId, quizOwner: ownerId })])
     )
     userRepo.getUsernames
       .mockResolvedValueOnce(['owner'])
       .mockResolvedValueOnce(['student'])
     quizRepo.findById.mockResolvedValueOnce(
-      createQuizEntity({
-        _id: quizId,
+      createQuiz({
+        id: quizId,
         user: ownerId,
         title: 'Quiz title',
         publishResults: true,
@@ -153,71 +143,49 @@ describe('ResultService', () => {
     )
 
     const { items: fullResults, total } =
-      await service.getAllFullResultsForQuiz(
-        quizId.toString(),
-        ownerId.toString()
-      )
+      await service.getAllFullResultsForQuiz(quizId, ownerId)
     expect(fullResults).toHaveLength(1)
     expect(total).toEqual(1)
 
     quizRepo.findById.mockResolvedValueOnce(
-      createQuizEntity({ _id: quizId, user: ownerId })
+      createQuiz({ id: quizId, user: ownerId })
     )
     await expect(
-      service.getAllFullResultsForQuiz(
-        quizId.toString(),
-        new ObjectId().toString()
-      )
+      service.getAllFullResultsForQuiz(quizId, createId())
     ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
   it('lists all results for a quiz unpaged, for the quiz owner only', async () => {
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
-    const quiz = createQuizEntity({ _id: quizId, user: ownerId })
+    const quizId = createId()
+    const ownerId = createId()
+    const quiz = createQuiz({ id: quizId, user: ownerId })
 
     quizRepo.findById.mockResolvedValue(quiz)
     resultRepo.findAllByQuizId.mockResolvedValue([
-      createResultEntity({ quiz: quizId, quizOwner: ownerId }),
-      createResultEntity({ quiz: quizId, quizOwner: ownerId }),
+      createResult({ quiz: quizId, quizOwner: ownerId }),
+      createResult({ quiz: quizId, quizOwner: ownerId }),
     ])
     userRepo.getUsernames.mockResolvedValue(['name'])
 
-    const full = await service.listFullResultsForQuiz(
-      quizId.toString(),
-      ownerId.toString()
-    )
+    const full = await service.listFullResultsForQuiz(quizId, ownerId)
     expect(full).toHaveLength(2)
     expect(full[0]).toHaveProperty('answers')
 
-    const listings = await service.listResultListingForQuiz(
-      quizId.toString(),
-      ownerId.toString()
-    )
+    const listings = await service.listResultListingForQuiz(quizId, ownerId)
     expect(listings).toHaveLength(2)
     expect(listings[0]).not.toHaveProperty('answers')
     expect(resultRepo.findPageByQuizId).not.toHaveBeenCalled()
 
     await expect(
-      service.listFullResultsForQuiz(
-        quizId.toString(),
-        new ObjectId().toString()
-      )
+      service.listFullResultsForQuiz(quizId, createId())
     ).rejects.toMatchObject({ name: 'PermissionError' })
     await expect(
-      service.listResultListingForQuiz(
-        quizId.toString(),
-        new ObjectId().toString()
-      )
+      service.listResultListingForQuiz(quizId, createId())
     ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
   it('returns validation error when userId is invalid in createResult', async () => {
-    const [id, errors] = await service.createResult(
-      [],
-      'bad-id',
-      new ObjectId().toString()
-    )
+    const [id, errors] = await service.createResult([], 'bad-id', createId())
 
     expect(id).toBeNull()
     expect(errors).toEqual([
@@ -231,8 +199,8 @@ describe('ResultService', () => {
   })
 
   it('throws typed errors from createResult when quiz is missing or forbidden', async () => {
-    const userId = new ObjectId().toString()
-    const quizId = new ObjectId().toString()
+    const userId = createId()
+    const quizId = createId()
 
     quizRepo.findById.mockResolvedValueOnce(null)
     await expect(
@@ -242,11 +210,11 @@ describe('ResultService', () => {
     })
 
     quizRepo.findById.mockResolvedValueOnce(
-      createQuizEntity({
-        _id: new ObjectId(quizId),
+      createQuiz({
+        id: quizId,
         isPublic: false,
         allowedUsers: [],
-        user: new ObjectId(),
+        user: createId(),
       })
     )
     await expect(
@@ -255,10 +223,10 @@ describe('ResultService', () => {
   })
 
   it('throws invariant errors for dangling result references', async () => {
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
-    const userId = new ObjectId()
-    const result = createResultEntity({
+    const quizId = createId()
+    const ownerId = createId()
+    const userId = createId()
+    const result = createResult({
       quiz: quizId,
       quizOwner: ownerId,
       user: userId,
@@ -271,18 +239,18 @@ describe('ResultService', () => {
     quizRepo.findById.mockResolvedValueOnce(null)
 
     await expect(
-      service.getAllResultsByUserAsListing(userId.toString(), userId.toString())
+      service.getAllResultsByUserAsListing(userId, userId)
     ).rejects.toMatchObject({
       name: 'ServiceInvariantError',
     })
   })
 
   it('returns validation errors for expired quiz, duplicate response, and mismatched answer length', async () => {
-    const userId = new ObjectId()
-    const quizId = new ObjectId()
+    const userId = createId()
+    const quizId = createId()
 
-    const expiredQuiz = createQuizEntity({
-      _id: quizId,
+    const expiredQuiz = createQuiz({
+      id: quizId,
       user: userId,
       expiration: new Date(Date.now() - 60_000).toISOString(),
       allowMultipleResponses: true,
@@ -292,15 +260,15 @@ describe('ResultService', () => {
 
     const [expiredId, expiredErrors] = await service.createResult(
       [{ type: 'MultipleChoice', choice: 0 }],
-      userId.toString(),
-      quizId.toString()
+      userId,
+      quizId
     )
     expect(expiredId).toBeNull()
     expect(expiredErrors[0].field).toEqual('expiration')
 
-    const duplicateResultId = new ObjectId()
-    const duplicateQuiz = createQuizEntity({
-      _id: quizId,
+    const duplicateResultId = createId()
+    const duplicateQuiz = createQuiz({
+      id: quizId,
       user: userId,
       allowMultipleResponses: false,
       expiration: new Date(Date.now() + 60_000).toISOString(),
@@ -308,13 +276,13 @@ describe('ResultService', () => {
     })
     quizRepo.findById.mockResolvedValueOnce(duplicateQuiz)
     resultRepo.findByUserAndQuizId.mockResolvedValueOnce(
-      createResultEntity({ _id: duplicateResultId, user: userId, quiz: quizId })
+      createResult({ id: duplicateResultId, user: userId, quiz: quizId })
     )
 
     const [duplicateId, duplicateErrors] = await service.createResult(
       [{ type: 'MultipleChoice', choice: 0 }],
-      userId.toString(),
-      quizId.toString()
+      userId,
+      quizId
     )
     expect(duplicateId).toBeNull()
     expect(duplicateErrors).toEqual([
@@ -323,8 +291,8 @@ describe('ResultService', () => {
       },
     ])
 
-    const lengthMismatchQuiz = createQuizEntity({
-      _id: quizId,
+    const lengthMismatchQuiz = createQuiz({
+      id: quizId,
       user: userId,
       allowMultipleResponses: true,
       expiration: new Date(Date.now() + 60_000).toISOString(),
@@ -334,8 +302,8 @@ describe('ResultService', () => {
 
     const [mismatchId, mismatchErrors] = await service.createResult(
       [{ type: 'MultipleChoice', choice: 0 }],
-      userId.toString(),
-      quizId.toString()
+      userId,
+      quizId
     )
     expect(mismatchId).toBeNull()
     expect(mismatchErrors[0]).toMatchObject({
@@ -346,13 +314,13 @@ describe('ResultService', () => {
   })
 
   it('grades and persists result for valid answers', async () => {
-    const userId = new ObjectId()
-    const quizId = new ObjectId()
-    const ownerId = new ObjectId()
-    const newResultId = new ObjectId()
+    const userId = createId()
+    const quizId = createId()
+    const ownerId = createId()
+    const newResultId = createId()
 
-    const quiz = createQuizEntity({
-      _id: quizId,
+    const quiz = createQuiz({
+      id: quizId,
       user: ownerId,
       expiration: new Date(Date.now() + 60_000).toISOString(),
       showCorrectAnswers: true,
@@ -367,8 +335,8 @@ describe('ResultService', () => {
 
     const [resultId, errors] = await service.createResult(
       answers,
-      userId.toString(),
-      quizId.toString()
+      userId,
+      quizId
     )
 
     expect(resultId).toEqual(newResultId)

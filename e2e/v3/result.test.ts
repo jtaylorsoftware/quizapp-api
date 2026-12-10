@@ -120,11 +120,15 @@ describe('/api/v3/results', () => {
         token
       ).expect(200)
       expect(res.body.user).toEqual(users.studentA._id!.toString())
+      expect(res.body).toHaveProperty('id')
+      expect(res.body).not.toHaveProperty('_id')
     })
 
     it('returns status 200 and full quiz by default or if format=full ', async () => {
       // @ts-ignore
       const expectFullResult = (result) => {
+        expect(result).toHaveProperty('id')
+        expect(result).not.toHaveProperty('_id')
         expect(result).toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }
@@ -145,6 +149,8 @@ describe('/api/v3/results', () => {
     it('returns results with answers and scores if user owns quiz, format=full, quiz results not published', async () => {
       // @ts-ignore
       const expectResultListing = (result) => {
+        expect(result).toHaveProperty('id')
+        expect(result).not.toHaveProperty('_id')
         expect(result).toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }
@@ -183,6 +189,8 @@ describe('/api/v3/results', () => {
     it('returns status 200 and listings if format=listing', async () => {
       // @ts-ignore
       const expectResultListing = (result) => {
+        expect(result).toHaveProperty('id')
+        expect(result).not.toHaveProperty('_id')
         expect(result).not.toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }
@@ -196,6 +204,8 @@ describe('/api/v3/results', () => {
     it('returns results without answers but with score if user owns quiz, format=listing, quiz results not published', async () => {
       // @ts-ignore
       const expectResultListing = (result) => {
+        expect(result).toHaveProperty('id')
+        expect(result).not.toHaveProperty('_id')
         expect(result).not.toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }

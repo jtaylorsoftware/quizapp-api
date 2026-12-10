@@ -49,7 +49,10 @@ describe('ResultRepository', () => {
     const owner = new ObjectId()
     await results.insertOne(createResult(user, quiz, owner))
 
-    const found = await repository.findByUserAndQuizId(user, quiz)
+    const found = await repository.findByUserAndQuizId(
+      user.toHexString(),
+      quiz.toHexString()
+    )
     expect(found).not.toBeNull()
     expect(found?.user.toString()).toEqual(user.toString())
     expect(found?.quiz.toString()).toEqual(quiz.toString())
@@ -57,7 +60,7 @@ describe('ResultRepository', () => {
 
   it('throws for invalid ids in findByUserAndQuizId', async () => {
     await expect(
-      repository.findByUserAndQuizId('bad-id', new ObjectId())
+      repository.findByUserAndQuizId('bad-id', new ObjectId().toHexString())
     ).rejects.toBeInstanceOf(InvalidObjectIdError)
   })
 
@@ -70,7 +73,7 @@ describe('ResultRepository', () => {
       createResult(new ObjectId(), new ObjectId(), owner),
     ])
 
-    const found = await repository.findAllByQuizId(quiz)
+    const found = await repository.findAllByQuizId(quiz.toHexString())
     expect(found).toHaveLength(2)
 
     await expect(repository.findAllByQuizId('bad-id')).rejects.toBeInstanceOf(
@@ -90,10 +93,8 @@ describe('ResultRepository', () => {
       createResult(new ObjectId(), new ObjectId(), owner),
     ])
 
-    const ids = await repository.findIdsByQuizId(quiz)
-    expect(ids.map((id) => id.toString())).toEqual(
-      forQuiz.map((result) => result._id!.toString())
-    )
+    const ids = await repository.findIdsByQuizId(quiz.toHexString())
+    expect(ids).toEqual(forQuiz.map((result) => result._id!.toString()))
 
     await expect(repository.findIdsByQuizId('bad-id')).rejects.toBeInstanceOf(
       InvalidObjectIdError
@@ -113,11 +114,11 @@ describe('ResultRepository', () => {
     ])
     const expectedIds = byUser.map((result) => result._id!.toString())
 
-    const found = await repository.findByUserId(user)
-    expect(found.map((result) => result._id.toString())).toEqual(expectedIds)
+    const found = await repository.findByUserId(user.toHexString())
+    expect(found.map((result) => result.id)).toEqual(expectedIds)
 
-    const ids = await repository.findIdsByUserId(user)
-    expect(ids.map((id) => id.toString())).toEqual(expectedIds)
+    const ids = await repository.findIdsByUserId(user.toHexString())
+    expect(ids).toEqual(expectedIds)
 
     await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
       InvalidObjectIdError
@@ -143,17 +144,19 @@ describe('ResultRepository', () => {
       .map((result) => result._id!.toString())
       .reverse()
 
-    const first = await repository.findPageByQuizId(quiz, { limit: 2 })
+    const first = await repository.findPageByQuizId(quiz.toHexString(), {
+      limit: 2,
+    })
     expect(first).toMatchObject({ total: 3, page: 1, limit: 2 })
-    expect(first.items.map((result) => result._id.toString())).toEqual(
+    expect(first.items.map((result) => result.id)).toEqual(
       expectedIds.slice(0, 2)
     )
 
-    const second = await repository.findPageByQuizId(quiz, {
+    const second = await repository.findPageByQuizId(quiz.toHexString(), {
       page: 2,
       limit: 2,
     })
-    expect(second.items.map((result) => result._id.toString())).toEqual(
+    expect(second.items.map((result) => result.id)).toEqual(
       expectedIds.slice(2)
     )
 
@@ -176,17 +179,19 @@ describe('ResultRepository', () => {
     ])
     const expectedIds = owned.map((result) => result._id!.toString()).reverse()
 
-    const first = await repository.findPageByUserId(user, { limit: 2 })
+    const first = await repository.findPageByUserId(user.toHexString(), {
+      limit: 2,
+    })
     expect(first).toMatchObject({ total: 3, page: 1, limit: 2 })
-    expect(first.items.map((result) => result._id.toString())).toEqual(
+    expect(first.items.map((result) => result.id)).toEqual(
       expectedIds.slice(0, 2)
     )
 
-    const second = await repository.findPageByUserId(user, {
+    const second = await repository.findPageByUserId(user.toHexString(), {
       page: 2,
       limit: 2,
     })
-    expect(second.items.map((result) => result._id.toString())).toEqual(
+    expect(second.items.map((result) => result.id)).toEqual(
       expectedIds.slice(2)
     )
 
@@ -204,7 +209,7 @@ describe('ResultRepository', () => {
       createResult(new ObjectId(), new ObjectId(), owner),
     ])
 
-    const deletedCount = await repository.deleteByUserId(user)
+    const deletedCount = await repository.deleteByUserId(user.toHexString())
     expect(deletedCount).toEqual(2)
   })
 
@@ -217,7 +222,7 @@ describe('ResultRepository', () => {
       createResult(new ObjectId(), new ObjectId(), owner),
     ])
 
-    const deletedCount = await repository.deleteByQuizId(quiz)
+    const deletedCount = await repository.deleteByQuizId(quiz.toHexString())
     expect(deletedCount).toEqual(2)
   })
 
@@ -233,11 +238,14 @@ describe('ResultRepository', () => {
       createResult(new ObjectId(), quiz3, owner),
     ])
 
-    const deletedCount = await repository.deleteIfQuizIdIn([quiz1, quiz2])
+    const deletedCount = await repository.deleteIfQuizIdIn([
+      quiz1.toHexString(),
+      quiz2.toHexString(),
+    ])
     expect(deletedCount).toEqual(2)
 
     await expect(
-      repository.deleteIfQuizIdIn([quiz3.toString(), 'bad-id'])
+      repository.deleteIfQuizIdIn([quiz3.toHexString(), 'bad-id'])
     ).rejects.toBeInstanceOf(InvalidObjectIdError)
 
     const remaining = await results.countDocuments({})
@@ -251,5 +259,38 @@ describe('ResultRepository', () => {
     await expect(repository.deleteByQuizId('bad-id')).rejects.toBeInstanceOf(
       InvalidObjectIdError
     )
+  })
+
+  it('inserts a result and finds it by id with string ids and no _id', async () => {
+    const user = new ObjectId().toHexString()
+    const quiz = new ObjectId().toHexString()
+    const quizOwner = new ObjectId().toHexString()
+    const { answers } = createResult(
+      new ObjectId(),
+      new ObjectId(),
+      new ObjectId()
+    )
+
+    const id = await repository.insert({
+      user,
+      quiz,
+      quizOwner,
+      answers,
+      score: 1,
+    })
+
+    const stored = await results.findOne({ _id: new ObjectId(id) })
+    expect(stored?.quiz).toEqual(new ObjectId(quiz))
+
+    const found = await repository.findById(id)
+    expect(found).not.toHaveProperty('_id')
+    expect(found).toMatchObject({
+      id,
+      user,
+      quiz,
+      quizOwner,
+      answers,
+      score: 1,
+    })
   })
 })

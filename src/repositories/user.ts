@@ -1,64 +1,68 @@
-import { Collection, ObjectId, WithId } from 'mongodb'
-import User from 'models/user'
+import { Collection } from 'mongodb'
+import User from 'domain/user'
+import UserModel from 'models/user'
+import { IdType } from 'domain/id'
+import Saved from 'domain/saved'
 import Repository, { IRepository } from './repository'
-import { toObjectId, toObjectIds } from './objectid'
+import UserMapper from './mappers/user'
+import { toObjectIds } from './objectid'
 
 /**
  * Abstraction layer for user data access.
  */
-export interface IUserRepository extends Omit<IRepository<User>, 'update'> {
+export interface IUserRepository extends IRepository<User> {
   /**
    * Returns an array of usernames with the given ids
    * @param ids
    * @returns Usernames corresponding to the given ids
    */
-  getUsernames(ids: Array<string | ObjectId>): Promise<string[]>
+  getUsernames(ids: readonly IdType[]): Promise<string[]>
 
   /**
    * Returns an array of ids from usernames
    * @param usernames
    * @returns ids of users with related usernames
    */
-  getUserIds(usernames: string[]): Promise<ObjectId[]>
+  getUserIds(usernames: string[]): Promise<IdType[]>
 
   /**
    * Finds a single user by email
    * @param email
-   * @returns User entity without sensitive information
+   * @returns The user, or `null` if there is none
    */
-  findByEmail(email: string): Promise<WithId<User> | null>
+  findByEmail(email: string): Promise<Saved<User> | null>
 
   /**
    * Finds a single user by username
    * @param username
-   * @returns User entity without sensitive information
+   * @returns The user, or `null` if there is none
    */
-  findByUsername(username: string): Promise<WithId<User> | null>
+  findByUsername(username: string): Promise<Saved<User> | null>
 
   /**
    * Updates a user's email
-   * @param user User or User ID to update
+   * @param user User ID to update
    * @param email Email to replace current
    */
-  updateEmail(user: string | ObjectId, email: string): Promise<void>
+  updateEmail(user: IdType, email: string): Promise<void>
 
   /**
    * Updates a user's password
-   * @param user User or User ID to update
+   * @param user User ID to update
    * @param password password to replace current
    */
-  updatePassword(user: string | ObjectId, password: string): Promise<void>
+  updatePassword(user: IdType, password: string): Promise<void>
 }
 
 export default class UserRepository
-  extends Repository<User>
+  extends Repository<User, UserModel>
   implements IUserRepository
 {
-  constructor(collection: Collection<User>) {
-    super(collection)
+  constructor(collection: Collection<UserModel>) {
+    super(collection, new UserMapper())
   }
 
-  async getUsernames(ids: Array<string | ObjectId>): Promise<string[]> {
+  async getUsernames(ids: readonly IdType[]): Promise<string[]> {
     const objectIds = toObjectIds(ids)
     return await this.collection
       .find({ _id: { $in: objectIds } })
@@ -66,31 +70,28 @@ export default class UserRepository
       .toArray()
   }
 
-  async getUserIds(usernames: string[]): Promise<ObjectId[]> {
+  async getUserIds(usernames: string[]): Promise<IdType[]> {
     return await this.collection
       .find({ username: { $in: usernames } })
-      .map((user) => user._id)
+      .map((user) => user._id.toHexString())
       .toArray()
   }
 
-  async findByEmail(email: string): Promise<WithId<User> | null> {
-    return await this.collection.findOne({ email })
+  async findByEmail(email: string): Promise<Saved<User> | null> {
+    const doc = await this.collection.findOne({ email })
+    return doc == null ? null : this.mapper.fromEntity(doc)
   }
 
-  async findByUsername(username: string): Promise<WithId<User> | null> {
-    return await this.collection.findOne({ username })
+  async findByUsername(username: string): Promise<Saved<User> | null> {
+    const doc = await this.collection.findOne({ username })
+    return doc == null ? null : this.mapper.fromEntity(doc)
   }
 
-  async updateEmail(user: string | ObjectId, email: string): Promise<void> {
-    const _id = toObjectId(user)
-    await this.collection.findOneAndUpdate({ _id }, { $set: { email } })
+  async updateEmail(user: IdType, email: string): Promise<void> {
+    await this.update(user, { email })
   }
 
-  async updatePassword(
-    user: string | ObjectId,
-    password: string
-  ): Promise<void> {
-    const _id = toObjectId(user)
-    await this.collection.findOneAndUpdate({ _id }, { $set: { password } })
+  async updatePassword(user: IdType, password: string): Promise<void> {
+    await this.update(user, { password })
   }
 }

@@ -10,7 +10,9 @@ export function toObjectId(value: string | ObjectId): ObjectId {
   return value instanceof ObjectId ? value : new ObjectId(value)
 }
 
-export function toObjectIds(values: Array<string | ObjectId>): ObjectId[] {
+export function toObjectIds(
+  values: ReadonlyArray<string | ObjectId>
+): ObjectId[] {
   if (values.some((value) => !ObjectId.isValid(value))) {
     throw new InvalidObjectIdError()
   }

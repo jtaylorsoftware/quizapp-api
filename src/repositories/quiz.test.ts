@@ -55,7 +55,7 @@ describe('QuizRepository', () => {
       createQuiz(otherOwnerId),
     ])
 
-    const byOwner = await repository.findByUserId(ownerId)
+    const byOwner = await repository.findByUserId(ownerId.toHexString())
     expect(byOwner).toHaveLength(2)
 
     await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
@@ -68,10 +68,8 @@ describe('QuizRepository', () => {
     const owned = [createQuiz(ownerId), createQuiz(ownerId)]
     await quizzes.insertMany([...owned, createQuiz(new ObjectId())])
 
-    const ids = await repository.findIdsByUserId(ownerId)
-    expect(ids.map((id) => id.toString())).toEqual(
-      owned.map((quiz) => quiz._id!.toString())
-    )
+    const ids = await repository.findIdsByUserId(ownerId.toHexString())
+    expect(ids).toEqual(owned.map((quiz) => quiz._id!.toString()))
 
     await expect(repository.findIdsByUserId('bad-id')).rejects.toBeInstanceOf(
       InvalidObjectIdError
@@ -85,32 +83,26 @@ describe('QuizRepository', () => {
     // ObjectIds are created in insertion order; newest first is the reverse
     const expectedIds = owned.map((quiz) => quiz._id!.toString()).reverse()
 
-    const first = await repository.findPageByUserId(ownerId, {
+    const first = await repository.findPageByUserId(ownerId.toHexString(), {
       page: 1,
       limit: 2,
     })
     expect(first).toMatchObject({ total: 5, page: 1, limit: 2 })
-    expect(first.items.map((quiz) => quiz._id.toString())).toEqual(
-      expectedIds.slice(0, 2)
-    )
+    expect(first.items.map((quiz) => quiz.id)).toEqual(expectedIds.slice(0, 2))
 
-    const second = await repository.findPageByUserId(ownerId, {
+    const second = await repository.findPageByUserId(ownerId.toHexString(), {
       page: 2,
       limit: 2,
     })
-    expect(second.items.map((quiz) => quiz._id.toString())).toEqual(
-      expectedIds.slice(2, 4)
-    )
+    expect(second.items.map((quiz) => quiz.id)).toEqual(expectedIds.slice(2, 4))
 
-    const last = await repository.findPageByUserId(ownerId, {
+    const last = await repository.findPageByUserId(ownerId.toHexString(), {
       page: 3,
       limit: 2,
     })
-    expect(last.items.map((quiz) => quiz._id.toString())).toEqual(
-      expectedIds.slice(4)
-    )
+    expect(last.items.map((quiz) => quiz.id)).toEqual(expectedIds.slice(4))
 
-    const pastEnd = await repository.findPageByUserId(ownerId, {
+    const pastEnd = await repository.findPageByUserId(ownerId.toHexString(), {
       page: 4,
       limit: 2,
     })
@@ -120,7 +112,7 @@ describe('QuizRepository', () => {
   it('returns an empty page with zero total when the user has no quizzes', async () => {
     await quizzes.insertOne(createQuiz(new ObjectId()))
 
-    const page = await repository.findPageByUserId(new ObjectId())
+    const page = await repository.findPageByUserId(new ObjectId().toHexString())
     expect(page).toEqual({ items: [], total: 0, page: 1, limit: 20 })
   })
 
@@ -128,7 +120,7 @@ describe('QuizRepository', () => {
     const ownerId = new ObjectId()
     await quizzes.insertMany([createQuiz(ownerId), createQuiz(ownerId)])
 
-    const page = await repository.findPageByUserId(ownerId, {
+    const page = await repository.findPageByUserId(ownerId.toHexString(), {
       page: 0,
       limit: 1000,
     })
@@ -152,7 +144,7 @@ describe('QuizRepository', () => {
       createQuiz(otherOwnerId),
     ])
 
-    const deletedCount = await repository.deleteByUserId(ownerId)
+    const deletedCount = await repository.deleteByUserId(ownerId.toHexString())
     expect(deletedCount).toEqual(2)
 
     const remaining = await quizzes.countDocuments({})
@@ -168,5 +160,54 @@ describe('QuizRepository', () => {
 
     const remaining = await quizzes.countDocuments({})
     expect(remaining).toEqual(1)
+  })
+
+  it('inserts a quiz and finds it by id with string ids and no _id', async () => {
+    const ownerId = new ObjectId().toHexString()
+    const allowedId = new ObjectId().toHexString()
+    const { questions, expiration } = createQuiz(new ObjectId())
+
+    const id = await repository.insert({
+      user: ownerId,
+      title: 'Inserted Quiz',
+      expiration,
+      isPublic: false,
+      questions,
+      allowedUsers: [allowedId],
+      showCorrectAnswers: true,
+      allowMultipleResponses: false,
+      publishResults: true,
+    })
+
+    const stored = await quizzes.findOne({ _id: new ObjectId(id) })
+    expect(stored?.user).toEqual(new ObjectId(ownerId))
+    expect(stored?.allowedUsers).toEqual([new ObjectId(allowedId)])
+
+    const found = await repository.findById(id)
+    expect(found).not.toHaveProperty('_id')
+    expect(found).toMatchObject({
+      id,
+      date: stored?.date,
+      user: ownerId,
+      title: 'Inserted Quiz',
+      allowedUsers: [allowedId],
+      publishResults: true,
+    })
+  })
+
+  it('updates the given fields, storing user ids as ObjectIds', async () => {
+    const ownerId = new ObjectId()
+    const { insertedId } = await quizzes.insertOne(createQuiz(ownerId))
+    const allowedId = new ObjectId().toHexString()
+
+    await repository.update(insertedId.toHexString(), {
+      title: 'Updated',
+      allowedUsers: [allowedId],
+    })
+
+    const stored = await quizzes.findOne({ _id: insertedId })
+    expect(stored?.title).toEqual('Updated')
+    expect(stored?.user).toEqual(ownerId)
+    expect(stored?.allowedUsers).toEqual([new ObjectId(allowedId)])
   })
 })

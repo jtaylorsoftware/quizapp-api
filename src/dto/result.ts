@@ -1,5 +1,6 @@
-import { WithId } from 'mongodb'
-import Result from 'models/result'
+import Result from 'domain/result'
+import Saved from 'domain/saved'
+import { WithIdV2 } from './common'
 import { GradedAnswer } from 'models/answertypes'
 
 // ---- Requests ----
@@ -54,7 +55,7 @@ export type GradedAnswerDto =
  * A brief format for a quiz result, without the graded answers.
  */
 export interface ResultListingResponse {
-  _id: string
+  id: string
   date: string
   /** Id of the user who submitted the result. */
   user: string
@@ -82,8 +83,18 @@ export interface ResultResponse extends ResultListingResponse {
  * returns a page instead.
  */
 export interface QuizResultsResponseV2 {
-  results: ResultResponse[] | ResultListingResponse[]
+  results: ResultResponseV2[] | ResultListingResponseV2[]
 }
+
+/**
+ * A result listing in v2: {@link ResultListingResponse} with its id as `_id`.
+ */
+export type ResultListingResponseV2 = WithIdV2<ResultListingResponse>
+
+/**
+ * A full result in v2: {@link ResultResponse} with its id as `_id`.
+ */
+export type ResultResponseV2 = WithIdV2<ResultResponse>
 
 // ---- Converters ----
 
@@ -125,16 +136,16 @@ export function toGradedAnswerDto(answer: GradedAnswer): GradedAnswerDto {
 }
 
 export function toResultListingResponse(
-  result: WithId<Result>,
+  result: Saved<Result>,
   names: ResultNames,
   { redact = false }: ResultConvertOptions = {}
 ): ResultListingResponse {
   return {
-    _id: result._id.toHexString(),
+    id: result.id,
     date: result.date,
-    user: result.user.toHexString(),
-    quiz: result.quiz.toHexString(),
-    quizOwner: result.quizOwner.toHexString(),
+    user: result.user,
+    quiz: result.quiz,
+    quizOwner: result.quizOwner,
     ...(!redact && result.score !== undefined && { score: result.score }),
     username: names.username,
     quizTitle: names.quizTitle,
@@ -143,7 +154,7 @@ export function toResultListingResponse(
 }
 
 export function toResultResponse(
-  result: WithId<Result>,
+  result: Saved<Result>,
   names: ResultNames,
   options: ResultConvertOptions = {}
 ): ResultResponse {

@@ -259,6 +259,8 @@ describe('/api/v3/users', () => {
           .set('x-auth-token', token)
           .expect(200)
         expect(res.body.username).toEqual(username)
+        expect(res.body.id).toEqual(user._id!.toHexString())
+        expect(res.body).not.toHaveProperty('_id')
       })
     })
 
@@ -284,6 +286,8 @@ describe('/api/v3/users', () => {
 
       it('by default or if format=full returns status 200 and full quizzes', async () => {
         const expectQuizIsFull = (quiz: Quiz) => {
+          expect(quiz).toHaveProperty('id')
+          expect(quiz).not.toHaveProperty('_id')
           expect(quiz).toHaveProperty('allowedUsers')
           expect(quiz).toHaveProperty('questions')
         }
@@ -299,6 +303,8 @@ describe('/api/v3/users', () => {
 
       it('if format=listing returns status 200 and listings', async () => {
         const expectQuizIsListing = (quiz: Quiz) => {
+          expect(quiz).toHaveProperty('id')
+          expect(quiz).not.toHaveProperty('_id')
           expect(quiz).toHaveProperty('questionCount')
           expect(quiz).not.toHaveProperty('allowedUsers')
           expect(quiz).not.toHaveProperty('questions')
@@ -326,7 +332,7 @@ describe('/api/v3/users', () => {
 
         const second = await getPage(2)
         expect(second.body.items).toHaveLength(1)
-        expect(second.body.items[0]._id).not.toEqual(first.body.items[0]._id)
+        expect(second.body.items[0].id).not.toEqual(first.body.items[0].id)
 
         const pastEnd = await getPage(teacherAQuizzes.length + 1)
         expect(pastEnd.body.items).toHaveLength(0)
@@ -382,6 +388,8 @@ describe('/api/v3/users', () => {
 
       it('by default or if format=full returns status 200 and full results', async () => {
         const expectFullResult = (result: Result) => {
+          expect(result).toHaveProperty('id')
+          expect(result).not.toHaveProperty('_id')
           expect(result).toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
@@ -403,6 +411,8 @@ describe('/api/v3/users', () => {
         let { token: testToken } = authRes.body
 
         const expectFullResult = (result: Result) => {
+          expect(result).toHaveProperty('id')
+          expect(result).not.toHaveProperty('_id')
           expect(result).not.toHaveProperty('score')
         }
 
@@ -417,6 +427,8 @@ describe('/api/v3/users', () => {
 
       it('if format=listing returns status 200 and listings', async () => {
         const expectResultListing = (result: Result) => {
+          expect(result).toHaveProperty('id')
+          expect(result).not.toHaveProperty('_id')
           expect(result).not.toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
@@ -434,6 +446,8 @@ describe('/api/v3/users', () => {
         let { token: testToken } = authRes.body
 
         const expectResultListing = (result: Result) => {
+          expect(result).toHaveProperty('id')
+          expect(result).not.toHaveProperty('_id')
           expect(result).not.toHaveProperty('answers')
           expect(result).not.toHaveProperty('score')
         }

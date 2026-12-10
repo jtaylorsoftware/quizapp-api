@@ -34,15 +34,22 @@ describe('UserRepository', () => {
     const ids = Object.values(insertManyResult.insertedIds)
 
     await expect(
-      repository.getUsernames([ids[0], ids[1], 'bad-id'])
+      repository.getUsernames([
+        ids[0].toHexString(),
+        ids[1].toHexString(),
+        'bad-id',
+      ])
     ).rejects.toBeInstanceOf(InvalidObjectIdError)
 
-    const usernames = await repository.getUsernames([ids[0], ids[1]])
+    const usernames = await repository.getUsernames([
+      ids[0].toHexString(),
+      ids[1].toHexString(),
+    ])
     expect(usernames.sort()).toEqual(['dana', 'eric'])
 
     const foundIds = await repository.getUserIds(['eric'])
     expect(foundIds).toHaveLength(1)
-    expect(foundIds[0].toString()).toEqual(ids[1].toString())
+    expect(foundIds[0]).toEqual(ids[1].toHexString())
   })
 
   it('finds users by email and username', async () => {
@@ -60,8 +67,14 @@ describe('UserRepository', () => {
     const user = new User('gina', 'gina@example.com', 'old', 'student')
     const inserted = await users.insertOne(user)
 
-    await repository.updateEmail(inserted.insertedId, 'new@example.com')
-    await repository.updatePassword(inserted.insertedId, 'new-password')
+    await repository.updateEmail(
+      inserted.insertedId.toHexString(),
+      'new@example.com'
+    )
+    await repository.updatePassword(
+      inserted.insertedId.toHexString(),
+      'new-password'
+    )
 
     const stored = await users.findOne({ _id: inserted.insertedId })
     expect(stored?.email).toEqual('new@example.com')
@@ -82,5 +95,29 @@ describe('UserRepository', () => {
     const stored = await users.findOne({ _id: inserted.insertedId })
     expect(stored?.email).toEqual('helen@example.com')
     expect(stored?.password).toEqual('old')
+  })
+
+  it('inserts a user and finds it by id, email and username without _id', async () => {
+    const id = await repository.insert({
+      username: 'ivan',
+      email: 'ivan@example.com',
+      password: 'hashed',
+      role: 'teacher',
+    })
+    const expected = {
+      id,
+      username: 'ivan',
+      email: 'ivan@example.com',
+      password: 'hashed',
+      role: 'teacher',
+    }
+
+    const byId = await repository.findById(id)
+    expect(byId).toMatchObject(expected)
+    expect(byId).not.toHaveProperty('_id')
+    await expect(repository.findByEmail('ivan@example.com')).resolves.toEqual(
+      byId
+    )
+    await expect(repository.findByUsername('ivan')).resolves.toEqual(byId)
   })
 })

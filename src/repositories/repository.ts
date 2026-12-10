@@ -1,66 +1,87 @@
-import {
-  Collection,
-  ObjectId,
-  OptionalUnlessRequiredId,
-  Filter,
-  WithId,
-  UpdateFilter,
-} from 'mongodb'
-import Model from '../models/model'
+import { Collection, Filter, ObjectId, OptionalUnlessRequiredId } from 'mongodb'
+import { IdType } from 'domain/id'
+import Saved from 'domain/saved'
+import Model from 'models/model'
+import IMapper from './mappers/mapper'
 import { toObjectId } from './objectid'
+import { findPage, Page, PageOptions } from './paging'
 
-export interface IRepository<T extends Model> {
-  insert(doc: T): Promise<ObjectId>
-  findById(id: string | ObjectId): Promise<WithId<T> | null>
-  delete(id: string | ObjectId): Promise<void>
-  update(id: string | ObjectId, entity: Partial<T>): Promise<void>
+/**
+ * Stores and finds a generic domain object by id. Saving gives each its `id` and `date`, so the
+ * ones it returns are {@link Saved}.
+ */
+export interface IRepository<T> {
+  /**
+   * Saves a new `T`. Any `id` or `date` it has is ignored.
+   * @returns Id given to it
+   */
+  insert(data: T): Promise<IdType>
+
+  /**
+   * Finds one by id.
+   * @returns The match, or `null` if there is none
+   */
+  findById(id: IdType): Promise<Saved<T> | null>
+
+  /**
+   * Deletes one by id.
+   */
+  delete(id: IdType): Promise<void>
 }
 
-export default class Repository<T extends Model> implements IRepository<T> {
-  constructor(protected readonly collection: Collection<T>) {}
+/**
+ * Provides generic CRUD methods for repositories that persist domain objects as database entities.
+ */
+export default abstract class Repository<
+  T,
+  TEntity extends Model,
+> implements IRepository<T> {
+  constructor(
+    protected readonly collection: Collection<TEntity>,
+    protected readonly mapper: IMapper<T, TEntity>
+  ) {}
 
-  /**
-   * Adds an entity to the repository
-   * @param doc entity document
-   * @returns Inserted document
-   */
-  async insert(doc: T): Promise<ObjectId> {
+  async insert(data: T): Promise<IdType> {
     const { insertedId } = await this.collection.insertOne(
-      doc as OptionalUnlessRequiredId<T>
+      this.mapper.toEntity(data) as OptionalUnlessRequiredId<TEntity>
     )
-    return insertedId
+    const id: ObjectId = insertedId
+    return id.toHexString()
   }
 
-  /**
-   * Finds a single entity by id
-   * @param id
-   * @returns Quiz data
-   */
-  async findById(id: string | ObjectId): Promise<WithId<T> | null> {
+  async findById(id: IdType): Promise<Saved<T> | null> {
     const _id = toObjectId(id)
-    return this.collection.findOne({ _id } as Filter<T>)
+    const doc = await this.collection.findOne({ _id } as Filter<TEntity>)
+    return doc == null ? null : this.mapper.fromEntity(doc)
   }
 
-  /**
-   * Deletes a single entity by id
-   * @param id
-   */
-  async delete(id: string | ObjectId): Promise<void> {
+  async delete(id: IdType): Promise<void> {
     const _id = toObjectId(id)
-    await this.collection.deleteOne({ _id } as Filter<T>)
+    await this.collection.deleteOne({ _id } as Filter<TEntity>)
   }
 
   /**
-   * Updates an entire entity
-   * @param id
-   * @param entity document to replace current values
+   * Replaces the given fields of one, except its `id` and `date`.
+   * @param data values to replace current values with
    */
-  async update(id: string | ObjectId, entity: Partial<T>): Promise<void> {
-    const entityId = toObjectId(id)
-    const { _id, ...doc } = entity
-    await this.collection.findOneAndUpdate(
-      { _id: entityId } as Filter<T>,
-      { $set: { ...doc } } as UpdateFilter<T>
-    )
+  async update(id: IdType, data: Partial<T>): Promise<void> {
+    const _id = toObjectId(id)
+    await this.collection.updateOne({ _id } as Filter<TEntity>, {
+      $set: this.mapper.toUpdate(data),
+    })
+  }
+
+  /**
+   * Finds one page of database entities matching `filter`, newest first.
+   */
+  protected async findConvertedPage(
+    filter: Filter<TEntity>,
+    opts?: PageOptions
+  ): Promise<Page<Saved<T>>> {
+    const page = await findPage(this.collection, filter, opts)
+    return {
+      ...page,
+      items: page.items.map((doc) => this.mapper.fromEntity(doc)),
+    }
   }
 }

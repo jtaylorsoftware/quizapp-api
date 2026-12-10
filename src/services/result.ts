@@ -4,8 +4,9 @@ import {
   MultipleChoiceGradedAnswer,
 } from 'models/answertypes'
 import { FillInQuestion, MultipleChoiceQuestion } from 'models/questiontypes'
-import Quiz from 'models/quiz'
-import Result from 'models/result'
+import Quiz from 'domain/quiz'
+import Result from 'domain/result'
+import Saved from 'domain/saved'
 import {
   AnswerDto,
   ResultConvertOptions,
@@ -16,7 +17,7 @@ import {
   toResultResponse,
 } from 'dto/result'
 import moment from 'moment'
-import { ObjectId, WithId } from 'mongodb'
+import { ObjectId } from 'mongodb'
 import { IQuizRepository } from 'repositories/quiz'
 import { IResultRepository } from 'repositories/result'
 import { IUserRepository } from 'repositories/user'
@@ -126,10 +127,10 @@ export default class ResultService {
    * redacting scores and answers for quizzes whose results aren't published.
    */
   private async convertUserResults<T>(
-    results: WithId<Result>[],
+    results: Saved<Result>[],
     requestUserId: string,
     convert: (
-      result: WithId<Result>,
+      result: Saved<Result>,
       names: ResultNames,
       options: ResultConvertOptions
     ) => T
@@ -151,7 +152,7 @@ export default class ResultService {
    */
   private async getNamesAndQuizForResult(
     result: Result
-  ): Promise<[ResultNames, WithId<Quiz>]> {
+  ): Promise<[ResultNames, Saved<Quiz>]> {
     const [[ownerUsername], [username], quiz] = await Promise.all([
       this.userRepo.getUsernames([result.quizOwner]),
       this.userRepo.getUsernames([result.user]),
@@ -222,7 +223,7 @@ export default class ResultService {
     userId: string,
     quizId: string,
     requestUserId: string
-  ): Promise<[WithId<Result>, ResultNames, WithId<Quiz>]> {
+  ): Promise<[Saved<Result>, ResultNames, Saved<Quiz>]> {
     const result = await this.resultRepo.findByUserAndQuizId(userId, quizId)
     if (result == null) {
       throw new NotFoundError('Result could not be found')
@@ -240,8 +241,8 @@ export default class ResultService {
   /**
    * The quiz owner can always see scores; others only once results are published.
    */
-  private canSeeScore(requestUserId: string, quiz: WithId<Quiz>): boolean {
-    return quiz.user.toString() === requestUserId || quiz.publishResults
+  private canSeeScore(requestUserId: string, quiz: Quiz): boolean {
+    return quiz.user === requestUserId || quiz.publishResults
   }
 
   /**
@@ -343,7 +344,7 @@ export default class ResultService {
     }
 
     // Ensure that the request user owns the quiz in order to get all results for it
-    if (quiz.user.toString() !== requestUserId) {
+    if (quiz.user !== requestUserId) {
       throw new PermissionError(
         'You do not have permission to view these results'
       )
@@ -353,8 +354,8 @@ export default class ResultService {
   private canUserViewResult(userId: string, result: Result): boolean {
     // Ensure that the request user owns some part of the data they're requesting,
     // either the result itself or the related quiz
-    const isResultOwner = result.user.toString() === userId
-    const isQuizOwner = result.quizOwner.toString() === userId
+    const isResultOwner = result.user === userId
+    const isQuizOwner = result.quizOwner === userId
     return isResultOwner || isQuizOwner
   }
 
@@ -373,7 +374,7 @@ export default class ResultService {
     answers: AnswerDto[],
     userId: string,
     quizId: string
-  ): Promise<[ObjectId | null, ValidationError[]]> {
+  ): Promise<[string | null, ValidationError[]]> {
     const errors: ValidationError[] = []
 
     if (!ObjectId.isValid(userId)) {
@@ -520,15 +521,13 @@ export default class ResultService {
     // Check if there were errors encountered during grading
     // and return them instead of saving the result if so
     if (errors.length === 0) {
-      const resultId = await this.resultRepo.insert(
-        new Result(
-          new ObjectId(userId),
-          quiz._id as ObjectId,
-          quiz.user,
-          gradedAnswers,
-          score
-        )
-      )
+      const resultId = await this.resultRepo.insert({
+        user: userId,
+        quiz: quiz.id,
+        quizOwner: quiz.user,
+        answers: gradedAnswers,
+        score,
+      })
 
       return [resultId, []]
     } else {
@@ -537,11 +536,11 @@ export default class ResultService {
   }
 
   // TODO - repeated code (also in services/quiz), extract somewhere sensible
-  private canUserViewQuiz(userId: string, quiz: WithId<Quiz>) {
+  private canUserViewQuiz(userId: string, quiz: Quiz) {
     return (
       quiz.isPublic ||
-      quiz.user.toString() === userId ||
-      quiz.allowedUsers.some((id: ObjectId) => id.equals(userId))
+      quiz.user === userId ||
+      quiz.allowedUsers.includes(userId)
     )
   }
 }
