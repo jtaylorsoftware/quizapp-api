@@ -8,8 +8,8 @@ import QuizController from 'api/quizzes/quiz-controller'
 import ResultController from 'api/results/result-controller'
 import UserController from 'api/users/user-controller'
 
-import QuizRepository from 'persistence/quizzes/quiz'
-import ResultRepository from 'persistence/results/result'
+import QuizRepository from 'persistence/quizzes/quiz-repository'
+import ResultRepository from 'persistence/results/result-repository'
 import UserRepository from 'persistence/users/user-repository'
 
 import QuizService from 'application/quizzes/quiz-service'

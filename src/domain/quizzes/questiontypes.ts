@@ -11,26 +11,26 @@ export type MultipleChoiceType = 'MultipleChoice'
 export type QuestionType = FillInType | MultipleChoiceType
 
 export interface MultipleChoiceQuestion {
-  type: 'MultipleChoice'
+  readonly type: 'MultipleChoice'
 
   // The accompanying text that describes the problem a Question wants to be answered.
-  text: string
+  readonly text: string
 
   // The index of the correct answer.
-  correctAnswer: number
+  readonly correctAnswer: number
 
   // All the possible choices
-  answers: MultipleChoiceAnswer[]
+  readonly answers: MultipleChoiceAnswer[]
 }
 
 export interface FillInQuestion {
-  type: 'FillIn'
+  readonly type: 'FillIn'
 
   // The accompanying text that describes the problem a Question wants to be answered.
-  text: string
+  readonly text: string
 
   // The expected answer text
-  correctAnswer: FillInAnswer
+  readonly correctAnswer: FillInAnswer
 }
 
 export type Question = FillInQuestion | MultipleChoiceQuestion

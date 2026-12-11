@@ -1,5 +1,7 @@
-import { UserRole } from 'persistence/users/user-model'
 import { IdType } from 'domain/common/entity-id'
+
+export type UserRole = 'teacher' | 'student'
+export const ALLOWED_ROLES_ANY: UserRole[] = ['teacher', 'student']
 
 /**
  * An application user, which includes teachers and students.

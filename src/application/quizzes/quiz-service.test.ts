@@ -1,4 +1,7 @@
-import { CreateQuizRequest, EditQuizRequest } from 'application/quizzes/dto/quiz'
+import {
+  CreateQuizRequest,
+  EditQuizRequest,
+} from 'application/quizzes/dto/quiz'
 
 // Satisfies both requests so the same data can create or edit a quiz
 type QuizRequestData = CreateQuizRequest & EditQuizRequest

@@ -479,8 +479,11 @@ describe('/api/v2/quizzes', () => {
       const quiz = await quizzes.findOne({ title: 'test quiz' })
       // @ts-ignore
       const question = quiz.questions[0] as MultipleChoiceQuestion
-      question.correctAnswer =
-        (question.correctAnswer + 1) % question.answers.length
+      // @ts-ignore
+      quiz.questions[0] = {
+        ...question,
+        correctAnswer: (question.correctAnswer + 1) % question.answers.length,
+      }
 
       // @ts-ignore
       const res = await put(quiz._id.toHexString(), token)

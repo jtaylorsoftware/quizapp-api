@@ -10,7 +10,8 @@ import { Question } from 'domain/quizzes/questiontypes'
 import { GradedAnswer } from 'domain/results/answertypes'
 import Quiz from 'persistence/quizzes/quiz-model'
 import Result from 'persistence/results/result-model'
-import User, { UserRole } from 'persistence/users/user-model'
+import User from 'persistence/users/user-model'
+import { UserRole } from 'domain/users/user'
 
 /** Password shared by every seeded user. */
 export const SEED_PASSWORD = 'password'

@@ -1,7 +1,7 @@
 import { Collection } from 'mongodb'
 import User from './user-model'
 import UserRepository from './user-repository'
-import { InvalidObjectIdError } from 'persistence/common/errors'
+import { InvalidIdError } from 'domain/common/errors'
 import {
   MongoMemoryContext,
   startMongoMemoryServer,
@@ -39,7 +39,7 @@ describe('UserRepository', () => {
         ids[1].toHexString(),
         'bad-id',
       ])
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    ).rejects.toBeInstanceOf(InvalidIdError)
 
     const usernames = await repository.getUsernames([
       ids[0].toHexString(),
@@ -87,10 +87,10 @@ describe('UserRepository', () => {
 
     await expect(
       repository.updateEmail('bad-id', 'new@example.com')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    ).rejects.toBeInstanceOf(InvalidIdError)
     await expect(
       repository.updatePassword('bad-id', 'new-password')
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    ).rejects.toBeInstanceOf(InvalidIdError)
 
     const stored = await users.findOne({ _id: inserted.insertedId })
     expect(stored?.email).toEqual('helen@example.com')

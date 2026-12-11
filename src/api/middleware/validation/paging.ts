@@ -1,8 +1,8 @@
 import { Request } from 'express'
 import { matchedData, query } from 'express-validator'
 
-import { PageOptions } from 'application/common/paging'
-import { MAX_PAGE_LIMIT } from 'persistence/common/paging'
+import { PageOptions } from 'domain/common/paging'
+import { MAX_PAGE_LIMIT } from 'domain/common/paging'
 
 /**
  * Validators for the optional `page` and `limit` query parameters of paged lists.

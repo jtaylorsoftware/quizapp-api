@@ -6,7 +6,7 @@ import authenticate from 'api/middleware/auth'
 import { pagingValidators } from 'api/middleware/validation/paging'
 import resolveErrors from 'api/middleware/validation/resolve-errors'
 import * as validators from 'api/middleware/validation/result'
-import { ALLOWED_ROLES_ANY } from 'persistence/users/user-model'
+import { ALLOWED_ROLES_ANY } from 'domain/users/user'
 import { checkFormat } from 'api/middleware/validation/format'
 import { versioned } from 'api/common/versioning'
 

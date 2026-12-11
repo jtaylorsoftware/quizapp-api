@@ -1,13 +1,8 @@
 const debug = require('debug')('middleware:auth')
 import { NextFunction, Request, Response } from 'express'
 import jwt, { JsonWebTokenError } from 'jsonwebtoken'
-import { UserRole } from 'persistence/users/user-model'
-
-export type Payload = {
-  id: string
-  name: string
-  role: UserRole
-}
+import { UserRole } from 'domain/users/user'
+import { Payload } from 'application/common/auth'
 
 /**
  * Verififes a JWT.

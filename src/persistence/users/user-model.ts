@@ -1,7 +1,5 @@
 import Model from 'persistence/common/model'
-
-export type UserRole = 'teacher' | 'student'
-export const ALLOWED_ROLES_ANY: UserRole[] = ['teacher', 'student']
+import { UserRole } from 'domain/users/user'
 
 /**
  * Represents a stored user document.

@@ -1,10 +1,4 @@
-export type ValidationError = {
-  field?: string | null
-  index?: number
-  message?: string
-  value?: any
-  expected?: any
-}
+import { ValidationError } from 'application/common/errors'
 
 type SerializedError = {
   field: string | null

@@ -1,8 +1,8 @@
 import { Collection, ObjectId } from 'mongodb'
 import Result from './result-model'
 import { GradedAnswer } from 'domain/results/answertypes'
-import ResultRepository from './result'
-import { InvalidObjectIdError } from 'persistence/common/errors'
+import ResultRepository from 'persistence/results/result-repository'
+import { InvalidIdError } from 'domain/common/errors'
 import {
   MongoMemoryContext,
   startMongoMemoryServer,
@@ -61,7 +61,7 @@ describe('ResultRepository', () => {
   it('throws for invalid ids in findByUserAndQuizId', async () => {
     await expect(
       repository.findByUserAndQuizId('bad-id', new ObjectId().toHexString())
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    ).rejects.toBeInstanceOf(InvalidIdError)
   })
 
   it('finds all results by quiz id and throws for invalid quiz id', async () => {
@@ -77,7 +77,7 @@ describe('ResultRepository', () => {
     expect(found).toHaveLength(2)
 
     await expect(repository.findAllByQuizId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -97,7 +97,7 @@ describe('ResultRepository', () => {
     expect(ids).toEqual(forQuiz.map((result) => result._id!.toString()))
 
     await expect(repository.findIdsByQuizId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -121,10 +121,10 @@ describe('ResultRepository', () => {
     expect(ids).toEqual(expectedIds)
 
     await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
     await expect(repository.findIdsByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -161,7 +161,7 @@ describe('ResultRepository', () => {
     )
 
     await expect(repository.findPageByQuizId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -196,7 +196,7 @@ describe('ResultRepository', () => {
     )
 
     await expect(repository.findPageByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -246,7 +246,7 @@ describe('ResultRepository', () => {
 
     await expect(
       repository.deleteIfQuizIdIn([quiz3.toHexString(), 'bad-id'])
-    ).rejects.toBeInstanceOf(InvalidObjectIdError)
+    ).rejects.toBeInstanceOf(InvalidIdError)
 
     const remaining = await results.countDocuments({})
     expect(remaining).toEqual(1)
@@ -254,10 +254,10 @@ describe('ResultRepository', () => {
 
   it('throws for invalid ids in delete methods', async () => {
     await expect(repository.deleteByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
     await expect(repository.deleteByQuizId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 

@@ -1,3 +1,4 @@
+import moment from 'moment'
 import { Question } from './questiontypes'
 import { IdType } from 'domain/common/entity-id'
 
@@ -27,4 +28,14 @@ export default interface Quiz {
   readonly allowMultipleResponses: boolean
   /** Should results be accessible to users. */
   readonly publishResults: boolean
+}
+
+/**
+ * Whether `expirationDateStr` is a valid date and time in the future.
+ */
+export function isValidExpiration(expirationDateStr: string) {
+  return (
+    moment(expirationDateStr).isValid() &&
+    moment().diff(moment(expirationDateStr)) < 0
+  )
 }

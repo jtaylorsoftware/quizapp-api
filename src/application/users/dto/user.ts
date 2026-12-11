@@ -1,6 +1,6 @@
 import User from 'domain/users/user'
 import Saved from 'domain/common/saved'
-import { UserRole } from 'persistence/users/user-model'
+import { UserRole } from 'domain/users/user'
 import { WithIdV2, withIdV2 } from 'application/common/dto'
 
 // ---- Requests ----

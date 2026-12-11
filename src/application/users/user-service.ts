@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { IUserRepository } from 'persistence/users/user-repository'
+import { IUserRepository } from 'domain/users/user-repository'
 import {
   PublicUserResponse,
   RegisterUserRequest,
@@ -9,9 +9,9 @@ import {
   UserProfileResponse,
 } from 'application/users/dto/user'
 import { NotFoundError, ValidationError } from 'application/common/errors'
-import { IQuizRepository } from 'persistence/quizzes/quiz'
-import { IResultRepository } from 'persistence/results/result'
-import { Payload } from 'api/middleware/auth'
+import { IQuizRepository } from 'domain/quizzes/quiz-repository'
+import { IResultRepository } from 'domain/results/result-repository'
+import { Payload } from 'application/common/auth'
 
 /**
  * Provides user and user auth logic, including managing a user's created

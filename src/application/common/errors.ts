@@ -1,4 +1,10 @@
-export type { ValidationError } from 'api/common/error-response'
+export type ValidationError = {
+  field?: string | null
+  index?: number
+  message?: string
+  value?: any
+  expected?: any
+}
 
 abstract class BaseServiceError extends Error {
   constructor(public readonly detail: string) {

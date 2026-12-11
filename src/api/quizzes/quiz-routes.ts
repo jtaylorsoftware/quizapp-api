@@ -4,7 +4,7 @@ import QuizController from './quiz-controller'
 import authenticate from 'api/middleware/auth'
 import * as validators from 'api/middleware/validation/quiz'
 import resolveErrors from 'api/middleware/validation/resolve-errors'
-import { ALLOWED_ROLES_ANY } from 'persistence/users/user-model'
+import { ALLOWED_ROLES_ANY } from 'domain/users/user'
 import { checkFormat } from 'api/middleware/validation/format'
 import { versioned } from 'api/common/versioning'
 

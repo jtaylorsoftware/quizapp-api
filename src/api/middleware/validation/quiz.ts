@@ -1,16 +1,14 @@
 import { body } from 'express-validator'
-import moment from 'moment'
+import { isValidExpiration } from 'domain/quizzes/quiz'
 
-import { Question, Answer, MultipleChoiceAnswer } from 'domain/quizzes/questiontypes'
+import {
+  Question,
+  Answer,
+  MultipleChoiceAnswer,
+} from 'domain/quizzes/questiontypes'
 
 import * as userValidation from './user'
-
-export function isValidExpiration(expirationDateStr: string) {
-  return (
-    moment(expirationDateStr).isValid() &&
-    moment().diff(moment(expirationDateStr)) < 0
-  )
-}
+import { RequestBody } from 'api/middleware/validation/request-body'
 
 export const checkExpiration = body(
   'expiration',
@@ -83,7 +81,7 @@ export function answersAreValid(answers: MultipleChoiceAnswer[]) {
   return answers.length >= MIN_ANSWER_COUNT
 }
 
-export function isValidQuestionBody(question?: Partial<Question>): boolean {
+export function isValidQuestionBody(question?: RequestBody<Question>): boolean {
   if (question == null) {
     throw Error('Invalid question value')
   }
@@ -139,5 +137,5 @@ export const checkQuestions = body('questions').custom((questions) => {
     throw Error('There must be at least one question')
   }
 
-  return questions.every((q: Partial<Question>) => isValidQuestionBody(q))
+  return questions.every((q: RequestBody<Question>) => isValidQuestionBody(q))
 })

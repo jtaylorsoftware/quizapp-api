@@ -1,8 +1,8 @@
 import { Collection, ObjectId } from 'mongodb'
 import Quiz from './quiz-model'
 import { MultipleChoiceQuestion } from 'domain/quizzes/questiontypes'
-import QuizRepository from './quiz'
-import { InvalidObjectIdError } from 'persistence/common/errors'
+import QuizRepository from 'persistence/quizzes/quiz-repository'
+import { InvalidIdError } from 'domain/common/errors'
 import {
   MongoMemoryContext,
   startMongoMemoryServer,
@@ -59,7 +59,7 @@ describe('QuizRepository', () => {
     expect(byOwner).toHaveLength(2)
 
     await expect(repository.findByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -72,7 +72,7 @@ describe('QuizRepository', () => {
     expect(ids).toEqual(owned.map((quiz) => quiz._id!.toString()))
 
     await expect(repository.findIdsByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -130,7 +130,7 @@ describe('QuizRepository', () => {
 
   it('throws for invalid id in findPageByUserId', async () => {
     await expect(repository.findPageByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
   })
 
@@ -155,7 +155,7 @@ describe('QuizRepository', () => {
     await quizzes.insertOne(createQuiz(new ObjectId()))
 
     await expect(repository.deleteByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidObjectIdError
+      InvalidIdError
     )
 
     const remaining = await quizzes.countDocuments({})

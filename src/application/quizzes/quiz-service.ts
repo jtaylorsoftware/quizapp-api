@@ -12,12 +12,12 @@ import {
   toQuizResponse,
 } from 'application/quizzes/dto/quiz'
 
-import { IQuizRepository } from 'persistence/quizzes/quiz'
-import { IResultRepository } from 'persistence/results/result'
-import { IUserRepository } from 'persistence/users/user-repository'
-import { Page, PageOptions } from 'application/common/paging'
+import { IQuizRepository } from 'domain/quizzes/quiz-repository'
+import { IResultRepository } from 'domain/results/result-repository'
+import { IUserRepository } from 'domain/users/user-repository'
+import { Page, PageOptions } from 'domain/common/paging'
 
-import { isValidExpiration } from 'api/middleware/validation/quiz'
+import { isValidExpiration } from 'domain/quizzes/quiz'
 import { Question } from 'domain/quizzes/questiontypes'
 import {
   NotFoundError,
@@ -369,9 +369,6 @@ export default class QuizService {
    * data (such as number of answers) have not been changed.
    */
   private static questionsCompatible(q1: Question, q2: Question): Boolean {
-    q1.type ??= 'MultipleChoice'
-    q2.type ??= 'MultipleChoice'
-
     return (
       (q1.type === 'MultipleChoice' &&
         q2.type === 'MultipleChoice' &&

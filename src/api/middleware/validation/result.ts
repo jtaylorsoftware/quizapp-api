@@ -1,7 +1,8 @@
 import { body } from 'express-validator'
 import { Answer } from 'domain/results/answertypes'
+import { RequestBody } from 'api/middleware/validation/request-body'
 
-export function answerIsValid(answer: Partial<Answer>): boolean {
+export function answerIsValid(answer: RequestBody<Answer>): boolean {
   if (!(answer instanceof Object)) {
     throw Error('Invalid answer value')
   }
@@ -23,7 +24,7 @@ export function answerIsValid(answer: Partial<Answer>): boolean {
   }
 }
 
-export function answersAreValid(answers?: Partial<Answer>[]) {
+export function answersAreValid(answers?: RequestBody<Answer>[]) {
   if (!(answers instanceof Array)) {
     throw Error('Answers must be an array')
   }

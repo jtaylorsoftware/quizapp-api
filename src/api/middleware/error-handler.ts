@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express'
 
 import { formatErrorResponse } from 'api/common/error-response'
-import { InvalidObjectIdError } from 'persistence/common/errors'
+import { InvalidIdError } from 'domain/common/errors'
 import {
   ServiceInvariantError,
   NotFoundError,
@@ -38,7 +38,7 @@ export default function errorHandler(
 ) {
   debug(`${req.method.toUpperCase()} ${req.path} => ${err.stack}`)
 
-  if (err instanceof InvalidObjectIdError) {
+  if (err instanceof InvalidIdError) {
     return res.status(400).end()
   }
 

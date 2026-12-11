@@ -20,3 +20,20 @@ export interface Page<T> {
   /** Maximum items per page used for this request. */
   limit: number
 }
+
+export const DEFAULT_PAGE_LIMIT = 20
+export const MAX_PAGE_LIMIT = 100
+
+/**
+ * Fills in defaults and clamps `page` and `limit` to valid ranges.
+ */
+export function resolvePageOptions(
+  opts: PageOptions = {}
+): Required<PageOptions> {
+  const page = Math.max(1, Math.floor(opts.page ?? 1))
+  const limit = Math.min(
+    MAX_PAGE_LIMIT,
+    Math.max(1, Math.floor(opts.limit ?? DEFAULT_PAGE_LIMIT))
+  )
+  return { page, limit }
+}

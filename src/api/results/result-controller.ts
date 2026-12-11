@@ -11,7 +11,7 @@ import {
   SubmitResultRequest,
 } from 'application/results/dto/result'
 import ResultService from 'application/results/result-service'
-import { Page } from 'application/common/paging'
+import { Page } from 'domain/common/paging'
 
 export default class ResultController {
   constructor(private resultService: ResultService) {}

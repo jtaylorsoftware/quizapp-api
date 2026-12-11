@@ -3,7 +3,8 @@ import {
   ValidationError as ExpressValidationError,
 } from 'express-validator'
 import { Request, Response, NextFunction } from 'express'
-import { formatErrorResponse, ValidationError } from 'api/common/error-response'
+import { formatErrorResponse } from 'api/common/error-response'
+import { ValidationError } from 'application/common/errors'
 
 function errorFormatter(error: ExpressValidationError): ValidationError {
   if (error.type === 'field') {

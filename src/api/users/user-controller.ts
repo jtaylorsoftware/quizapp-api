@@ -31,7 +31,7 @@ import {
 import QuizService from 'application/quizzes/quiz-service'
 import ResultService from 'application/results/result-service'
 import UserService from 'application/users/user-service'
-import { Page } from 'application/common/paging'
+import { Page } from 'domain/common/paging'
 
 type UserParams = {
   id: string

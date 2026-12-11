@@ -3,7 +3,10 @@ import {
   GradedAnswer,
   MultipleChoiceGradedAnswer,
 } from 'domain/results/answertypes'
-import { FillInQuestion, MultipleChoiceQuestion } from 'domain/quizzes/questiontypes'
+import {
+  FillInQuestion,
+  MultipleChoiceQuestion,
+} from 'domain/quizzes/questiontypes'
 import Quiz from 'domain/quizzes/quiz'
 import Result from 'domain/results/result'
 import Saved from 'domain/common/saved'
@@ -18,10 +21,10 @@ import {
 } from 'application/results/dto/result'
 import moment from 'moment'
 import { ObjectId } from 'mongodb'
-import { IQuizRepository } from 'persistence/quizzes/quiz'
-import { IResultRepository } from 'persistence/results/result'
-import { IUserRepository } from 'persistence/users/user-repository'
-import { Page, PageOptions } from 'application/common/paging'
+import { IQuizRepository } from 'domain/quizzes/quiz-repository'
+import { IResultRepository } from 'domain/results/result-repository'
+import { IUserRepository } from 'domain/users/user-repository'
+import { Page, PageOptions } from 'domain/common/paging'
 import {
   NotFoundError,
   PermissionError,
@@ -443,10 +446,7 @@ export default class ResultService {
     let score = 0
     for (let i = 0; i < questions.length; ++i) {
       const question = questions[i]
-      question.type ??= 'MultipleChoice'
-
       const answer = answers[i]
-      answer.type ??= 'MultipleChoice'
 
       // Ensure that the response answer is for this question type
       if (question.type != answer.type) {
@@ -474,9 +474,9 @@ export default class ResultService {
             const gradedAnswer: FillInGradedAnswer = {
               type: 'FillIn',
               answer: answer.answer,
+              isCorrect:
+                (question as FillInQuestion).correctAnswer === answer.answer,
             }
-            gradedAnswer.isCorrect =
-              (question as FillInQuestion).correctAnswer === answer.answer
             if (gradedAnswer.isCorrect) {
               score += 1 / questions.length
             }
@@ -498,19 +498,16 @@ export default class ResultService {
               value: answer.choice,
             })
           } else {
+            const correctAnswer = (question as MultipleChoiceQuestion)
+              .correctAnswer
             const gradedAnswer: MultipleChoiceGradedAnswer = {
               type: 'MultipleChoice',
               choice: answer.choice,
+              isCorrect: correctAnswer === answer.choice,
+              ...(quiz.showCorrectAnswers && { correctAnswer }),
             }
-
-            const correctAnswer = (question as MultipleChoiceQuestion)
-              .correctAnswer
-            gradedAnswer.isCorrect = correctAnswer === answer.choice
             if (gradedAnswer.isCorrect) {
               score += 1 / questions.length
-            }
-            if (quiz.showCorrectAnswers) {
-              gradedAnswer.correctAnswer = correctAnswer
             }
 
             gradedAnswers.push(gradedAnswer)
