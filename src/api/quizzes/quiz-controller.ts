@@ -1,0 +1,188 @@
+import { Request, Response } from 'express'
+
+import { IdResponse, withIdV2 } from 'application/common/dto'
+import {
+  CreateQuizRequest,
+  EditQuizRequest,
+  QuizFormResponse,
+  QuizFormResponseV2,
+  QuizListingResponse,
+  QuizListingResponseV2,
+  QuizResponse,
+  QuizResponseV2,
+  toQuizResponseV2,
+} from 'application/quizzes/dto/quiz'
+import QuizService from 'application/quizzes/quiz-service'
+
+type QuizParams = {
+  id: string
+}
+
+export default class QuizController {
+  constructor(private quizService: QuizService) {}
+
+  /**
+   * v2 only: returns a quiz's data as a listing or full format only if the request user
+   * owns the quiz. The full format includes the ids of the quiz's results.
+   */
+  getQuizV2 = async (
+    req: Request<QuizParams>,
+    res: Response<QuizResponseV2 | QuizListingResponseV2>
+  ) => {
+    const { id: userId } = req.user!
+    const { id: quizId } = req.params
+    const { format } = req.query
+    if (!format || format === 'full') {
+      const quiz = await this.quizService.getFullQuiz(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      }
+      const resultIds = await this.quizService.getResultIdsForQuiz(quiz.id)
+      return res.json(toQuizResponseV2(quiz, resultIds))
+    } else {
+      const quiz = await this.quizService.getQuizListing(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      } else {
+        return res.json(withIdV2(quiz))
+      }
+    }
+  }
+
+  /**
+   * Returns a quiz's data as a listing or full format only if the request user
+   * owns the quiz.
+   */
+  getQuiz = async (
+    req: Request<QuizParams>,
+    res: Response<QuizResponse | QuizListingResponse>
+  ) => {
+    const { id: userId } = req.user!
+    const { id: quizId } = req.params
+    const { format } = req.query
+    if (!format || format === 'full') {
+      const quiz = await this.quizService.getFullQuiz(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      } else {
+        return res.json(quiz)
+      }
+    } else {
+      const quiz = await this.quizService.getQuizListing(quizId, userId)
+      if (quiz == null) {
+        return res.status(404).end()
+      } else {
+        return res.json(quiz)
+      }
+    }
+  }
+
+  /**
+   * v2 only: returns a quiz as a form for a user to answer, with its id as `_id`.
+   */
+  getQuizFormV2 = async (
+    req: Request<QuizParams>,
+    res: Response<QuizFormResponseV2>
+  ) => {
+    const { id: userId } = req.user!
+    const { id: quizId } = req.params
+    const form = await this.quizService.getQuizForm(quizId, userId)
+    if (form == null) {
+      return res.status(404).end()
+    }
+    return res.json(withIdV2(form))
+  }
+
+  /**
+   * Returns a quiz as a form for a user to answer.
+   */
+  getQuizForm = async (
+    req: Request<QuizParams>,
+    res: Response<QuizFormResponse>
+  ) => {
+    const { id: userId } = req.user!
+    const { id: quizId } = req.params
+    const form = await this.quizService.getQuizForm(quizId, userId)
+    if (form == null) {
+      return res.status(404).end()
+    } else {
+      return res.json(form)
+    }
+  }
+
+  /**
+   * Creates a new quiz
+   */
+  createQuiz = async (
+    req: Request<{}, IdResponse, CreateQuizRequest>,
+    res: Response<IdResponse>
+  ) => {
+    const { id: userId } = req.user!
+    const {
+      title,
+      isPublic,
+      questions,
+      allowedUsers,
+      showCorrectAnswers,
+      allowMultipleResponses,
+      publishResults,
+    } = req.body
+    const quizData: CreateQuizRequest = {
+      title,
+      expiration: new Date(req.body.expiration).toISOString(),
+      isPublic,
+      questions,
+      allowedUsers,
+      showCorrectAnswers,
+      allowMultipleResponses,
+      publishResults,
+    }
+    const quizId = await this.quizService.createQuiz(quizData, userId)
+    return res.json({ id: quizId })
+  }
+
+  /**
+   * Edits an existing quiz
+   */
+  editQuiz = async (
+    req: Request<QuizParams, unknown, EditQuizRequest>,
+    res: Response
+  ) => {
+    const { user } = req
+    const {
+      title,
+      isPublic,
+      publishResults,
+      expiration,
+      questions,
+      allowedUsers,
+    } = req.body
+    const { id: quizId } = req.params
+
+    const edits: EditQuizRequest = {
+      title,
+      expiration,
+      isPublic,
+      publishResults,
+      questions,
+      allowedUsers,
+    }
+    const errors = await this.quizService.updateQuiz(quizId, user!.id, edits)
+    if (errors.length === 0) {
+      return res.status(204).end()
+    } else {
+      return res.status(409).json({ errors })
+    }
+  }
+
+  /**
+   * Deletes a quiz
+   */
+  deleteQuiz = async (req: Request<QuizParams>, res: Response) => {
+    const { user } = req
+    const { id: quizId } = req.params
+
+    await this.quizService.deleteQuiz(quizId, user!.id)
+    return res.status(204).end()
+  }
+}

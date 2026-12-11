@@ -6,7 +6,7 @@ import mongo from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
 
-import User from 'models/user'
+import User from 'persistence/users/user-model'
 
 import {
   teacherA,
@@ -16,8 +16,8 @@ import {
   studentB,
   teacherAQuizzes,
 } from '../data'
-import Quiz from 'models/quiz'
-import Result from 'models/result'
+import Quiz from 'persistence/quizzes/quiz-model'
+import Result from 'persistence/results/result-model'
 
 describe('/api/v3/users', () => {
   let dbClient: mongo.MongoClient

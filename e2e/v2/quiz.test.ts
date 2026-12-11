@@ -4,11 +4,11 @@ import express from 'express'
 import mongo, { ObjectId } from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
-import Quiz from 'models/quiz'
+import Quiz from 'persistence/quizzes/quiz-model'
 
 import moment from 'moment'
-import { MultipleChoiceQuestion } from 'models/questiontypes'
-import { ValidationError } from 'services/errors'
+import { MultipleChoiceQuestion } from 'domain/quizzes/questiontypes'
+import { ValidationError } from 'application/common/errors'
 import {
   teacherA,
   studentB,

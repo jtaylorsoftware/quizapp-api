@@ -3,10 +3,10 @@ import helmet from 'helmet'
 import cors from 'cors'
 import path from 'path'
 
-import { formatErrorResponse } from 'errors/response'
-import errorHandler from 'middleware/error-handler'
-import { OpenApiConfig, serveOpenApi } from 'openapi'
-import apiRouter, { Controllers } from 'routes'
+import { formatErrorResponse } from 'api/common/error-response'
+import errorHandler from 'api/middleware/error-handler'
+import { OpenApiConfig, serveOpenApi } from './openapi'
+import apiRouter, { Controllers } from 'api/api-router'
 
 export const APP_NAME = 'QuizApp'
 

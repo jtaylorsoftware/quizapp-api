@@ -1,10 +1,10 @@
 import { ObjectId } from 'mongodb'
-import Quiz from 'domain/quiz'
-import Result from 'domain/result'
-import User from 'domain/user'
-import { IdType } from 'domain/id'
-import Saved from 'domain/saved'
-import { MultipleChoiceQuestion } from 'models/questiontypes'
+import Quiz from 'domain/quizzes/quiz'
+import Result from 'domain/results/result'
+import User from 'domain/users/user'
+import { IdType } from 'domain/common/entity-id'
+import Saved from 'domain/common/saved'
+import { MultipleChoiceQuestion } from 'domain/quizzes/questiontypes'
 
 /**
  * Creates a new unique id. It is a valid ObjectId hex string, so it is

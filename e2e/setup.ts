@@ -1,6 +1,6 @@
-import Quiz from 'models/quiz'
-import Result from 'models/result'
-import User from 'models/user'
+import Quiz from 'persistence/quizzes/quiz-model'
+import Result from 'persistence/results/result-model'
+import User from 'persistence/users/user-model'
 import { MongoClient } from 'mongodb'
 
 require('dotenv').config()

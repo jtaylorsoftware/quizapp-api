@@ -1,4 +1,4 @@
-import { Payload } from 'middleware/auth'
+import { Payload } from 'api/middleware/auth'
 
 declare global {
   namespace Express {

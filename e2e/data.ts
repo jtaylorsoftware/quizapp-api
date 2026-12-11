@@ -1,10 +1,10 @@
-import Quiz from 'models/quiz'
-import Result from 'models/result'
-import User from 'models/user'
+import Quiz from 'persistence/quizzes/quiz-model'
+import Result from 'persistence/results/result-model'
+import User from 'persistence/users/user-model'
 import moment from 'moment'
 import { OptionalId, ObjectId, Collection, Db } from 'mongodb'
 import bcrypt from 'bcryptjs'
-import { RegisterUserRequest } from 'dto/user'
+import { RegisterUserRequest } from 'application/users/dto/user'
 
 export const teacherA: RegisterUserRequest = {
   username: 'teacherA',

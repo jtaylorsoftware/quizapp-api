@@ -5,12 +5,12 @@ if (process.env.NODE_ENV !== 'production') {
 import bcrypt from 'bcryptjs'
 import { ObjectId } from 'mongodb'
 
-import { Database, openDatabase } from 'database/db'
-import { Question } from 'models/questiontypes'
-import { GradedAnswer } from 'models/answertypes'
-import Quiz from 'models/quiz'
-import Result from 'models/result'
-import User, { UserRole } from 'models/user'
+import { Database, openDatabase } from 'persistence/db'
+import { Question } from 'domain/quizzes/questiontypes'
+import { GradedAnswer } from 'domain/results/answertypes'
+import Quiz from 'persistence/quizzes/quiz-model'
+import Result from 'persistence/results/result-model'
+import User, { UserRole } from 'persistence/users/user-model'
 
 /** Password shared by every seeded user. */
 export const SEED_PASSWORD = 'password'

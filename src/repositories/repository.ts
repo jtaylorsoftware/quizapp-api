@@ -1,10 +1,11 @@
 import { Collection, Filter, ObjectId, OptionalUnlessRequiredId } from 'mongodb'
-import { IdType } from 'domain/id'
-import Saved from 'domain/saved'
-import Model from 'models/model'
-import IMapper from './mappers/mapper'
-import { toObjectId } from './objectid'
-import { findPage, Page, PageOptions } from './paging'
+import { IdType } from 'domain/common/entity-id'
+import Saved from 'domain/common/saved'
+import Model from 'persistence/common/model'
+import IMapper from 'persistence/common/mapper'
+import { toObjectId } from 'persistence/common/objectid'
+import { Page, PageOptions } from 'application/common/paging'
+import { findPage } from 'persistence/common/paging'
 
 /**
  * Stores and finds a generic domain object by id. Saving gives each its `id` and `date`, so the

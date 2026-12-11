@@ -1,20 +1,20 @@
 import { Express } from 'express'
 import { MongoClient } from 'mongodb'
 
-import createApp, { APP_NAME } from 'app'
-import { openDatabase } from 'database/db'
+import createApp, { APP_NAME } from './app'
+import { openDatabase } from 'persistence/db'
 
-import QuizController from 'controllers/quiz'
-import ResultController from 'controllers/result'
-import UserController from 'controllers/user'
+import QuizController from 'api/quizzes/quiz-controller'
+import ResultController from 'api/results/result-controller'
+import UserController from 'api/users/user-controller'
 
-import QuizRepository from 'repositories/quiz'
-import ResultRepository from 'repositories/result'
-import UserRepository from 'repositories/user'
+import QuizRepository from 'persistence/quizzes/quiz'
+import ResultRepository from 'persistence/results/result'
+import UserRepository from 'persistence/users/user-repository'
 
-import QuizService from 'services/quiz'
-import ResultService from 'services/result'
-import UserService from 'services/user'
+import QuizService from 'application/quizzes/quiz-service'
+import ResultService from 'application/results/result-service'
+import UserService from 'application/users/user-service'
 
 export interface BootstrapResult {
   app: Express

@@ -1,7 +1,7 @@
-import { IQuizRepository } from 'repositories/quiz'
-import { IResultRepository } from 'repositories/result'
-import { IUserRepository } from 'repositories/user'
-import { Page } from 'repositories/paging'
+import { IQuizRepository } from 'persistence/quizzes/quiz'
+import { IResultRepository } from 'persistence/results/result'
+import { IUserRepository } from 'persistence/users/user-repository'
+import { Page } from 'application/common/paging'
 
 export type QuizRepoMock = jest.Mocked<IQuizRepository>
 export type ResultRepoMock = jest.Mocked<IResultRepository>

@@ -5,10 +5,10 @@ import mongo from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
 
-import User from 'models/user'
-import Quiz from 'models/quiz'
+import User from 'persistence/users/user-model'
+import Quiz from 'persistence/quizzes/quiz-model'
 
-import { ValidationError } from 'services/errors'
+import { ValidationError } from 'application/common/errors'
 import {
   teacherA,
   studentB,
