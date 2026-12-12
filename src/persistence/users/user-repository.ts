@@ -3,31 +3,37 @@ import User from 'domain/users/user'
 import UserModel from './user-model'
 import { IdType } from 'domain/common/entity-id'
 import Saved from 'domain/common/saved'
-import Repository from 'repositories/repository'
 import { IUserRepository } from 'domain/users/user-repository'
 import UserMapper from './user-mapper'
-import { toObjectIds } from 'persistence/common/objectid'
+import { toObjectId, toObjectIds } from 'persistence/common/objectid'
 
-export default class UserRepository
-  extends Repository<User, UserModel>
-  implements IUserRepository
-{
-  constructor(collection: Collection<UserModel>) {
-    super(collection, new UserMapper())
+export default class UserRepository implements IUserRepository {
+  private readonly mapper = new UserMapper()
+
+  constructor(private readonly collection: Collection<UserModel>) {}
+
+  async insert(data: User): Promise<Saved<User>> {
+    const doc = this.mapper.toEntity(data)
+    const { insertedId } = await this.collection.insertOne(doc)
+    return this.mapper.fromEntity({ ...doc, _id: insertedId })
   }
 
-  async getUsernames(ids: readonly IdType[]): Promise<string[]> {
-    const objectIds = toObjectIds(ids)
-    return await this.collection
-      .find({ _id: { $in: objectIds } })
-      .map((user) => user.username)
+  async findById(id: IdType): Promise<Saved<User> | null> {
+    const doc = await this.collection.findOne({ _id: toObjectId(id) })
+    return doc == null ? null : this.mapper.fromEntity(doc)
+  }
+
+  async findByIds(ids: readonly IdType[]): Promise<Saved<User>[]> {
+    return this.collection
+      .find({ _id: { $in: toObjectIds(ids) } })
+      .map((doc) => this.mapper.fromEntity(doc))
       .toArray()
   }
 
-  async getUserIds(usernames: string[]): Promise<IdType[]> {
-    return await this.collection
-      .find({ username: { $in: usernames } })
-      .map((user) => user._id.toHexString())
+  async findByUsernames(usernames: readonly string[]): Promise<Saved<User>[]> {
+    return this.collection
+      .find({ username: { $in: [...usernames] } })
+      .map((doc) => this.mapper.fromEntity(doc))
       .toArray()
   }
 
@@ -42,10 +48,20 @@ export default class UserRepository
   }
 
   async updateEmail(user: IdType, email: string): Promise<void> {
-    await this.update(user, { email })
+    await this.collection.updateOne(
+      { _id: toObjectId(user) },
+      { $set: this.mapper.toUpdate({ email }) }
+    )
   }
 
   async updatePassword(user: IdType, password: string): Promise<void> {
-    await this.update(user, { password })
+    await this.collection.updateOne(
+      { _id: toObjectId(user) },
+      { $set: this.mapper.toUpdate({ password }) }
+    )
+  }
+
+  async delete(id: IdType): Promise<void> {
+    await this.collection.deleteOne({ _id: toObjectId(id) })
   }
 }

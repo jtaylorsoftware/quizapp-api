@@ -13,6 +13,7 @@ import ResultRepository from 'persistence/results/result-repository'
 import UserRepository from 'persistence/users/user-repository'
 import QuizQueryService from 'persistence/quizzes/quiz-query-service'
 import ResultQueryService from 'persistence/results/result-query-service'
+import UserQueryService from 'persistence/users/user-query-service'
 
 import QuizService from 'application/quizzes/quiz-service'
 import ResultService from 'application/results/result-service'
@@ -38,6 +39,7 @@ export default async function bootstrap(): Promise<BootstrapResult> {
   const { quizzes, results, users } = database
   const quizQueries = new QuizQueryService(quizzes, results, users)
   const resultQueries = new ResultQueryService(results, quizzes, users)
+  const userQueries = new UserQueryService(users, quizzes, results)
 
   const quizService = new QuizService(
     quizRepo,
@@ -51,7 +53,12 @@ export default async function bootstrap(): Promise<BootstrapResult> {
   const app = createApp({
     quiz: new QuizController(quizService, quizQueries),
     result: new ResultController(resultService, resultQueries),
-    user: new UserController(userService, quizQueries, resultQueries),
+    user: new UserController(
+      userService,
+      quizQueries,
+      resultQueries,
+      userQueries
+    ),
   })
 
   return { app, client: database.client, config: { name: APP_NAME } }

@@ -87,26 +87,6 @@ describe('ResultRepository', () => {
     )
   })
 
-  it('finds result ids by user id, oldest first, and throws for invalid user id', async () => {
-    const user = new ObjectId()
-    const owner = new ObjectId()
-    const byUser = [
-      createResult(user, new ObjectId(), owner),
-      createResult(user, new ObjectId(), owner),
-    ]
-    await results.insertMany([
-      ...byUser,
-      createResult(new ObjectId(), new ObjectId(), owner),
-    ])
-
-    const ids = await repository.findIdsByUserId(user.toHexString())
-    expect(ids).toEqual(byUser.map((result) => result._id!.toString()))
-
-    await expect(repository.findIdsByUserId('bad-id')).rejects.toBeInstanceOf(
-      InvalidIdError
-    )
-  })
-
   it('deletes results by user id', async () => {
     const user = new ObjectId()
     const owner = new ObjectId()

@@ -31,6 +31,7 @@ import {
 import UserService from 'application/users/user-service'
 import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { IResultQueryService } from 'application/results/result-query-service'
+import { IUserQueryService } from 'application/users/user-query-service'
 import { Page } from 'domain/common/paging'
 
 type UserParams = {
@@ -41,7 +42,8 @@ export default class UserController {
   constructor(
     private userService: UserService,
     private quizQueries: IQuizQueryService,
-    private resultQueries: IResultQueryService
+    private resultQueries: IResultQueryService,
+    private userQueries: IUserQueryService
   ) {}
 
   /**
@@ -53,13 +55,13 @@ export default class UserController {
     res: Response<UserProfileResponseV2>
   ) => {
     const { id: userId } = req.user!
-    const user = await this.userService.getUserById(userId)
+    const user = await this.userQueries.findProfileById(userId)
     if (!user) {
       return res.status(401).end()
     }
     const [quizIds, resultIds] = await Promise.all([
-      this.userService.getUserQuizIds(userId),
-      this.userService.getUserResultIds(userId),
+      this.userQueries.findQuizIds(userId),
+      this.userQueries.findResultIds(userId),
     ])
     return res.json(toUserProfileResponseV2(user, quizIds, resultIds))
   }
@@ -68,7 +70,7 @@ export default class UserController {
    * Returns an authenticated user's info without sensitive info.
    */
   getUserData = async (req: Request, res: Response<UserProfileResponse>) => {
-    const user = await this.userService.getUserById(req.user!.id)
+    const user = await this.userQueries.findProfileById(req.user!.id)
     if (!user) {
       return res.status(401).end()
     }
@@ -208,11 +210,11 @@ export default class UserController {
     req: Request<UserParams>,
     res: Response<PublicUserResponseV2>
   ) => {
-    const userData = await this.userService.getPublicUserById(req.params.id)
+    const userData = await this.userQueries.findPublicById(req.params.id)
     if (userData == null) {
       return res.status(404).end()
     }
-    const quizIds = await this.userService.getUserQuizIds(req.params.id)
+    const quizIds = await this.userQueries.findQuizIds(req.params.id)
     return res.json(toPublicUserResponseV2(userData, quizIds))
   }
 
@@ -224,7 +226,7 @@ export default class UserController {
     req: Request<UserParams>,
     res: Response<PublicUserResponse>
   ) => {
-    const userData = await this.userService.getPublicUserById(req.params.id)
+    const userData = await this.userQueries.findPublicById(req.params.id)
     if (userData == null) {
       return res.status(404).end()
     }

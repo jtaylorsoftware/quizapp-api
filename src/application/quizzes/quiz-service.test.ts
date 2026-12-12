@@ -102,10 +102,11 @@ describe('QuizService', () => {
       name: 'ServiceInvariantError',
     })
 
+    const alice = createUser({ username: 'alice' })
     userRepo.findById.mockResolvedValueOnce(
       createUser({ id: ownerId, username: 'owner' })
     )
-    userRepo.getUserIds.mockResolvedValueOnce([createId()])
+    userRepo.findByUsernames.mockResolvedValueOnce([alice])
 
     const quiz = createQuiz({ user: ownerId })
     quizRepo.insert.mockResolvedValueOnce(quiz)
@@ -113,6 +114,10 @@ describe('QuizService', () => {
     const createdId = await service.createQuiz(upload, ownerId)
 
     expect(createdId).toEqual(quiz.id)
+    expect(userRepo.findByUsernames).toHaveBeenCalledWith(['alice'])
+    expect(quizRepo.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ user: ownerId, allowedUsers: [alice.id] })
+    )
   })
 
   it('returns validation errors for invalid updates and merges allowed users on success', async () => {
@@ -162,6 +167,7 @@ describe('QuizService', () => {
       },
     ])
 
+    const existingUser = createUser({ username: 'existing-user' })
     quizRepo.findById.mockResolvedValueOnce(original)
     resultRepo.findByQuizId.mockResolvedValueOnce([
       createResult({
@@ -170,10 +176,10 @@ describe('QuizService', () => {
         quizOwner: ownerId,
       }),
     ])
-    userRepo.findById.mockResolvedValueOnce(
-      createUser({ id: responderId, username: 'responder' })
-    )
-    userRepo.getUserIds.mockResolvedValueOnce([createId()])
+    userRepo.findByUsernames.mockResolvedValueOnce([existingUser])
+    userRepo.findByIds.mockResolvedValueOnce([
+      createUser({ id: responderId, username: 'responder' }),
+    ])
 
     const validEdits = createUploadData({ allowedUsers: ['existing-user'] })
 
@@ -181,11 +187,10 @@ describe('QuizService', () => {
       service.updateQuiz(quizId, ownerId, validEdits)
     ).resolves.toEqual([])
 
+    expect(userRepo.findByIds).toHaveBeenCalledWith([responderId])
     expect(quizRepo.update).toHaveBeenCalledTimes(1)
     const [, updatedQuiz] = quizRepo.update.mock.calls[0]
-    expect(updatedQuiz.allowedUsers).toEqual(
-      expect.arrayContaining([responderId])
-    )
+    expect(updatedQuiz.allowedUsers).toEqual([existingUser.id, responderId])
   })
 
   it('deletes quiz and cleans related results with ownership enforcement', async () => {

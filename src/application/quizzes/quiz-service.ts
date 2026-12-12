@@ -88,7 +88,7 @@ export default class QuizService {
       allowMultipleResponses,
       publishResults,
     } = quizData
-    const allowedUserIds = await this.userRepo.getUserIds(allowedUsers ?? [])
+    const allowed = await this.userRepo.findByUsernames(allowedUsers ?? [])
 
     const quiz = await this.quizRepo.insert({
       user: user.id,
@@ -96,7 +96,7 @@ export default class QuizService {
       expiration,
       isPublic,
       questions: questions.map(toQuestion),
-      allowedUsers: allowedUserIds,
+      allowedUsers: allowed.map((allowedUser) => allowedUser.id),
       showCorrectAnswers: showCorrectAnswers ?? true,
       allowMultipleResponses: allowMultipleResponses ?? false,
       publishResults: publishResults ?? false,
@@ -140,19 +140,16 @@ export default class QuizService {
       return validationErrors
     }
 
-    const allowedUsers = new Set(
-      await this.userRepo.getUserIds(edits.allowedUsers || [])
-    )
-
-    // Merge user IDs from existing results with the edit's IDs so
-    // the edit cannot remove users that have already taken quiz.
+    // Merge the users who already took the quiz with the edit's users so the
+    // edit cannot remove them.
     const resultsForQuiz = await this.resultsRepo.findByQuizId(quizId)
-    for (const result of resultsForQuiz) {
-      const user = await this.userRepo.findById(result.user)
-      if (user != null) {
-        allowedUsers.add(user.id)
-      }
-    }
+    const [allowed, responders] = await Promise.all([
+      this.userRepo.findByUsernames(edits.allowedUsers ?? []),
+      this.userRepo.findByIds(resultsForQuiz.map((result) => result.user)),
+    ])
+    const allowedUsers = new Set(
+      [...allowed, ...responders].map((user) => user.id)
+    )
 
     await this.quizRepo.update(quizId, {
       title: edits.title,

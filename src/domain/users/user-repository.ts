@@ -4,22 +4,18 @@ import Saved from 'domain/common/saved'
 import IRepository from 'domain/common/repository'
 
 /**
- * Abstraction layer for user data access.
+ * Stores users for domain operations.
  */
 export interface IUserRepository extends IRepository<User> {
   /**
-   * Returns an array of usernames with the given ids
-   * @param ids
-   * @returns Usernames corresponding to the given ids
+   * Finds the users with the given ids. Ids with no user are skipped.
    */
-  getUsernames(ids: readonly IdType[]): Promise<string[]>
+  findByIds(ids: readonly IdType[]): Promise<Saved<User>[]>
 
   /**
-   * Returns an array of ids from usernames
-   * @param usernames
-   * @returns ids of users with related usernames
+   * Finds the users with the given usernames. Usernames with no user are skipped.
    */
-  getUserIds(usernames: string[]): Promise<IdType[]>
+  findByUsernames(usernames: readonly string[]): Promise<Saved<User>[]>
 
   /**
    * Finds a single user by email

@@ -42,14 +42,6 @@ export default class ResultRepository implements IResultRepository {
       .toArray()
   }
 
-  async findIdsByUserId(user: IdType): Promise<IdType[]> {
-    return this.collection
-      .find({ user: toObjectId(user) }, { projection: { _id: 1 } })
-      .sort({ _id: 1 })
-      .map((result) => result._id.toHexString())
-      .toArray()
-  }
-
   async delete(id: IdType): Promise<void> {
     await this.collection.deleteOne({ _id: toObjectId(id) })
   }

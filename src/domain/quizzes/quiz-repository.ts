@@ -16,14 +16,6 @@ export interface IQuizRepository extends IRepository<Quiz> {
   findByUserId(user: IdType): Promise<Saved<Quiz>[]>
 
   /**
-   * Gets the ids of all quizzes created by the user with `id` equal to `user`,
-   * oldest first.
-   *
-   * @param user id of the user to search by
-   */
-  findIdsByUserId(user: IdType): Promise<IdType[]>
-
-  /**
    * Deletes all quizzes created by the user with `id` equal to `user`.
    *
    * @param user id of the user to search by - quizzes with a `user` field

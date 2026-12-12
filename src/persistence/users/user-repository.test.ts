@@ -1,4 +1,4 @@
-import { Collection } from 'mongodb'
+import { Collection, ObjectId } from 'mongodb'
 import User from './user-model'
 import UserRepository from './user-repository'
 import { InvalidIdError } from 'domain/common/errors'
@@ -27,29 +27,43 @@ describe('UserRepository', () => {
     repository = new UserRepository(users)
   })
 
-  it('looks up usernames and user ids', async () => {
+  it('finds users by ids, skipping missing ones, and throws for invalid ids', async () => {
     const user1 = new User('dana', 'dana@example.com', 'pw', 'student')
     const user2 = new User('eric', 'eric@example.com', 'pw', 'teacher')
     const insertManyResult = await users.insertMany([user1, user2])
-    const ids = Object.values(insertManyResult.insertedIds)
+    const ids = Object.values(insertManyResult.insertedIds).map((id) =>
+      id.toHexString()
+    )
 
     await expect(
-      repository.getUsernames([
-        ids[0].toHexString(),
-        ids[1].toHexString(),
-        'bad-id',
-      ])
+      repository.findByIds([...ids, 'bad-id'])
     ).rejects.toBeInstanceOf(InvalidIdError)
 
-    const usernames = await repository.getUsernames([
-      ids[0].toHexString(),
-      ids[1].toHexString(),
+    const found = await repository.findByIds([
+      ...ids,
+      new ObjectId().toHexString(),
     ])
-    expect(usernames.sort()).toEqual(['dana', 'eric'])
+    expect(found.map((user) => user.username).sort()).toEqual(['dana', 'eric'])
+    expect(found.find((user) => user.username === 'eric')).toMatchObject({
+      id: ids[1],
+      email: 'eric@example.com',
+      role: 'teacher',
+    })
+  })
 
-    const foundIds = await repository.getUserIds(['eric'])
-    expect(foundIds).toHaveLength(1)
-    expect(foundIds[0]).toEqual(ids[1].toHexString())
+  it('finds users by usernames, skipping missing ones', async () => {
+    const user1 = new User('dana', 'dana@example.com', 'pw', 'student')
+    const user2 = new User('eric', 'eric@example.com', 'pw', 'teacher')
+    const { insertedIds } = await users.insertMany([user1, user2])
+
+    const found = await repository.findByUsernames(['eric', 'nobody'])
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({
+      id: insertedIds[1].toHexString(),
+      username: 'eric',
+    })
+
+    await expect(repository.findByUsernames([])).resolves.toEqual([])
   })
 
   it('finds users by email and username', async () => {

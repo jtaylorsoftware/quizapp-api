@@ -31,14 +31,6 @@ export default class QuizRepository implements IQuizRepository {
       .toArray()
   }
 
-  async findIdsByUserId(user: IdType): Promise<IdType[]> {
-    return this.collection
-      .find({ user: toObjectId(user) }, { projection: { _id: 1 } })
-      .sort({ _id: 1 })
-      .map((quiz) => quiz._id.toHexString())
-      .toArray()
-  }
-
   async update(id: IdType, data: Partial<Quiz>): Promise<void> {
     await this.collection.updateOne(
       { _id: toObjectId(id) },

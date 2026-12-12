@@ -1,13 +1,7 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { IUserRepository } from 'domain/users/user-repository'
-import {
-  PublicUserResponse,
-  RegisterUserRequest,
-  toPublicUserResponse,
-  toUserProfileResponse,
-  UserProfileResponse,
-} from 'application/users/dto/user'
+import { RegisterUserRequest } from 'application/users/dto/user'
 import { NotFoundError, ValidationError } from 'application/common/errors'
 import { IQuizRepository } from 'domain/quizzes/quiz-repository'
 import { IResultRepository } from 'domain/results/result-repository'
@@ -24,50 +18,6 @@ export default class UserService {
     private quizRepo: IQuizRepository,
     private resultRepo: IResultRepository
   ) {}
-
-  /**
-   * Gets a user's data from their id
-   */
-  async getUserById(userId: string): Promise<UserProfileResponse | null> {
-    const user = await this.userRepo.findById(userId)
-    return user ? toUserProfileResponse(user) : null
-  }
-
-  /**
-   * Gets a {@link PublicUserResponse user's public data}.
-   */
-  async getPublicUserById(userId: string): Promise<PublicUserResponse | null> {
-    const user = await this.userRepo.findById(userId)
-    return user ? toPublicUserResponse(user) : null
-  }
-
-  /**
-   * Gets the ids of all quizzes the user created, oldest first.
-   */
-  async getUserQuizIds(userId: string): Promise<string[]> {
-    return this.quizRepo.findIdsByUserId(userId)
-  }
-
-  /**
-   * Gets the ids of all results the user submitted, oldest first.
-   */
-  async getUserResultIds(userId: string): Promise<string[]> {
-    return this.resultRepo.findIdsByUserId(userId)
-  }
-
-  /**
-   * Returns a list of usernames with matching user ids
-   */
-  async getUsernamesFromIds(userIds: string[]): Promise<string[]> {
-    return await this.userRepo.getUsernames(userIds)
-  }
-
-  /**
-   * Returns a list of user ids with matching usernames
-   */
-  async getIdsFromUsernames(usernames: string[]): Promise<string[]> {
-    return await this.userRepo.getUserIds(usernames)
-  }
 
   /**
    * Authorizes a user, ensuring they exist and present valid credentials.

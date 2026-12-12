@@ -24,14 +24,6 @@ export interface IResultRepository extends IRepository<Result> {
   findByQuizId(quizId: IdType): Promise<Saved<Result>[]>
 
   /**
-   * Gets the ids of all quiz results for the user with `id` equal to `user`,
-   * oldest first.
-   *
-   * @param user id of the user to search by
-   */
-  findIdsByUserId(user: IdType): Promise<IdType[]>
-
-  /**
    * Deletes all quiz results for the user with `id` equal to `user`.
    *
    * @param user id of the user to search by - results with a `user` field
