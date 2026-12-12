@@ -231,10 +231,10 @@ describe('UserService', () => {
       ],
     ])
 
-    const insertedId = createId()
+    const inserted = createUser({ username: 'new-user', role: 'student' })
     userRepo.findByEmail.mockResolvedValueOnce(null)
     userRepo.findByUsername.mockResolvedValueOnce(null)
-    userRepo.insert.mockResolvedValueOnce(insertedId)
+    userRepo.insert.mockResolvedValueOnce(inserted)
 
     const [token, errors] = await service.registerUser({
       email: 'new@example.com',
@@ -255,7 +255,7 @@ describe('UserService', () => {
       role: string
     }
     expect(payload).toMatchObject({
-      id: insertedId,
+      id: inserted.id,
       name: 'new-user',
       role: 'student',
     })

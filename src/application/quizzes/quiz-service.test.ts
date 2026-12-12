@@ -197,12 +197,12 @@ describe('QuizService', () => {
     )
     userRepo.getUserIds.mockResolvedValueOnce([createId()])
 
-    const quizId = createId()
-    quizRepo.insert.mockResolvedValueOnce(quizId)
+    const quiz = createQuiz({ user: ownerId })
+    quizRepo.insert.mockResolvedValueOnce(quiz)
 
     const createdId = await service.createQuiz(upload, ownerId)
 
-    expect(createdId).toEqual(quizId)
+    expect(createdId).toEqual(quiz.id)
   })
 
   it('returns validation errors for invalid updates and merges allowed users on success', async () => {

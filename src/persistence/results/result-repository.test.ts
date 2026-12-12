@@ -261,7 +261,7 @@ describe('ResultRepository', () => {
     )
   })
 
-  it('inserts a result and finds it by id with string ids and no _id', async () => {
+  it('inserts a result, returning it saved, and finds it by id with string ids and no _id', async () => {
     const user = new ObjectId().toHexString()
     const quiz = new ObjectId().toHexString()
     const quizOwner = new ObjectId().toHexString()
@@ -271,13 +271,14 @@ describe('ResultRepository', () => {
       new ObjectId()
     )
 
-    const id = await repository.insert({
+    const inserted = await repository.insert({
       user,
       quiz,
       quizOwner,
       answers,
       score: 1,
     })
+    const { id } = inserted
 
     const stored = await results.findOne({ _id: new ObjectId(id) })
     expect(stored?.quiz).toEqual(new ObjectId(quiz))
@@ -292,5 +293,6 @@ describe('ResultRepository', () => {
       answers,
       score: 1,
     })
+    expect(inserted).toEqual(found)
   })
 })

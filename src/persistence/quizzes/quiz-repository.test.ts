@@ -162,12 +162,12 @@ describe('QuizRepository', () => {
     expect(remaining).toEqual(1)
   })
 
-  it('inserts a quiz and finds it by id with string ids and no _id', async () => {
+  it('inserts a quiz, returning it saved, and finds it by id with string ids and no _id', async () => {
     const ownerId = new ObjectId().toHexString()
     const allowedId = new ObjectId().toHexString()
     const { questions, expiration } = createQuiz(new ObjectId())
 
-    const id = await repository.insert({
+    const inserted = await repository.insert({
       user: ownerId,
       title: 'Inserted Quiz',
       expiration,
@@ -178,6 +178,7 @@ describe('QuizRepository', () => {
       allowMultipleResponses: false,
       publishResults: true,
     })
+    const { id } = inserted
 
     const stored = await quizzes.findOne({ _id: new ObjectId(id) })
     expect(stored?.user).toEqual(new ObjectId(ownerId))
@@ -193,6 +194,7 @@ describe('QuizRepository', () => {
       allowedUsers: [allowedId],
       publishResults: true,
     })
+    expect(inserted).toEqual(found)
   })
 
   it('updates the given fields, storing user ids as ObjectIds', async () => {

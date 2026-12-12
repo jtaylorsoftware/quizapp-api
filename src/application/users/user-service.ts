@@ -193,7 +193,7 @@ export default class UserService {
       const salt = await bcrypt.genSalt(10)
       const hashedPassword = await bcrypt.hash(password, salt)
 
-      const userId = await this.userRepo.insert({
+      const user = await this.userRepo.insert({
         username,
         email,
         password: hashedPassword,
@@ -202,7 +202,7 @@ export default class UserService {
 
       // The JWT will contain the user's id, username, and role.
       const payload: Payload = {
-        id: userId,
+        id: user.id,
         name: username,
         role,
       }

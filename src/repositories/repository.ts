@@ -1,4 +1,4 @@
-import { Collection, Filter, ObjectId, OptionalUnlessRequiredId } from 'mongodb'
+import { Collection, Filter, OptionalUnlessRequiredId, WithId } from 'mongodb'
 import { IdType } from 'domain/common/entity-id'
 import Saved from 'domain/common/saved'
 import Model from 'persistence/common/model'
@@ -20,12 +20,15 @@ export default abstract class Repository<
     protected readonly mapper: IMapper<T, TEntity>
   ) {}
 
-  async insert(data: T): Promise<IdType> {
+  async insert(data: T): Promise<Saved<T>> {
+    const doc = this.mapper.toEntity(data)
     const { insertedId } = await this.collection.insertOne(
-      this.mapper.toEntity(data) as OptionalUnlessRequiredId<TEntity>
+      doc as OptionalUnlessRequiredId<TEntity>
     )
-    const id: ObjectId = insertedId
-    return id.toHexString()
+    return this.mapper.fromEntity({
+      ...doc,
+      _id: insertedId,
+    } as WithId<TEntity>)
   }
 
   async findById(id: IdType): Promise<Saved<T> | null> {

@@ -329,7 +329,9 @@ describe('ResultService', () => {
     })
 
     quizRepo.findById.mockResolvedValue(quiz)
-    resultRepo.insert.mockResolvedValue(newResultId)
+    resultRepo.insert.mockResolvedValue(
+      createResult({ id: newResultId, user: userId, quiz: quizId })
+    )
 
     const answers: Answer[] = [{ type: 'MultipleChoice', choice: 0 }]
 

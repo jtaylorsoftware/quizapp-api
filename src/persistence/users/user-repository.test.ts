@@ -97,13 +97,14 @@ describe('UserRepository', () => {
     expect(stored?.password).toEqual('old')
   })
 
-  it('inserts a user and finds it by id, email and username without _id', async () => {
-    const id = await repository.insert({
+  it('inserts a user, returning it saved, and finds it by id, email and username without _id', async () => {
+    const inserted = await repository.insert({
       username: 'ivan',
       email: 'ivan@example.com',
       password: 'hashed',
       role: 'teacher',
     })
+    const { id } = inserted
     const expected = {
       id,
       username: 'ivan',
@@ -115,6 +116,7 @@ describe('UserRepository', () => {
     const byId = await repository.findById(id)
     expect(byId).toMatchObject(expected)
     expect(byId).not.toHaveProperty('_id')
+    expect(inserted).toEqual(byId)
     await expect(repository.findByEmail('ivan@example.com')).resolves.toEqual(
       byId
     )

@@ -518,7 +518,7 @@ export default class ResultService {
     // Check if there were errors encountered during grading
     // and return them instead of saving the result if so
     if (errors.length === 0) {
-      const resultId = await this.resultRepo.insert({
+      const result = await this.resultRepo.insert({
         user: userId,
         quiz: quiz.id,
         quizOwner: quiz.user,
@@ -526,7 +526,7 @@ export default class ResultService {
         score,
       })
 
-      return [resultId, []]
+      return [result.id, []]
     } else {
       return [null, errors]
     }

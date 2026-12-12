@@ -8,9 +8,9 @@ import Saved from 'domain/common/saved'
 export default interface IRepository<T> {
   /**
    * Saves a new `T`. Any `id` or `date` it has is ignored.
-   * @returns Id given to it
+   * @returns The saved `T`, with the `id` and `date` saving gave it
    */
-  insert(data: T): Promise<IdType>
+  insert(data: T): Promise<Saved<T>>
 
   /**
    * Finds one by id.

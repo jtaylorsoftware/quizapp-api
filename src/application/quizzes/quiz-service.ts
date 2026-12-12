@@ -212,7 +212,7 @@ export default class QuizService {
     } = quizData
     const allowedUserIds = await this.userRepo.getUserIds(allowedUsers ?? [])
 
-    return this.quizRepo.insert({
+    const quiz = await this.quizRepo.insert({
       user: user.id,
       title,
       expiration,
@@ -223,6 +223,7 @@ export default class QuizService {
       allowMultipleResponses: allowMultipleResponses ?? false,
       publishResults: publishResults ?? false,
     })
+    return quiz.id
   }
 
   /**
