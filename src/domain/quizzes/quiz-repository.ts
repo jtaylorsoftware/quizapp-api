@@ -2,10 +2,9 @@ import Quiz from 'domain/quizzes/quiz'
 import { IdType } from 'domain/common/entity-id'
 import Saved from 'domain/common/saved'
 import IRepository from 'domain/common/repository'
-import { Page, PageOptions } from 'domain/common/paging'
 
 /**
- * Abstraction layer for quiz data access.
+ * Stores quizzes for domain operations.
  */
 export interface IQuizRepository extends IRepository<Quiz> {
   /**
@@ -23,16 +22,6 @@ export interface IQuizRepository extends IRepository<Quiz> {
    * @param user id of the user to search by
    */
   findIdsByUserId(user: IdType): Promise<IdType[]>
-
-  /**
-   * Gets one page of quizzes created by the user with `id` equal to `user`,
-   * newest first.
-   *
-   * @param user id of the user to search by - quizzes with a `user` field
-   * equal to this value will be returned.
-   * @param opts page number and size
-   */
-  findPageByUserId(user: IdType, opts?: PageOptions): Promise<Page<Saved<Quiz>>>
 
   /**
    * Deletes all quizzes created by the user with `id` equal to `user`.

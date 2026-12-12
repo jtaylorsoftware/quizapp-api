@@ -28,9 +28,9 @@ import {
   UserProfileResponse,
   UserProfileResponseV2,
 } from 'application/users/dto/user'
-import QuizService from 'application/quizzes/quiz-service'
 import ResultService from 'application/results/result-service'
 import UserService from 'application/users/user-service'
+import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { Page } from 'domain/common/paging'
 
 type UserParams = {
@@ -39,9 +39,9 @@ type UserParams = {
 
 export default class UserController {
   constructor(
-    private quizService: QuizService,
-    private resultService: ResultService,
-    private userService: UserService
+    private userService: UserService,
+    private quizQueries: IQuizQueryService,
+    private resultService: ResultService
   ) {}
 
   /**
@@ -86,18 +86,15 @@ export default class UserController {
     const { format } = req.query
     const { id: userId } = req.user!
     if (!format || format === 'full') {
-      const quizzes = await this.quizService.listFullQuizzesByUser(userId)
+      const quizzes = await this.quizQueries.findFullByUser(userId)
       const withResultIds = await Promise.all(
         quizzes.map(async (quiz) =>
-          toQuizResponseV2(
-            quiz,
-            await this.quizService.getResultIdsForQuiz(quiz.id)
-          )
+          toQuizResponseV2(quiz, await this.quizQueries.findResultIds(quiz.id))
         )
       )
       return res.json(withResultIds)
     }
-    const listings = await this.quizService.listQuizzesByUserAsListing(userId)
+    const listings = await this.quizQueries.findListingsByUser(userId)
     return res.json(listings.map(withIdV2))
   }
 
@@ -114,9 +111,9 @@ export default class UserController {
     const pageOptions = getPageOptions(req)
     let quizzes: Page<QuizResponse> | Page<QuizListingResponse> // list must be all same type
     if (!format || format === 'full') {
-      quizzes = await this.quizService.getFullQuizzesByUser(userId, pageOptions)
+      quizzes = await this.quizQueries.findFullPageByUser(userId, pageOptions)
     } else {
-      quizzes = await this.quizService.getQuizzesByUserAsListing(
+      quizzes = await this.quizQueries.findListingPageByUser(
         userId,
         pageOptions
       )

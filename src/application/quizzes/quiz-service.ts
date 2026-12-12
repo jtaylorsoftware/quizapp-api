@@ -1,21 +1,15 @@
 import Quiz from 'domain/quizzes/quiz'
-import Saved from 'domain/common/saved'
 import {
   CreateQuizRequest,
   EditQuizRequest,
   QuizFormResponse,
-  QuizListingResponse,
-  QuizResponse,
   toQuestion,
-  toQuizFormResponse,
-  toQuizListingResponse,
-  toQuizResponse,
 } from 'application/quizzes/dto/quiz'
 
 import { IQuizRepository } from 'domain/quizzes/quiz-repository'
 import { IResultRepository } from 'domain/results/result-repository'
 import { IUserRepository } from 'domain/users/user-repository'
-import { Page, PageOptions } from 'domain/common/paging'
+import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 
 import { isValidExpiration } from 'domain/quizzes/quiz'
 import { Question } from 'domain/quizzes/questiontypes'
@@ -27,138 +21,17 @@ import {
 } from 'application/common/errors'
 
 /**
- * Provides access to quizzes in listing and full format, and
- * methods for creating, updating, and deleting quizzes.
+ * Provides quiz forms to the users allowed to answer them, and creates,
+ * updates and deletes quizzes. Reads that need only the request user's id to
+ * check are made by controllers straight from {@link IQuizQueryService}.
  */
 export default class QuizService {
   constructor(
     private quizRepo: IQuizRepository,
     private userRepo: IUserRepository,
-    private resultsRepo: IResultRepository
+    private resultsRepo: IResultRepository,
+    private quizQueries: IQuizQueryService
   ) {}
-
-  /**
-   * Gets one page of {@link Quiz quizzes} created by `userId` as listings format,
-   * newest first.
-   *
-   * @return A page of quizzes created by the user.
-   */
-  async getQuizzesByUserAsListing(
-    userId: string,
-    opts?: PageOptions
-  ): Promise<Page<QuizListingResponse>> {
-    const page = await this.quizRepo.findPageByUserId(userId, opts)
-    const items = await Promise.all(
-      page.items.map(this.convertQuizToListing, this)
-    )
-    return { ...page, items }
-  }
-
-  /**
-   * Gets one page of {@link Quiz quizzes} created by `userId` in full format but
-   * with `allowedUser` ids converted to usernames, newest first.
-   *
-   * @return A page of quizzes created by the user.
-   */
-  async getFullQuizzesByUser(
-    userId: string,
-    opts?: PageOptions
-  ): Promise<Page<QuizResponse>> {
-    const page = await this.quizRepo.findPageByUserId(userId, opts)
-    const items = await Promise.all(
-      page.items.map(this.convertToFullQuiz, this)
-    )
-    return { ...page, items }
-  }
-
-  /**
-   * Gets a single {@link QuizListingResponse} by its `quizId`.
-   *
-   * @throws ServiceError If the user does not own the quiz.
-   *
-   * @return The listing for the Quiz, if it exists and `ownerId` is actually the owner, or
-   * `null` if the Quiz doesn't exist.
-   */
-  async getQuizListing(
-    quizId: string,
-    ownerId: string
-  ): Promise<QuizListingResponse | null> {
-    const quiz = await this.getQuizIfOwner(quizId, ownerId)
-
-    if (quiz == null) {
-      return null
-    }
-
-    return this.convertQuizToListing(quiz)
-  }
-
-  /**
-   * Gets a single {@link QuizResponse} by its `quizId`.
-   *
-   * @throws ServiceError If the user does not own the quiz.
-   *
-   * @return The listing for the Quiz, if it exists and `ownerId` is actually the owner, or
-   * `null` if the Quiz doesn't exist.
-   */
-  async getFullQuiz(
-    quizId: string,
-    ownerId: string
-  ): Promise<QuizResponse | null> {
-    const quiz = await this.getQuizIfOwner(quizId, ownerId)
-    if (quiz == null) {
-      return null
-    }
-
-    return this.convertToFullQuiz(quiz)
-  }
-
-  /**
-   * Gets all {@link Quiz quizzes} created by `userId` as listings format.
-   * Unlike {@link getQuizzesByUserAsListing}, the list isn't paged.
-   *
-   * @return All quizzes created by the user.
-   */
-  async listQuizzesByUserAsListing(
-    userId: string
-  ): Promise<QuizListingResponse[]> {
-    const quizzes = await this.quizRepo.findByUserId(userId)
-    return Promise.all(quizzes.map(this.convertQuizToListing, this))
-  }
-
-  /**
-   * Gets all {@link Quiz quizzes} created by `userId` in full format but with
-   * `allowedUser` ids converted to usernames. Unlike
-   * {@link getFullQuizzesByUser}, the list isn't paged.
-   *
-   * @return All quizzes created by the user.
-   */
-  async listFullQuizzesByUser(userId: string): Promise<QuizResponse[]> {
-    const quizzes = await this.quizRepo.findByUserId(userId)
-    return Promise.all(quizzes.map(this.convertToFullQuiz, this))
-  }
-
-  /**
-   * Gets the ids of all results submitted for a quiz, oldest first. Callers
-   * must check the request user may see the quiz first.
-   */
-  async getResultIdsForQuiz(quizId: string): Promise<string[]> {
-    return this.resultsRepo.findIdsByQuizId(quizId)
-  }
-
-  private async convertToFullQuiz(quiz: Saved<Quiz>): Promise<QuizResponse> {
-    const [allowedUsernames, resultsCount] = await Promise.all([
-      this.userRepo.getUsernames(quiz.allowedUsers),
-      this.resultsRepo.getResultCountForQuiz(quiz.id),
-    ])
-    return toQuizResponse(quiz, resultsCount, allowedUsernames)
-  }
-
-  private async convertQuizToListing(
-    quiz: Saved<Quiz>
-  ): Promise<QuizListingResponse> {
-    const resultsCount = await this.resultsRepo.getResultCountForQuiz(quiz.id)
-    return toQuizListingResponse(quiz, resultsCount)
-  }
 
   /**
    * Gets a {@link QuizFormResponse} by its quiz's `quizId`.
@@ -180,7 +53,12 @@ export default class QuizService {
       throw new PermissionError('You do not have permission to view this quiz')
     }
 
-    return this.convertToForm(quiz)
+    if (quiz.questions.length === 0) {
+      throw new ServiceInvariantError('Quiz has no questions')
+    }
+
+    // The form leaves out correct answers so users can't cheat by inspecting it
+    return this.quizQueries.findFormById(quizId)
   }
 
   /**
@@ -312,25 +190,15 @@ export default class QuizService {
     await this.quizRepo.delete(quizId)
   }
 
-  private async getQuizIfOwner(
-    quizId: string,
-    userId: string
-  ): Promise<Saved<Quiz> | null> {
-    const quiz = await this.quizRepo.findById(quizId)
-    if (quiz == null) {
-      return null
-    }
-    const isQuizOwner = userId === quiz.user
-    if (!isQuizOwner) {
-      throw new PermissionError(
-        'You do not have permission to access this quiz'
-      )
-    }
-
-    return quiz
-  }
-
-  private canUserViewQuiz(userId: string, quiz: Quiz) {
+  /**
+   * Decides whether a user may view a quiz's form. Takes the entity, not a response, because
+   * `allowedUsers` holds ids there, while responses show usernames.
+   *
+   * @param userId The id of the user asking to see the quiz
+   * @param quiz The quiz they asked for
+   * @returns `true` if the quiz is public, `userId` owns it, or `userId` is an allowed user
+   */
+  private canUserViewQuiz(userId: string, quiz: Quiz): boolean {
     return (
       quiz.isPublic ||
       quiz.user === userId ||
@@ -338,36 +206,29 @@ export default class QuizService {
     )
   }
 
-  private static userOwnsQuiz(userId: string, quiz: Quiz) {
-    return quiz.user === userId
-  }
-
   /**
-   * Converts a Quiz to a QuizFormResponse by removing extra data that users shouldn't see,
-   * such as the "correctAnswer" value so that users can't cheat by inspecting the object
-   * or obtain sensitive data.
+   * Decides whether a user owns a quiz, before changing or deleting it. Unlike
+   * {@link ifOwner} it returns a boolean, because those callers throw their own, more specific
+   * {@link PermissionError}.
    *
-   * @throws ServiceError with code 500 if the Quiz is malformed (has zero questions).
+   * @param userId The id of the user asking to change the quiz
+   * @param quiz The quiz they want to change
+   * @returns `true` if `userId` owns the quiz
    */
-  private async convertToForm(quiz: Saved<Quiz>): Promise<QuizFormResponse> {
-    if (quiz.questions.length === 0) {
-      throw new ServiceInvariantError('Quiz has no questions')
-    }
-
-    // Return the quiz creator's username as part of the form because this
-    // data is intended for users rather than the server
-    const [username] = await this.userRepo.getUsernames([quiz.user])
-    if (username == null) {
-      throw new ServiceInvariantError('Quiz owner user could not be found')
-    }
-
-    return toQuizFormResponse(quiz, username)
+  private static userOwnsQuiz(userId: string, quiz: Quiz): boolean {
+    return quiz.user === userId
   }
 
   /**
    * Determines if two questions are compatible with each other.
    * Questions are compatible when they have the same type and any immutable
-   * data (such as number of answers) have not been changed.
+   * data (such as number of answers) have not been changed. Results already submitted were
+   * graded against the original question, so changing these would make their scores wrong.
+   *
+   * @param q1 The question as it is saved
+   * @param q2 The edited question at the same position
+   * @returns `true` if `q2` keeps the type, correct answer and (for multiple choice) the number
+   *   of answers of `q1`
    */
   private static questionsCompatible(q1: Question, q2: Question): Boolean {
     return (
@@ -382,7 +243,13 @@ export default class QuizService {
   }
 
   /**
-   * Validates edits to a Quiz, returning any errors in the process.
+   * Validates edits to a Quiz, returning any errors in the process. These rules depend on the
+   * saved quiz, so the request validators can't check them. They're collected rather than thrown
+   * one at a time so the client learns about every problem in one response.
+   *
+   * @param edits The edited quiz, already through the request validators
+   * @param original The quiz as it is saved
+   * @returns The errors found; empty if the edits may be saved
    */
   private static validateQuizEdits(
     edits: EditQuizRequest,

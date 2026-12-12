@@ -6,23 +6,23 @@ QuizNow REST API: Express 5 + TypeScript + MongoDB (native driver, no ODM).
 
 `src/` is split into layers, each with a `common/` folder and one folder per feature (`quizzes/`, `results/`, `users/`):
 
-| Path                     | Contents                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `src/start.ts`           | Entry point: HTTP server, `/healthcheck`, graceful shutdown                                                   |
-| `src/bootstrap-app.ts`   | Composition root: opens the DB and wires everything up                                                        |
-| `src/app.ts`             | Express app: global middleware, OpenAPI UI, `/api` router                                                     |
-| `src/openapi.ts`         | Serves the `openapi/` documents through Swagger UI                                                            |
-| `src/healthcheck.ts`     | Standalone probe for `/healthcheck` on port 8080; not used now                                                |
-| `src/domain/`            | Immutable, database-agnostic types, `I*Repository` interfaces, `Page` types and page limits (`common/`)       |
-| `src/application/`       | Services (`*-service.ts`), DTOs (`*/dto/`), service errors and the JWT `Payload` type (`common/`)             |
-| `src/persistence/`       | MongoDB documents (`*-model.ts`), mappers, repositories, connection and index setup (`db.ts`)                 |
-| `src/repositories/`      | Only `repository.ts`, the base MongoDB `Repository` class; counts as persistence                              |
-| `src/api/`               | Routers and controllers per resource, `api-router.ts`, versioning and error format (`common/`), `middleware/` |
-| `src/__tests__/helpers/` | Shared unit test helpers (`@test-helpers/*`)                                                                  |
-| `e2e/`                   | End-to-end tests in `v2/`, `v3/`; version-independent ones at top                                             |
-| `openapi/`               | Hand-written OpenAPI documents, one per API version                                                           |
-| `scripts/`               | Seed script                                                                                                   |
-| `infra/`                 | Separate AWS CDK package                                                                                      |
+| Path                     | Contents                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/start.ts`           | Entry point: HTTP server, `/healthcheck`, graceful shutdown                                                                                           |
+| `src/bootstrap-app.ts`   | Composition root: opens the DB and wires everything up                                                                                                |
+| `src/app.ts`             | Express app: global middleware, OpenAPI UI, `/api` router                                                                                             |
+| `src/openapi.ts`         | Serves the `openapi/` documents through Swagger UI                                                                                                    |
+| `src/healthcheck.ts`     | Standalone probe for `/healthcheck` on port 8080; not used now                                                                                        |
+| `src/domain/`            | Immutable, database-agnostic types, `I*Repository` interfaces, `Page` types and page limits (`common/`)                                               |
+| `src/application/`       | Services (`*-service.ts`), `I*QueryService` interfaces (`*-query-service.ts`), DTOs (`*/dto/`), service errors and the JWT `Payload` type (`common/`) |
+| `src/persistence/`       | MongoDB documents (`*-model.ts`), mappers, repositories, query services, paging and `$lookup` helpers, connection and index setup (`db.ts`)           |
+| `src/repositories/`      | Only `repository.ts`, the base MongoDB `Repository` class; counts as persistence                                                                      |
+| `src/api/`               | Routers and controllers per resource, `api-router.ts`, versioning and error format (`common/`), `middleware/`                                         |
+| `src/__tests__/helpers/` | Shared unit test helpers (`@test-helpers/*`)                                                                                                          |
+| `e2e/`                   | End-to-end tests in `v2/`, `v3/`; version-independent ones at top                                                                                     |
+| `openapi/`               | Hand-written OpenAPI documents, one per API version                                                                                                   |
+| `scripts/`               | Seed script                                                                                                                                           |
+| `infra/`                 | Separate AWS CDK package                                                                                                                              |
 
 Inner layers don't import outer ones: `domain/` imports nothing else, `application/` only `domain/`, and `persistence/` and `api/` import `application/` and `domain/` but not each other. Put a type or function shared by two layers in the innermost one that uses it.
 
@@ -44,8 +44,9 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 
 ## Conventions
 
-- Repository interfaces take and return the `domain/` types: interfaces with `readonly` fields and arrays, built as object literals. Their ids are typed `IdType` (`domain/common/entity-id.ts`, an alias for `string`) and named `id` rather than `_id`. `id` and `date` are optional on the domain types because the persistence layer assigns them; repositories return `Saved<T>` (`domain/common/saved.ts`), which guarantees both, so code that needs them (DTO converters, for example) takes `Saved<T>`. Only the MongoDB implementations (`persistence/*/*-repository.ts`) deal with `ObjectId`s and the `*-model.ts` documents: each extends `Repository` (`repositories/repository.ts`), which implements `insert`, `findById`, `delete` and `update` using an `IMapper` (`persistence/common/mapper.ts`, implemented in `persistence/*/*-mapper.ts`) to convert between domain objects and documents. The `I*Repository` interfaces live in `domain/*/*-repository.ts` (`IRepository` in `domain/common/repository.ts`); each declares only the methods callers may use, so `update` is exposed only by `IQuizRepository`. Response DTOs also use `id`; v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
-- Services depend on the `I*Repository` interfaces, return DTOs (`application/*/dto/`), and throw the errors in `application/common/errors.ts` instead of building responses. Repositories throw `InvalidIdError` (`domain/common/errors.ts`) for ids that aren't valid. `api/middleware/error-handler.ts` maps those errors to status codes. Controllers mostly just choose a status code.
+- Repository interfaces take and return the `domain/` types: interfaces with `readonly` fields and arrays, built as object literals. Their ids are typed `IdType` (`domain/common/entity-id.ts`, an alias for `string`) and named `id` rather than `_id`. `id` and `date` are optional on the domain types because the persistence layer assigns them; repositories return `Saved<T>` (`domain/common/saved.ts`), which guarantees both, so code that needs them (DTO converters, for example) takes `Saved<T>`. Only the MongoDB implementations (`persistence/*/*-repository.ts`) deal with `ObjectId`s and the `*-model.ts` documents: each extends `Repository` (`repositories/repository.ts`), which implements `insert`, `findById`, `delete` and `update` using an `IMapper` (`persistence/common/mapper.ts`, implemented in `persistence/*/*-mapper.ts`) to convert between domain objects and documents. The `I*Repository` interfaces live in `domain/*/*-repository.ts` (`IRepository` in `domain/common/repository.ts`); each declares only the methods callers may use, so `update` is exposed only by `IQuizRepository`.
+- **Repositories vs. query services**: repositories serve domain operations (commands and the lookups their checks need): insert, update, delete and finds. They always return whole domain entities (`Saved<T>`, including from `insert`), never single fields or lists of them; delete-many methods may return a count. Anything for a response goes in a query service instead: pages, unpaged lists, lookups joined across collections (usernames, result counts, quiz titles) and lists of ids. The `I*QueryService` interfaces live in `application/*/*-query-service.ts` and return the v3 response DTOs (`application/*/dto/`); the MongoDB implementations are `persistence/*/*-query-service.ts`, which use `$lookup` aggregations (`persistence/common/lookup.ts`, MongoDB 5.0+) and `findPage` (`persistence/common/paging.ts`). Query services don't check permissions. Controllers call them directly when the only check is comparing the request user's id with ids in the request or the response (owner checks, "is this my result"); they throw the `application/common/errors.ts` errors for those, like services do. A read whose check needs a repository lookup (loading the quiz to check its owner or who may view it) goes through a service, which calls the query service after checking; services don't have methods that only pass a call on to a query service. They throw `ServiceInvariantError` when a document references one that doesn't exist. Response DTOs also use `id`; v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
+- Services depend on the `I*Repository` and `I*QueryService` interfaces, return DTOs (`application/*/dto/`), and throw the errors in `application/common/errors.ts` instead of building responses. Repositories throw `InvalidIdError` (`domain/common/errors.ts`) for ids that aren't valid. `api/middleware/error-handler.ts` maps those errors to status codes. Apart from those reads, controllers mostly just choose a status code.
 - Validators in `api/middleware/validation/` take request input as `RequestBody<T>` (`request-body.ts`: every field optional and writable), not as a domain type, and write defaults into it: a question or answer with no `type` gets `'MultipleChoice'`. Services count on that instead of filling in defaults, and never change domain objects in place: build a new object instead.
 - Controller methods are arrow-function properties so routes can pass them unbound.
 - **API versioning**: `versioned({ 2: [...], 3: [...] })` in `api/common/versioning.ts` picks a handler chain by API version, and each chain also serves later versions until a newer key replaces it. Unsuffixed handlers and DTOs are current. A `V<n>` suffix (e.g. `getQuizV2`, `QuizResponseV2`) marks a legacy one that serves version n and earlier. When a change breaks an endpoint, rename its current handler/DTO to `V<last version it served>`, give the new behavior the unsuffixed name, and add e2e tests under `e2e/v<n>/`.
@@ -53,8 +54,8 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 
 ## Tests
 
-- Service tests use `@test-helpers/repo-mocks` and the factories in `@test-helpers/factories`. Repository tests use `mongodb-memory-server` (`@test-helpers/mongo-memory`), so they don't need a running database, but they do bind a local port.
-- E2E tests use the fixtures in `e2e/data.ts`.
+- Service tests use `@test-helpers/repo-mocks` (which also has `pageOf`), `@test-helpers/query-mocks` and the factories in `@test-helpers/factories`; build DTO fixtures with the `to*Response` converters. Repository and query service tests use `mongodb-memory-server` (`@test-helpers/mongo-memory`), so they don't need a running database, but they do bind a local port.
+- E2E tests use the fixtures in `e2e/data.ts`. Controllers have no unit tests, so the e2e tests cover the permission checks they make.
 
 ## Infra
 

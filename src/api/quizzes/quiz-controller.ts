@@ -13,13 +13,18 @@ import {
   toQuizResponseV2,
 } from 'application/quizzes/dto/quiz'
 import QuizService from 'application/quizzes/quiz-service'
+import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
+import { PermissionError } from 'application/common/errors'
 
 type QuizParams = {
   id: string
 }
 
 export default class QuizController {
-  constructor(private quizService: QuizService) {}
+  constructor(
+    private quizService: QuizService,
+    private quizQueries: IQuizQueryService
+  ) {}
 
   /**
    * v2 only: returns a quiz's data as a listing or full format only if the request user
@@ -33,19 +38,20 @@ export default class QuizController {
     const { id: quizId } = req.params
     const { format } = req.query
     if (!format || format === 'full') {
-      const quiz = await this.quizService.getFullQuiz(quizId, userId)
+      const quiz = await this.quizQueries.findFullById(quizId)
       if (quiz == null) {
         return res.status(404).end()
       }
-      const resultIds = await this.quizService.getResultIdsForQuiz(quiz.id)
+      QuizController.assertOwns(quiz, userId)
+      const resultIds = await this.quizQueries.findResultIds(quiz.id)
       return res.json(toQuizResponseV2(quiz, resultIds))
     } else {
-      const quiz = await this.quizService.getQuizListing(quizId, userId)
+      const quiz = await this.quizQueries.findListingById(quizId)
       if (quiz == null) {
         return res.status(404).end()
-      } else {
-        return res.json(withIdV2(quiz))
       }
+      QuizController.assertOwns(quiz, userId)
+      return res.json(withIdV2(quiz))
     }
   }
 
@@ -61,19 +67,19 @@ export default class QuizController {
     const { id: quizId } = req.params
     const { format } = req.query
     if (!format || format === 'full') {
-      const quiz = await this.quizService.getFullQuiz(quizId, userId)
+      const quiz = await this.quizQueries.findFullById(quizId)
       if (quiz == null) {
         return res.status(404).end()
-      } else {
-        return res.json(quiz)
       }
+      QuizController.assertOwns(quiz, userId)
+      return res.json(quiz)
     } else {
-      const quiz = await this.quizService.getQuizListing(quizId, userId)
+      const quiz = await this.quizQueries.findListingById(quizId)
       if (quiz == null) {
         return res.status(404).end()
-      } else {
-        return res.json(quiz)
       }
+      QuizController.assertOwns(quiz, userId)
+      return res.json(quiz)
     }
   }
 
@@ -184,5 +190,24 @@ export default class QuizController {
 
     await this.quizService.deleteQuiz(quizId, user!.id)
     return res.status(204).end()
+  }
+
+  /**
+   * Checks the request user owns a quiz before it is sent. Only a quiz's owner
+   * may see it in listing or full format (others get its form), and comparing
+   * the owner's id is all the check needs, so it runs on the response the
+   * query service returned instead of loading the quiz a second time.
+   *
+   * @param quiz The quiz response to check; listing and full formats both
+   *   carry the owner's id in `user`
+   * @param userId The id of the request user
+   * @throws PermissionError If `userId` doesn't own the quiz.
+   */
+  private static assertOwns(quiz: { user: string }, userId: string): void {
+    if (quiz.user !== userId) {
+      throw new PermissionError(
+        'You do not have permission to access this quiz'
+      )
+    }
   }
 }

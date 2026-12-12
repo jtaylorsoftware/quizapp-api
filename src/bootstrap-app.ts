@@ -11,6 +11,7 @@ import UserController from 'api/users/user-controller'
 import QuizRepository from 'persistence/quizzes/quiz-repository'
 import ResultRepository from 'persistence/results/result-repository'
 import UserRepository from 'persistence/users/user-repository'
+import QuizQueryService from 'persistence/quizzes/quiz-query-service'
 
 import QuizService from 'application/quizzes/quiz-service'
 import ResultService from 'application/results/result-service'
@@ -23,8 +24,8 @@ export interface BootstrapResult {
 }
 
 /**
- * Composition root: connects to the database and wires repositories,
- * services and controllers into the Express app.
+ * Composition root: connects to the database and wires repositories, query
+ * services, services and controllers into the Express app.
  */
 export default async function bootstrap(): Promise<BootstrapResult> {
   const database = await openDatabase({ url: process.env.DB_URL as string })
@@ -33,14 +34,22 @@ export default async function bootstrap(): Promise<BootstrapResult> {
   const resultRepo = new ResultRepository(database.results)
   const userRepo = new UserRepository(database.users)
 
-  const quizService = new QuizService(quizRepo, userRepo, resultRepo)
+  const { quizzes, results, users } = database
+  const quizQueries = new QuizQueryService(quizzes, results, users)
+
+  const quizService = new QuizService(
+    quizRepo,
+    userRepo,
+    resultRepo,
+    quizQueries
+  )
   const resultService = new ResultService(quizRepo, resultRepo, userRepo)
   const userService = new UserService(userRepo, quizRepo, resultRepo)
 
   const app = createApp({
-    quiz: new QuizController(quizService),
+    quiz: new QuizController(quizService, quizQueries),
     result: new ResultController(resultService),
-    user: new UserController(quizService, resultService, userService),
+    user: new UserController(userService, quizQueries, resultService),
   })
 
   return { app, client: database.client, config: { name: APP_NAME } }
