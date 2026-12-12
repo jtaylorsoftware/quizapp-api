@@ -170,7 +170,7 @@ export default class UserService {
    * Deletes the user and cleans up any data they have ever created, including their
    * quizzes and the results for those quizzes.
    *
-   * @throws ServiceError(404) if the user doesn't exist (probably because of duplicate
+   * @throws NotFoundError if the user doesn't exist (probably because of duplicate
    * calls to delete in a short timespan).
    */
   async deleteUser(userId: string): Promise<void> {
@@ -182,7 +182,7 @@ export default class UserService {
     // Clean up user's results
     await this.resultRepo.deleteByUserId(userId)
 
-    // Clean up users's quizzes completley including results to those quizzes
+    // Clean up user's quizzes completely including results to those quizzes
     // so clients won't find incomplete data
     const userQuizzes = await this.quizRepo.findByUserId(userId)
     await this.resultRepo.deleteIfQuizIdIn(userQuizzes.map((quiz) => quiz.id))

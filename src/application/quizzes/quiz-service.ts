@@ -36,7 +36,8 @@ export default class QuizService {
   /**
    * Gets a {@link QuizFormResponse} by its quiz's `quizId`.
    *
-   * @throws ServiceError(403) If the user does not have permission to view the quiz.
+   * @throws PermissionError If the user does not have permission to view the quiz.
+   * @throws ServiceInvariantError If the quiz has no questions.
    *
    * @return The form for the Quiz, if it exists, or  `null` if the Quiz doesn't exist.
    */
@@ -64,7 +65,7 @@ export default class QuizService {
   /**
    * Creates and saves a new Quiz.
    *
-   * @throws ServiceError(400) if the user identified by `userId` does not exist.
+   * @throws ServiceInvariantError if the user identified by `userId` does not exist.
    *
    * @param quizData The data for the new Quiz.
    * @param userId The user to identify as the Quiz owner.
@@ -115,9 +116,9 @@ export default class QuizService {
    *
    * @param userId id of the user updating the quiz
    *
-   * @throws ServiceError(403) if the user does not own the quiz.
+   * @throws PermissionError if the user does not own the quiz.
    *
-   * @throws ServiceError(404) if the quiz does not already exist.
+   * @throws NotFoundError if the quiz does not already exist.
    *
    * @returns List of errors when updating the quiz.
    */
@@ -166,9 +167,9 @@ export default class QuizService {
   /**
    * Deletes a quiz by id
    *
-   * @throws ServiceError(404) if the Quiz doesn't exist
+   * @throws NotFoundError if the Quiz doesn't exist
    *
-   * @throws ServiceError(403) if the request user doesn't own the quiz.
+   * @throws PermissionError if the request user doesn't own the quiz.
    */
   async deleteQuiz(quizId: string, userId: string): Promise<void> {
     const quiz = await this.quizRepo.findById(quizId)
@@ -204,8 +205,8 @@ export default class QuizService {
   }
 
   /**
-   * Decides whether a user owns a quiz, before changing or deleting it. Unlike
-   * {@link ifOwner} it returns a boolean, because those callers throw their own, more specific
+   * Decides whether a user owns a quiz, before changing or deleting it. It returns a boolean
+   * rather than throwing, because its callers throw their own, more specific
    * {@link PermissionError}.
    *
    * @param userId The id of the user asking to change the quiz
@@ -227,7 +228,7 @@ export default class QuizService {
    * @returns `true` if `q2` keeps the type, correct answer and (for multiple choice) the number
    *   of answers of `q1`
    */
-  private static questionsCompatible(q1: Question, q2: Question): Boolean {
+  private static questionsCompatible(q1: Question, q2: Question): boolean {
     return (
       (q1.type === 'MultipleChoice' &&
         q2.type === 'MultipleChoice' &&

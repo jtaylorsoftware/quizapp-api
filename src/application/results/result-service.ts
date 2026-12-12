@@ -40,7 +40,7 @@ export default class ResultService {
   /**
    * Gets one page of full quiz results for a quiz with the given id, newest first.
    *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   * @throws PermissionError If `requestUserId` has insufficient permission to view the results.
    */
   async getAllFullResultsForQuiz(
     quizId: string,
@@ -53,7 +53,7 @@ export default class ResultService {
 
   /**
    * Gets one page of quiz result listings for a quiz with the given id, newest first.
-   * @throws ServiceError(403) If `requestUser` has insufficient permission to view the results.
+   * @throws PermissionError If `requestUser` has insufficient permission to view the results.
    */
   async getAllResultListingForQuiz(
     quizId: string,
@@ -68,7 +68,7 @@ export default class ResultService {
    * Gets all full quiz results for a quiz with the given id. Unlike
    * {@link getAllFullResultsForQuiz}, the list isn't paged.
    *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   * @throws PermissionError If `requestUserId` has insufficient permission to view the results.
    */
   async listFullResultsForQuiz(
     quizId: string,
@@ -82,7 +82,7 @@ export default class ResultService {
    * Gets all quiz result listings for a quiz with the given id. Unlike
    * {@link getAllResultListingForQuiz}, the list isn't paged.
    *
-   * @throws ServiceError(403) If `requestUserId` has insufficient permission to view the results.
+   * @throws PermissionError If `requestUserId` has insufficient permission to view the results.
    */
   async listResultListingForQuiz(
     quizId: string,
@@ -100,8 +100,8 @@ export default class ResultService {
    *
    * @param quizId The id of the quiz whose results are requested
    * @param requestUserId The id of the user asking for them
-   * @throws ServiceError(404) If the quiz doesn't exist.
-   * @throws ServiceError(403) If `requestUserId` doesn't own the quiz.
+   * @throws NotFoundError If the quiz doesn't exist.
+   * @throws PermissionError If `requestUserId` doesn't own the quiz.
    */
   private async assertOwnsQuiz(
     quizId: string,
@@ -123,8 +123,8 @@ export default class ResultService {
   /**
    * Attempt to grade a Quiz and persist it as a Result.
    *
-   * @throws ServiceError(404) if the Quiz does not exist.
-   * @throws ServiceError(403) if the user represented by `userId` cannot
+   * @throws NotFoundError if the Quiz does not exist.
+   * @throws PermissionError if the user represented by `userId` cannot
    * view this Quiz (not public and not in allowedUsers).
    *
    * @param answers Ungraded answers to a Quiz.
