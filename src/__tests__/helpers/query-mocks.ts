@@ -1,6 +1,6 @@
 import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { IResultQueryService } from 'application/results/result-query-service'
-import { Page } from 'domain/common/paging'
+import { Page } from 'application/common/paging'
 
 export type QuizQueriesMock = jest.Mocked<IQuizQueryService>
 export type ResultQueriesMock = jest.Mocked<IResultQueryService>

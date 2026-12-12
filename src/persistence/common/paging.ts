@@ -1,5 +1,9 @@
 import { Collection, Document, Filter, WithId } from 'mongodb'
-import { Page, PageOptions, resolvePageOptions } from 'domain/common/paging'
+import {
+  Page,
+  PageOptions,
+  resolvePageOptions,
+} from 'application/common/paging'
 
 /**
  * Finds one page of documents matching `filter`, newest first (by `_id`),

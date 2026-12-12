@@ -6,22 +6,22 @@ QuizNow REST API: Express 5 + TypeScript + MongoDB (native driver, no ODM).
 
 `src/` is split into layers, each with a `common/` folder and one folder per feature (`quizzes/`, `results/`, `users/`):
 
-| Path                     | Contents                                                                                                                                              |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/start.ts`           | Entry point: HTTP server, `/healthcheck`, graceful shutdown                                                                                           |
-| `src/bootstrap-app.ts`   | Composition root: opens the DB and wires everything up                                                                                                |
-| `src/app.ts`             | Express app: global middleware, OpenAPI UI, `/api` router                                                                                             |
-| `src/openapi.ts`         | Serves the `openapi/` documents through Swagger UI                                                                                                    |
-| `src/healthcheck.ts`     | Standalone probe for `/healthcheck` on port 8080; not used now                                                                                        |
-| `src/domain/`            | Immutable, database-agnostic types, `I*Repository` interfaces, `Page` types and page limits (`common/`)                                               |
-| `src/application/`       | Services (`*-service.ts`), `I*QueryService` interfaces (`*-query-service.ts`), DTOs (`*/dto/`), service errors and the JWT `Payload` type (`common/`) |
-| `src/persistence/`       | MongoDB documents (`*-model.ts`), mappers, repositories, query services, paging and `$lookup` helpers, connection and index setup (`db.ts`)           |
-| `src/api/`               | Routers and controllers per resource, `api-router.ts`, versioning and error format (`common/`), `middleware/`                                         |
-| `src/__tests__/helpers/` | Shared unit test helpers (`@test-helpers/*`)                                                                                                          |
-| `e2e/`                   | End-to-end tests in `v2/`, `v3/`; version-independent ones at top                                                                                     |
-| `openapi/`               | Hand-written OpenAPI documents, one per API version                                                                                                   |
-| `scripts/`               | Seed script                                                                                                                                           |
-| `infra/`                 | Separate AWS CDK package                                                                                                                              |
+| Path                     | Contents                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/start.ts`           | Entry point: HTTP server, `/healthcheck`, graceful shutdown                                                                                                                         |
+| `src/bootstrap-app.ts`   | Composition root: opens the DB and wires everything up                                                                                                                              |
+| `src/app.ts`             | Express app: global middleware, OpenAPI UI, `/api` router                                                                                                                           |
+| `src/openapi.ts`         | Serves the `openapi/` documents through Swagger UI                                                                                                                                  |
+| `src/healthcheck.ts`     | Standalone probe for `/healthcheck` on port 8080; not used now                                                                                                                      |
+| `src/domain/`            | Immutable, database-agnostic types and `I*Repository` interfaces                                                                                                                    |
+| `src/application/`       | Services (`*-service.ts`), `I*QueryService` interfaces (`*-query-service.ts`), DTOs (`*/dto/`), `Page` types and page limits, service errors and the JWT `Payload` type (`common/`) |
+| `src/persistence/`       | MongoDB documents (`*-model.ts`), mappers, repositories, query services, paging and `$lookup` helpers, connection and index setup (`db.ts`)                                         |
+| `src/api/`               | Routers and controllers per resource, `api-router.ts`, versioning and error format (`common/`), `middleware/`                                                                       |
+| `src/__tests__/helpers/` | Shared unit test helpers (`@test-helpers/*`)                                                                                                                                        |
+| `e2e/`                   | End-to-end tests in `v2/`, `v3/`; version-independent ones at top                                                                                                                   |
+| `openapi/`               | Hand-written OpenAPI documents, one per API version                                                                                                                                 |
+| `scripts/`               | Seed script                                                                                                                                                                         |
+| `infra/`                 | Separate AWS CDK package                                                                                                                                                            |
 
 Inner layers don't import outer ones: `domain/` imports nothing else, `application/` only `domain/`, and `persistence/` and `api/` import `application/` and `domain/` but not each other. Put a type or function shared by two layers in the innermost one that uses it.
 

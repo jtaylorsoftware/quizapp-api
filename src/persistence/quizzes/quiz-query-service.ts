@@ -9,7 +9,7 @@ import {
   toQuizListingResponse,
   toQuizResponse,
 } from 'application/quizzes/dto/quiz'
-import { Page, PageOptions } from 'domain/common/paging'
+import { Page, PageOptions } from 'application/common/paging'
 import { ServiceInvariantError } from 'application/common/errors'
 import { findPage } from 'persistence/common/paging'
 import { toObjectId } from 'persistence/common/objectid'

@@ -1,5 +1,5 @@
 import { IdType } from 'domain/common/entity-id'
-import { Page, PageOptions } from 'domain/common/paging'
+import { Page, PageOptions } from 'application/common/paging'
 import {
   QuizFormResponse,
   QuizListingResponse,

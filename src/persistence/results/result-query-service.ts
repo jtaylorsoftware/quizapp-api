@@ -11,7 +11,7 @@ import {
   toResultListingResponse,
   toResultResponse,
 } from 'application/results/dto/result'
-import { Page, PageOptions } from 'domain/common/paging'
+import { Page, PageOptions } from 'application/common/paging'
 import { ServiceInvariantError } from 'application/common/errors'
 import { findPage } from 'persistence/common/paging'
 import { toObjectId } from 'persistence/common/objectid'

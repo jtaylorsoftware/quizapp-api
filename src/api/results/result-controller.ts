@@ -13,7 +13,7 @@ import {
 import ResultService from 'application/results/result-service'
 import { IResultQueryService } from 'application/results/result-query-service'
 import { NotFoundError, PermissionError } from 'application/common/errors'
-import { Page } from 'domain/common/paging'
+import { Page } from 'application/common/paging'
 
 export default class ResultController {
   constructor(

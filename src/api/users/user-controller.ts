@@ -32,7 +32,7 @@ import UserService from 'application/users/user-service'
 import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { IResultQueryService } from 'application/results/result-query-service'
 import { IUserQueryService } from 'application/users/user-query-service'
-import { Page } from 'domain/common/paging'
+import { Page } from 'application/common/paging'
 
 type UserParams = {
   id: string

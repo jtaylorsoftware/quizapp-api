@@ -18,7 +18,7 @@ import { ObjectId } from 'mongodb'
 import { IQuizRepository } from 'domain/quizzes/quiz-repository'
 import { IResultRepository } from 'domain/results/result-repository'
 import { IResultQueryService } from 'application/results/result-query-service'
-import { Page, PageOptions } from 'domain/common/paging'
+import { Page, PageOptions } from 'application/common/paging'
 import {
   NotFoundError,
   PermissionError,
