@@ -165,6 +165,37 @@ export default class UserController {
   }
 
   /**
+   * Returns one page of a user's results for the quizzes the authenticated
+   * teacher made, as listing or full format. The route allows only teachers.
+   * Nothing is left out: the teacher owns every quiz the results are for.
+   */
+  getResultsForUser = async (
+    req: Request<UserParams>,
+    res: Response<Page<ResultResponse> | Page<ResultListingResponse>>
+  ) => {
+    const { format } = req.query
+    const { id: teacherId } = req.user!
+    const { id: userId } = req.params
+    const pageOptions = getPageOptions(req)
+    if (!format || format === 'full') {
+      return res.json(
+        await this.resultQueries.findFullPageByUserAndQuizOwner(
+          userId,
+          teacherId,
+          pageOptions
+        )
+      )
+    }
+    return res.json(
+      await this.resultQueries.findListingPageByUserAndQuizOwner(
+        userId,
+        teacherId,
+        pageOptions
+      )
+    )
+  }
+
+  /**
    * Updates the authenticated user's email
    */
   changeUserEmail = async (

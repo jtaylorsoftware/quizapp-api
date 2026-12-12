@@ -558,6 +558,68 @@ paths:
                 $ref: '#/components/schemas/User'
         '404':
           description: The user doesn't exist.
+  /api/v3/users/{id}/results:
+    get:
+      tags: [users]
+      description: |
+        Get a user's graded results for the quizzes the signed-in teacher
+        made. Scores and answers are always included, even for quizzes that
+        don't publish results to students.
+      parameters:
+        - in: path
+          name: id
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+          required: true
+        - $ref: '#/components/parameters/ResponseFormat'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      security:
+        - BearerToken: []
+      responses:
+        '200':
+          description: |
+            One page of results in the specified format, newest first.
+            `items` may be empty if the user has no results for the teacher's
+            quizzes, the user doesn't exist, or the page is past the end.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, limit]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      oneOf:
+                        - $ref: '#/components/schemas/ResultListing'
+                        - $ref: '#/components/schemas/Result'
+                  total:
+                    type: integer
+                    description: Total number of results across all pages.
+                  page:
+                    type: integer
+                    description: 1-based page number of this page.
+                  limit:
+                    type: integer
+                    description: Maximum items per page used for this request.
+        '400':
+          description: |
+            The id is invalid (no body), or one or more query parameter(s) is
+            invalid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: The signed-in user is not a teacher.
   /api/v3/users/me:
     description: Operations on the signed-in user.
     get:

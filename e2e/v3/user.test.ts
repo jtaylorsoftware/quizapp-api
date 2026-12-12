@@ -14,7 +14,9 @@ import {
   clearTestData,
   loadTestData,
   studentB,
+  teacherB,
   teacherAQuizzes,
+  users,
 } from '../data'
 import Quiz from 'persistence/quizzes/quiz-model'
 import Result from 'persistence/results/result-model'
@@ -456,6 +458,85 @@ describe('/api/v3/users', () => {
         expect(res.body.items).toHaveLength(1)
         res.body.items.forEach(expectResultListing)
       })
+    })
+  })
+
+  describe('GET /:id/results', () => {
+    const password = 'password'
+    const login = async (username: string) => {
+      const res = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username, password })
+      return res.body.token as string
+    }
+
+    let teacherAToken = ''
+    let teacherBToken = ''
+    let studentAToken = ''
+
+    beforeAll(async () => {
+      ;[teacherAToken, teacherBToken, studentAToken] = await Promise.all([
+        login(teacherA.username),
+        login(teacherB.username),
+        login(studentA.username),
+      ])
+    })
+
+    const get = (userId: string, token?: string, query = '', version = 3) =>
+      request(app)
+        .get(`/api/v${version}/users/${userId}/results${query}`)
+        .set('x-auth-token', token ?? '')
+
+    // studentB's only result is for teacherA's quiz that doesn't publish results
+    const studentBId = users.studentB._id!.toHexString()
+
+    it('if no auth token in request returns status 401', async () => {
+      await get(studentBId).expect(401)
+    })
+
+    it('if the request user is a student returns status 403', async () => {
+      await get(studentBId, studentAToken).expect(403)
+    })
+
+    it('if the id is invalid returns status 400', async () => {
+      await get('not-an-id', teacherAToken).expect(400)
+    })
+
+    it('if the format or paging query is invalid returns status 400', async () => {
+      let res = await get(studentBId, teacherAToken, '?format=invalid').expect(
+        400
+      )
+      expect(res.body.errors[0].field).toEqual('format')
+
+      res = await get(studentBId, teacherAToken, '?limit=0').expect(400)
+      expect(res.body.errors[0].field).toEqual('limit')
+    })
+
+    it("returns status 200 and the user's results for the teacher's quizzes with scores, even when results aren't published", async () => {
+      let res = await get(studentBId, teacherAToken).expect(200)
+      expect(res.body).toMatchObject({ total: 1, page: 1 })
+      expect(res.body.items).toHaveLength(1)
+      expect(res.body.items[0]).toMatchObject({
+        user: studentBId,
+        quizOwner: users.teacherA._id!.toHexString(),
+        score: 1,
+      })
+      expect(res.body.items[0]).toHaveProperty('answers')
+      expect(res.body.items[0]).not.toHaveProperty('_id')
+
+      res = await get(studentBId, teacherAToken, '?format=listing').expect(200)
+      expect(res.body.items).toHaveLength(1)
+      expect(res.body.items[0]).toHaveProperty('score', 1)
+      expect(res.body.items[0]).not.toHaveProperty('answers')
+    })
+
+    it("returns status 200 and an empty page when the user has no results for the teacher's quizzes", async () => {
+      const res = await get(studentBId, teacherBToken).expect(200)
+      expect(res.body).toMatchObject({ items: [], total: 0 })
+    })
+
+    it('is not available in v2', async () => {
+      await get(studentBId, teacherAToken, '', 2).expect(404)
     })
   })
 

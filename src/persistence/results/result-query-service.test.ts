@@ -269,6 +269,55 @@ describe('ResultQueryService', () => {
     )
   })
 
+  it("pages a user's results for one owner's quizzes, newest first, without redacting", async () => {
+    const otherOwner = await insertUser('other-owner')
+    // `quiz` doesn't publish its results
+    const ownedQuizzes = [quiz, await insertQuiz(owner, true)]
+    const expectedIds = [
+      ...(await insertResults(2, student, ownedQuizzes[0])),
+      ...(await insertResults(1, student, ownedQuizzes[1])),
+    ].reverse()
+    // Another owner's quiz, and another user's result for an owned quiz
+    await insertResults(
+      1,
+      student,
+      await insertQuiz(otherOwner, false),
+      otherOwner
+    )
+    await insertResults(1, owner, quiz)
+
+    const first = await queries.findFullPageByUserAndQuizOwner(
+      student.toHexString(),
+      owner.toHexString(),
+      { limit: 2 }
+    )
+    expect(first).toMatchObject({ total: 3, page: 1, limit: 2 })
+    expect(first.items.map((result) => result.id)).toEqual(
+      expectedIds.slice(0, 2)
+    )
+    for (const result of first.items) {
+      expect(result).toMatchObject({ score: 1, answers })
+    }
+
+    const second = await queries.findListingPageByUserAndQuizOwner(
+      student.toHexString(),
+      owner.toHexString(),
+      { page: 2, limit: 2 }
+    )
+    expect(second).toMatchObject({ total: 3, page: 2, limit: 2 })
+    expect(second.items.map((result) => result.id)).toEqual(
+      expectedIds.slice(2)
+    )
+    expect(second.items[0]).toMatchObject({ score: 1 })
+
+    await expect(
+      queries.findListingPageByUserAndQuizOwner(
+        student.toHexString(),
+        new ObjectId().toHexString()
+      )
+    ).resolves.toMatchObject({ items: [], total: 0 })
+  })
+
   it('throws for invalid ids', async () => {
     await expect(queries.findFullPageByQuiz('bad-id')).rejects.toBeInstanceOf(
       InvalidIdError
@@ -278,6 +327,9 @@ describe('ResultQueryService', () => {
     ).rejects.toBeInstanceOf(InvalidIdError)
     await expect(
       queries.findFullByUserAndQuiz('bad-id', quiz.toHexString(), 'bad-id')
+    ).rejects.toBeInstanceOf(InvalidIdError)
+    await expect(
+      queries.findFullPageByUserAndQuizOwner(student.toHexString(), 'bad-id')
     ).rejects.toBeInstanceOf(InvalidIdError)
   })
 })

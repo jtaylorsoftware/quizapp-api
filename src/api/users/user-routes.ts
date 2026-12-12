@@ -65,6 +65,21 @@ export default function userRoutes(c: UserController): Router {
   // Any user's public info. Must come after the /me routes.
   router.get('/:id', versioned({ 2: [c.getUserByIdV2], 3: [c.getUserById] }))
 
+  // A user's results for the quizzes the authenticated teacher made. Added in
+  // v3, so auth is inside the chain: a v2 request gets 404, not 401.
+  router.get(
+    '/:id/results',
+    versioned({
+      3: [
+        authenticate({ allowedRoles: ['teacher'] }),
+        checkFormat,
+        ...pagingValidators,
+        resolveErrors,
+        c.getResultsForUser,
+      ],
+    })
+  )
+
   router.post(
     '/auth',
     check('username', 'Please enter your username.').isLength({

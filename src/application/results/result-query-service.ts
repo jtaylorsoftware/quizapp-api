@@ -56,6 +56,30 @@ export interface IResultQueryService {
   ): Promise<Page<ResultResponse>>
 
   /**
+   * Gets one page of a user's results for quizzes `quizOwnerId` owns, as
+   * listings, newest first. Nothing is left out, even for quizzes that don't
+   * publish their results: callers must check the request user is
+   * `quizOwnerId`.
+   */
+  findListingPageByUserAndQuizOwner(
+    userId: IdType,
+    quizOwnerId: IdType,
+    opts?: PageOptions
+  ): Promise<Page<ResultListingResponse>>
+
+  /**
+   * Gets one page of a user's results for quizzes `quizOwnerId` owns, in full
+   * format, newest first. Nothing is left out, even for quizzes that don't
+   * publish their results: callers must check the request user is
+   * `quizOwnerId`.
+   */
+  findFullPageByUserAndQuizOwner(
+    userId: IdType,
+    quizOwnerId: IdType,
+    opts?: PageOptions
+  ): Promise<Page<ResultResponse>>
+
+  /**
    * Gets all of a user's results, as listings, oldest first. Scores are left
    * out for quizzes that don't publish their results.
    */

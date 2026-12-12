@@ -24,6 +24,8 @@ export function createResultQueriesMock(): ResultQueriesMock {
     findFullByUserAndQuiz: jest.fn(),
     findListingPageByUser: jest.fn(),
     findFullPageByUser: jest.fn(),
+    findListingPageByUserAndQuizOwner: jest.fn(),
+    findFullPageByUserAndQuizOwner: jest.fn(),
     findListingsByUser: jest.fn(),
     findFullByUser: jest.fn(),
     findListingPageByQuiz: jest.fn(),

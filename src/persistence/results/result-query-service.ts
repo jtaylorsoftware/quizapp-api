@@ -130,6 +130,32 @@ export default class ResultQueryService implements IResultQueryService {
     )
   }
 
+  async findListingPageByUserAndQuizOwner(
+    userId: IdType,
+    quizOwnerId: IdType,
+    opts?: PageOptions
+  ): Promise<Page<ResultListingResponse>> {
+    return this.findPage(
+      { user: toObjectId(userId), quizOwner: toObjectId(quizOwnerId) },
+      opts,
+      redactNothing,
+      toResultListingResponse
+    )
+  }
+
+  async findFullPageByUserAndQuizOwner(
+    userId: IdType,
+    quizOwnerId: IdType,
+    opts?: PageOptions
+  ): Promise<Page<ResultResponse>> {
+    return this.findPage(
+      { user: toObjectId(userId), quizOwner: toObjectId(quizOwnerId) },
+      opts,
+      redactNothing,
+      toResultResponse
+    )
+  }
+
   async findListingsByUser(userId: IdType): Promise<ResultListingResponse[]> {
     return this.findAll(
       { user: toObjectId(userId) },
