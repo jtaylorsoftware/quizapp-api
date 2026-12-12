@@ -28,9 +28,9 @@ import {
   UserProfileResponse,
   UserProfileResponseV2,
 } from 'application/users/dto/user'
-import ResultService from 'application/results/result-service'
 import UserService from 'application/users/user-service'
 import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
+import { IResultQueryService } from 'application/results/result-query-service'
 import { Page } from 'domain/common/paging'
 
 type UserParams = {
@@ -41,7 +41,7 @@ export default class UserController {
   constructor(
     private userService: UserService,
     private quizQueries: IQuizQueryService,
-    private resultService: ResultService
+    private resultQueries: IResultQueryService
   ) {}
 
   /**
@@ -130,22 +130,20 @@ export default class UserController {
   ) => {
     const { format } = req.query
     const { id: userId } = req.user!
-    const requestUser = userId
     let results: ResultResponseV2[] | ResultListingResponseV2[] // list must be all same type
     if (!format || format === 'full') {
-      results = (
-        await this.resultService.listResultsByUserAsFull(userId, requestUser)
-      ).map(withIdV2)
+      results = (await this.resultQueries.findFullByUser(userId)).map(withIdV2)
     } else {
-      results = (
-        await this.resultService.listResultsByUserAsListing(userId, requestUser)
-      ).map(withIdV2)
+      results = (await this.resultQueries.findListingsByUser(userId)).map(
+        withIdV2
+      )
     }
     return res.json(results)
   }
 
   /**
    * Returns the user's results for all quizzes as listing or full format.
+   * Scores are left out for quizzes that don't publish their results.
    */
   getUsersResults = async (
     req: Request,
@@ -153,23 +151,15 @@ export default class UserController {
   ) => {
     const { format } = req.query
     const { id: userId } = req.user!
-    const requestUser = userId
     const pageOptions = getPageOptions(req)
-    let results: Page<ResultResponse> | Page<ResultListingResponse> // list must be all same type
     if (!format || format === 'full') {
-      results = await this.resultService.getAllResultsByUserAsFull(
-        userId,
-        requestUser,
-        pageOptions
-      )
-    } else {
-      results = await this.resultService.getAllResultsByUserAsListing(
-        userId,
-        requestUser,
-        pageOptions
+      return res.json(
+        await this.resultQueries.findFullPageByUser(userId, pageOptions)
       )
     }
-    return res.json(results)
+    return res.json(
+      await this.resultQueries.findListingPageByUser(userId, pageOptions)
+    )
   }
 
   /**

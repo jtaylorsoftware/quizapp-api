@@ -54,7 +54,7 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 
 ## Tests
 
-- Service tests use `@test-helpers/repo-mocks` (which also has `pageOf`), `@test-helpers/query-mocks` and the factories in `@test-helpers/factories`; build DTO fixtures with the `to*Response` converters. Repository and query service tests use `mongodb-memory-server` (`@test-helpers/mongo-memory`), so they don't need a running database, but they do bind a local port.
+- Service tests use `@test-helpers/repo-mocks`, `@test-helpers/query-mocks` (which also has `pageOf`) and the factories in `@test-helpers/factories`; build DTO fixtures with the `to*Response` converters. Repository and query service tests use `mongodb-memory-server` (`@test-helpers/mongo-memory`), so they don't need a running database, but they do bind a local port.
 - E2E tests use the fixtures in `e2e/data.ts`. Controllers have no unit tests, so the e2e tests cover the permission checks they make.
 
 ## Infra

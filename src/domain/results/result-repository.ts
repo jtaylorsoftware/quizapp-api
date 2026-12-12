@@ -2,10 +2,9 @@ import Result from 'domain/results/result'
 import { IdType } from 'domain/common/entity-id'
 import Saved from 'domain/common/saved'
 import IRepository from 'domain/common/repository'
-import { Page, PageOptions } from 'domain/common/paging'
 
 /**
- * Abstraction layer for result data access.
+ * Stores quiz results for domain operations.
  */
 export interface IResultRepository extends IRepository<Result> {
   /**
@@ -19,31 +18,10 @@ export interface IResultRepository extends IRepository<Result> {
   ): Promise<Saved<Result> | null>
 
   /**
-   * Gets the count of all quiz results with the given quiz id
-   * @param quizId Id of quiz to count results for
-   * @returns Count of results for the quiz
-   */
-  getResultCountForQuiz(quizId: IdType): Promise<number>
-
-  /**
    * Finds all quiz results with the given quiz id
-   * @param quizId Id of quiz that the result is for
-   */
-  findAllByQuizId(quizId: IdType): Promise<Saved<Result>[]>
-
-  /**
-   * Gets the ids of all quiz results with the given quiz id, oldest first.
    * @param quizId Id of quiz that the results are for
    */
-  findIdsByQuizId(quizId: IdType): Promise<IdType[]>
-
-  /**
-   * Gets all quiz results for the user with `id` equal to `user`, oldest first.
-   *
-   * @param user id of the user to search by - results with a `user` field
-   * equal to this value will be returned.
-   */
-  findByUserId(user: IdType): Promise<Saved<Result>[]>
+  findByQuizId(quizId: IdType): Promise<Saved<Result>[]>
 
   /**
    * Gets the ids of all quiz results for the user with `id` equal to `user`,
@@ -52,29 +30,6 @@ export interface IResultRepository extends IRepository<Result> {
    * @param user id of the user to search by
    */
   findIdsByUserId(user: IdType): Promise<IdType[]>
-
-  /**
-   * Gets one page of quiz results with the given quiz id, newest first.
-   * @param quizId Id of quiz that the results are for
-   * @param opts page number and size
-   */
-  findPageByQuizId(
-    quizId: IdType,
-    opts?: PageOptions
-  ): Promise<Page<Saved<Result>>>
-
-  /**
-   * Gets one page of quiz results for the user with `id` equal to `user`,
-   * newest first.
-   *
-   * @param user id of the user to search by - results with a `user` field
-   * equal to this value will be returned.
-   * @param opts page number and size
-   */
-  findPageByUserId(
-    user: IdType,
-    opts?: PageOptions
-  ): Promise<Page<Saved<Result>>>
 
   /**
    * Deletes all quiz results for the user with `id` equal to `user`.
@@ -104,5 +59,5 @@ export interface IResultRepository extends IRepository<Result> {
    *
    * @returns Count deleted.
    */
-  deleteIfQuizIdIn(quizIds: IdType[]): Promise<number>
+  deleteIfQuizIdIn(quizIds: readonly IdType[]): Promise<number>
 }

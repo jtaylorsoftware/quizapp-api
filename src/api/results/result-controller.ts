@@ -11,10 +11,15 @@ import {
   SubmitResultRequest,
 } from 'application/results/dto/result'
 import ResultService from 'application/results/result-service'
+import { IResultQueryService } from 'application/results/result-query-service'
+import { NotFoundError, PermissionError } from 'application/common/errors'
 import { Page } from 'domain/common/paging'
 
 export default class ResultController {
-  constructor(private resultService: ResultService) {}
+  constructor(
+    private resultService: ResultService,
+    private resultQueries: IResultQueryService
+  ) {}
 
   /**
    * v2 only: gets a user's or all results for a quiz as listings or full. All results
@@ -54,22 +59,19 @@ export default class ResultController {
     // User and quiz both specified, so return a single result for that user
     let result: ResultResponse | ResultListingResponse | null
     if (!format || format === 'full') {
-      result = await this.resultService.getFullUserResultForQuiz(
+      result = await this.resultQueries.findFullByUserAndQuiz(
         queryUser,
         quizId,
         requestUser
       )
     } else {
-      result = await this.resultService.getUserResultListingForQuiz(
+      result = await this.resultQueries.findListingByUserAndQuiz(
         queryUser,
         quizId,
         requestUser
       )
     }
-
-    if (result == null) {
-      return res.status(404).end()
-    }
+    ResultController.assertCanView(result, requestUser)
 
     return res.json(withIdV2(result))
   }
@@ -115,22 +117,19 @@ export default class ResultController {
     // User and quiz both specified, so return a single result for that user
     let result: ResultResponse | ResultListingResponse | null
     if (!format || format === 'full') {
-      result = await this.resultService.getFullUserResultForQuiz(
+      result = await this.resultQueries.findFullByUserAndQuiz(
         queryUser,
         quizId,
         requestUser
       )
     } else {
-      result = await this.resultService.getUserResultListingForQuiz(
+      result = await this.resultQueries.findListingByUserAndQuiz(
         queryUser,
         quizId,
         requestUser
       )
     }
-
-    if (result == null) {
-      return res.status(404).end()
-    }
+    ResultController.assertCanView(result, requestUser)
 
     return res.json(result)
   }
@@ -168,5 +167,33 @@ export default class ResultController {
 
     const body: IdResponse = { id: resultId }
     return res.json(body)
+  }
+
+  /**
+   * Checks the request user may see a single result before it is sent. Who may
+   * see it depends only on ids the result carries: the user who submitted it
+   * and its quiz's owner. So the check runs on the response the query service
+   * returned, after it is loaded. A missing result is reported before a
+   * forbidden one.
+   *
+   * @param result The result the query service found, or `null` if there is
+   *   none
+   * @param requestUserId The id of the request user
+   * @throws NotFoundError If `result` is `null`.
+   * @throws PermissionError If `requestUserId` neither submitted the result
+   *   nor owns its quiz.
+   */
+  private static assertCanView<T extends { user: string; quizOwner: string }>(
+    result: T | null,
+    requestUserId: string
+  ): asserts result is T {
+    if (result == null) {
+      throw new NotFoundError('Result could not be found')
+    }
+    if (result.user !== requestUserId && result.quizOwner !== requestUserId) {
+      throw new PermissionError(
+        'You do not have permission to view this result'
+      )
+    }
   }
 }

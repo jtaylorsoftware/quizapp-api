@@ -163,7 +163,7 @@ describe('QuizService', () => {
     ])
 
     quizRepo.findById.mockResolvedValueOnce(original)
-    resultRepo.findAllByQuizId.mockResolvedValueOnce([
+    resultRepo.findByQuizId.mockResolvedValueOnce([
       createResult({
         user: responderId,
         quiz: quizId,

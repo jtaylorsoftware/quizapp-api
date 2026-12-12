@@ -124,6 +124,43 @@ describe('/api/v3/results', () => {
       expect(res.body).not.toHaveProperty('_id')
     })
 
+    it('if userId is in the query, returns status 200 to the user who submitted the result', async () => {
+      const res = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: studentB.username, password })
+      const studentBId = users.studentB._id!.toString()
+
+      const result = await get(quizIds[1], studentBId, res.body.token).expect(
+        200
+      )
+      expect(result.body.user).toEqual(studentBId)
+    })
+
+    it('if userId is in the query and the user has no result for the quiz, returns status 404', async () => {
+      // studentB's only result is for the second quiz
+      const res = await get(
+        quizIds[0],
+        users.studentB._id!.toString(),
+        token
+      ).expect(404)
+      expect(res.body.errors[0].message).toEqual('Result could not be found')
+    })
+
+    it('if userId is in the query and the request user neither submitted the result nor owns the quiz, returns status 403', async () => {
+      const res = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: studentB.username, password })
+
+      const result = await get(
+        quizIds[0],
+        users.studentA._id!.toString(),
+        res.body.token
+      ).expect(403)
+      expect(result.body.errors[0].message).toEqual(
+        'You do not have permission to view this result'
+      )
+    })
+
     it('returns status 200 and full quiz by default or if format=full ', async () => {
       // @ts-ignore
       const expectFullResult = (result) => {

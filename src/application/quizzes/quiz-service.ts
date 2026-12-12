@@ -146,7 +146,7 @@ export default class QuizService {
 
     // Merge user IDs from existing results with the edit's IDs so
     // the edit cannot remove users that have already taken quiz.
-    const resultsForQuiz = await this.resultsRepo.findAllByQuizId(quizId)
+    const resultsForQuiz = await this.resultsRepo.findByQuizId(quizId)
     for (const result of resultsForQuiz) {
       const user = await this.userRepo.findById(result.user)
       if (user != null) {
