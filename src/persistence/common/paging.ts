@@ -4,22 +4,30 @@ import { Page, PageOptions, resolvePageOptions } from 'domain/common/paging'
 /**
  * Finds one page of documents matching `filter`, newest first (by `_id`),
  * along with the total count of matching documents, in a single query.
+ *
+ * @param itemStages aggregation stages to run on the page's documents only,
+ * such as `$lookup`s, after they are picked. `TItem` is what they produce.
  */
-export async function findPage<T extends Document>(
+export async function findPage<T extends Document, TItem = WithId<T>>(
   collection: Collection<T>,
   filter: Filter<T>,
-  opts?: PageOptions
-): Promise<Page<WithId<T>>> {
+  opts?: PageOptions,
+  itemStages: Document[] = []
+): Promise<Page<TItem>> {
   const { page, limit } = resolvePageOptions(opts)
 
   const [result] = await collection
-    .aggregate<{ items: WithId<T>[]; total: number }>([
+    .aggregate<{ items: TItem[]; total: number }>([
       { $match: filter },
       // Sort on a unique field so the order, and therefore page contents, is stable
       { $sort: { _id: -1 } },
       {
         $facet: {
-          items: [{ $skip: (page - 1) * limit }, { $limit: limit }],
+          items: [
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+            ...itemStages,
+          ],
           total: [{ $count: 'n' }],
         },
       },
