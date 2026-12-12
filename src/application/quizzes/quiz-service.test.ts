@@ -93,13 +93,13 @@ describe('QuizService', () => {
     ).rejects.toMatchObject({ name: 'ServiceInvariantError' })
   })
 
-  it('creates quiz when user exists and throws not found when user is missing', async () => {
+  it('creates quiz when user exists and throws AuthUserNotFoundError when user does not exist', async () => {
     const ownerId = createId()
     const upload = createUploadData({ allowedUsers: ['alice'] })
 
     userRepo.findById.mockResolvedValueOnce(null)
     await expect(service.createQuiz(upload, ownerId)).rejects.toMatchObject({
-      name: 'ServiceInvariantError',
+      name: 'AuthUserNotFoundError',
     })
 
     const alice = createUser({ username: 'alice' })

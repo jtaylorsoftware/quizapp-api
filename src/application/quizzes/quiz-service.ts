@@ -14,6 +14,7 @@ import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { isValidExpiration } from 'domain/quizzes/quiz'
 import { Question } from 'domain/quizzes/questiontypes'
 import {
+  AuthUserNotFoundError,
   NotFoundError,
   PermissionError,
   ServiceInvariantError,
@@ -65,7 +66,7 @@ export default class QuizService {
   /**
    * Creates and saves a new Quiz.
    *
-   * @throws ServiceInvariantError if the user identified by `userId` does not exist.
+   * @throws AuthUserNotFound if the user identified by `userId` does not exist.
    *
    * @param quizData The data for the new Quiz.
    * @param userId The user to identify as the Quiz owner.
@@ -76,7 +77,7 @@ export default class QuizService {
   ): Promise<string> {
     const user = await this.userRepo.findById(userId)
     if (user == null) {
-      throw new ServiceInvariantError('Quiz owner user could not be found')
+      throw new AuthUserNotFoundError('Quiz owner user could not be found')
     }
 
     const {

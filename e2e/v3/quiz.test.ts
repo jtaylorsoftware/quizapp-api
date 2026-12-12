@@ -325,6 +325,48 @@ describe('/api/v3/quizzes', () => {
         .expect(200)
       expect(res.body).toHaveProperty('id')
     })
+
+    it('if the token user no longer exists returns status 401 and errors and does not create quiz', async () => {
+      const username = 'tempteacher'
+      let res = await request(app)
+        .post('/api/v3/users/')
+        .send({
+          username,
+          password,
+          email: 'tempteacher@email.com',
+          role: 'teacher',
+        })
+        .expect(200)
+
+      const { token: staleToken } = res.body
+      const userId = (await db.collection('users').findOne({ username }))!._id
+
+      await request(app)
+        .delete('/api/v3/users/me')
+        .set('x-auth-token', staleToken)
+        .expect(204)
+
+      res = await post(staleToken)
+        .send({
+          title: 'orphan quiz',
+          isPublic: true,
+          expiration: moment().add(1, 'd').toISOString(),
+          publishResults: true,
+          questions: [
+            {
+              text: 'q1',
+              correctAnswer: 0,
+              answers: [{ text: 'a1' }, { text: 'a2' }],
+            },
+          ],
+          allowedUsers: [],
+        })
+        .expect(401)
+      expect(res.body).toHaveProperty('errors')
+      expect(res.body.errors).toHaveLength(1)
+      expect(await quizzes.findOne({ title: 'orphan quiz' })).toBeNull()
+      expect(await quizzes.findOne({ user: userId })).toBeNull()
+    })
   })
 
   describe('PUT :id/edit', () => {

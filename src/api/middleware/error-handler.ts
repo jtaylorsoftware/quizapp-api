@@ -6,6 +6,7 @@ import {
   ServiceInvariantError,
   NotFoundError,
   PermissionError,
+  AuthUserNotFoundError,
 } from 'application/common/errors'
 
 const debug = require('debug')('middleware:errorHandler')
@@ -40,6 +41,10 @@ export default function errorHandler(
 
   if (err instanceof InvalidIdError) {
     return res.status(400).end()
+  }
+
+  if (err instanceof AuthUserNotFoundError) {
+    return res.status(401).json(formatErrorResponse([{ message: err.detail }]))
   }
 
   if (err instanceof PermissionError) {
