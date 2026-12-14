@@ -8,7 +8,7 @@ import IMapper from 'persistence/common/mapper'
  * Converts between {@link User} and the {@link UserModel} that stores it.
  */
 export default class UserMapper implements IMapper<User, UserModel> {
-  fromEntity(doc: WithId<UserModel>): Saved<User> {
+  fromModel(doc: WithId<UserModel>): Saved<User> {
     return {
       id: doc._id.toHexString(),
       createdAt: doc.createdAt,
@@ -20,7 +20,7 @@ export default class UserMapper implements IMapper<User, UserModel> {
     }
   }
 
-  toEntity(data: User): UserModel {
+  toModel(data: User): UserModel {
     return new UserModel(data.username, data.email, data.password, data.role)
   }
 

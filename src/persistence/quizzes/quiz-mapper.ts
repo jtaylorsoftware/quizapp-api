@@ -9,7 +9,7 @@ import IMapper from 'persistence/common/mapper'
  * Converts between {@link Quiz} and the {@link QuizModel} that stores it.
  */
 export default class QuizMapper implements IMapper<Quiz, QuizModel> {
-  fromEntity(doc: WithId<QuizModel>): Saved<Quiz> {
+  fromModel(doc: WithId<QuizModel>): Saved<Quiz> {
     return {
       id: doc._id.toHexString(),
       createdAt: doc.createdAt,
@@ -26,7 +26,7 @@ export default class QuizMapper implements IMapper<Quiz, QuizModel> {
     }
   }
 
-  toEntity(data: Quiz): QuizModel {
+  toModel(data: Quiz): QuizModel {
     return new QuizModel(
       toObjectId(data.user),
       data.title,

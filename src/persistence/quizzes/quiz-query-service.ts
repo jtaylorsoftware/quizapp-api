@@ -58,7 +58,7 @@ export default class QuizQueryService implements IQuizQueryService {
     if (doc.ownerUsername == null) {
       throw new ServiceInvariantError('Quiz owner user could not be found')
     }
-    return toQuizFormResponse(this.mapper.fromEntity(doc), doc.ownerUsername)
+    return toQuizFormResponse(this.mapper.fromModel(doc), doc.ownerUsername)
   }
 
   async findListingPageByUser(
@@ -178,7 +178,7 @@ export default class QuizQueryService implements IQuizQueryService {
    * @returns The quiz as a listing
    */
   private toListing(doc: QuizDoc): QuizListingResponse {
-    return toQuizListingResponse(this.mapper.fromEntity(doc), doc.resultsCount)
+    return toQuizListingResponse(this.mapper.fromModel(doc), doc.resultsCount)
   }
 
   /**
@@ -190,7 +190,7 @@ export default class QuizQueryService implements IQuizQueryService {
    */
   private toFull(doc: QuizDoc): QuizResponse {
     return toQuizResponse(
-      this.mapper.fromEntity(doc),
+      this.mapper.fromModel(doc),
       doc.resultsCount,
       doc.allowedUsernames
     )

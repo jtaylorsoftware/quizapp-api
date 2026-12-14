@@ -13,14 +13,14 @@ export default class ResultRepository implements IResultRepository {
   constructor(private readonly collection: Collection<ResultModel>) {}
 
   async insert(data: Result): Promise<Saved<Result>> {
-    const doc = this.mapper.toEntity(data)
+    const doc = this.mapper.toModel(data)
     const { insertedId } = await this.collection.insertOne(doc)
-    return this.mapper.fromEntity({ ...doc, _id: insertedId })
+    return this.mapper.fromModel({ ...doc, _id: insertedId })
   }
 
   async findById(id: IdType): Promise<Saved<Result> | null> {
     const doc = await this.collection.findOne({ _id: toObjectId(id) })
-    return doc == null ? null : this.mapper.fromEntity(doc)
+    return doc == null ? null : this.mapper.fromModel(doc)
   }
 
   async findByUserAndQuizId(
@@ -31,14 +31,14 @@ export default class ResultRepository implements IResultRepository {
       user: toObjectId(userId),
       quiz: toObjectId(quizId),
     })
-    return doc == null ? null : this.mapper.fromEntity(doc)
+    return doc == null ? null : this.mapper.fromModel(doc)
   }
 
   async findByQuizId(quizId: IdType): Promise<Saved<Result>[]> {
     return this.collection
       .find({ quiz: toObjectId(quizId) })
       .sort({ _id: 1 })
-      .map((doc) => this.mapper.fromEntity(doc))
+      .map((doc) => this.mapper.fromModel(doc))
       .toArray()
   }
 

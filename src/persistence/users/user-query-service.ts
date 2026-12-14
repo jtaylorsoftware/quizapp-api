@@ -26,14 +26,12 @@ export default class UserQueryService implements IUserQueryService {
     const doc = await this.users.findOne({ _id: toObjectId(userId) })
     return doc == null
       ? null
-      : toUserProfileResponse(this.mapper.fromEntity(doc))
+      : toUserProfileResponse(this.mapper.fromModel(doc))
   }
 
   async findPublicById(userId: IdType): Promise<PublicUserResponse | null> {
     const doc = await this.users.findOne({ _id: toObjectId(userId) })
-    return doc == null
-      ? null
-      : toPublicUserResponse(this.mapper.fromEntity(doc))
+    return doc == null ? null : toPublicUserResponse(this.mapper.fromModel(doc))
   }
 
   async findQuizIds(userId: IdType): Promise<IdType[]> {

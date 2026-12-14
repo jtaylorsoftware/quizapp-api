@@ -9,7 +9,7 @@ import IMapper from 'persistence/common/mapper'
  * Converts between {@link Result} and the {@link ResultModel} that stores it.
  */
 export default class ResultMapper implements IMapper<Result, ResultModel> {
-  fromEntity(doc: WithId<ResultModel>): Saved<Result> {
+  fromModel(doc: WithId<ResultModel>): Saved<Result> {
     return {
       id: doc._id.toHexString(),
       createdAt: doc.createdAt,
@@ -21,7 +21,7 @@ export default class ResultMapper implements IMapper<Result, ResultModel> {
     }
   }
 
-  toEntity(data: Result): ResultModel {
+  toModel(data: Result): ResultModel {
     return new ResultModel(
       toObjectId(data.user),
       toObjectId(data.quiz),

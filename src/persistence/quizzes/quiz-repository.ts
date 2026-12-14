@@ -13,21 +13,21 @@ export default class QuizRepository implements IQuizRepository {
   constructor(private readonly collection: Collection<QuizModel>) {}
 
   async insert(data: Quiz): Promise<Saved<Quiz>> {
-    const doc = this.mapper.toEntity(data)
+    const doc = this.mapper.toModel(data)
     const { insertedId } = await this.collection.insertOne(doc)
-    return this.mapper.fromEntity({ ...doc, _id: insertedId })
+    return this.mapper.fromModel({ ...doc, _id: insertedId })
   }
 
   async findById(id: IdType): Promise<Saved<Quiz> | null> {
     const doc = await this.collection.findOne({ _id: toObjectId(id) })
-    return doc == null ? null : this.mapper.fromEntity(doc)
+    return doc == null ? null : this.mapper.fromModel(doc)
   }
 
   async findByUserId(user: IdType): Promise<Saved<Quiz>[]> {
     return this.collection
       .find({ user: toObjectId(user) })
       .sort({ _id: 1 })
-      .map((doc) => this.mapper.fromEntity(doc))
+      .map((doc) => this.mapper.fromModel(doc))
       .toArray()
   }
 

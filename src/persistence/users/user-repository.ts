@@ -13,38 +13,38 @@ export default class UserRepository implements IUserRepository {
   constructor(private readonly collection: Collection<UserModel>) {}
 
   async insert(data: User): Promise<Saved<User>> {
-    const doc = this.mapper.toEntity(data)
+    const doc = this.mapper.toModel(data)
     const { insertedId } = await this.collection.insertOne(doc)
-    return this.mapper.fromEntity({ ...doc, _id: insertedId })
+    return this.mapper.fromModel({ ...doc, _id: insertedId })
   }
 
   async findById(id: IdType): Promise<Saved<User> | null> {
     const doc = await this.collection.findOne({ _id: toObjectId(id) })
-    return doc == null ? null : this.mapper.fromEntity(doc)
+    return doc == null ? null : this.mapper.fromModel(doc)
   }
 
   async findByIds(ids: readonly IdType[]): Promise<Saved<User>[]> {
     return this.collection
       .find({ _id: { $in: toObjectIds(ids) } })
-      .map((doc) => this.mapper.fromEntity(doc))
+      .map((doc) => this.mapper.fromModel(doc))
       .toArray()
   }
 
   async findByUsernames(usernames: readonly string[]): Promise<Saved<User>[]> {
     return this.collection
       .find({ username: { $in: [...usernames] } })
-      .map((doc) => this.mapper.fromEntity(doc))
+      .map((doc) => this.mapper.fromModel(doc))
       .toArray()
   }
 
   async findByEmail(email: string): Promise<Saved<User> | null> {
     const doc = await this.collection.findOne({ email })
-    return doc == null ? null : this.mapper.fromEntity(doc)
+    return doc == null ? null : this.mapper.fromModel(doc)
   }
 
   async findByUsername(username: string): Promise<Saved<User> | null> {
     const doc = await this.collection.findOne({ username })
-    return doc == null ? null : this.mapper.fromEntity(doc)
+    return doc == null ? null : this.mapper.fromModel(doc)
   }
 
   async updateEmail(user: IdType, email: string): Promise<void> {

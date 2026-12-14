@@ -350,7 +350,7 @@ export default class ResultQueryService implements IResultQueryService {
       )
     }
     return convert(
-      this.mapper.fromEntity(doc),
+      this.mapper.fromModel(doc),
       { username, ownerUsername, quizTitle: quizInfo.title },
       { redact: redact(quizInfo) }
     )
