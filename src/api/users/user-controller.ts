@@ -1,5 +1,6 @@
 import { Request, Response } from 'express'
 
+import { getFormat } from 'api/middleware/validation/format'
 import { getPageOptions } from 'api/middleware/validation/paging'
 
 import { TokenResponse, withIdV2 } from 'application/common/dto'
@@ -85,9 +86,9 @@ export default class UserController {
     req: Request,
     res: Response<QuizResponseV2[] | QuizListingResponseV2[]>
   ) => {
-    const { format } = req.query
+    const format = getFormat(req)
     const { id: userId } = req.user!
-    if (!format || format === 'full') {
+    if (format === 'full') {
       const quizzes = await this.quizQueries.findFullByUser(userId)
       const withResultIds = await Promise.all(
         quizzes.map(async (quiz) =>
@@ -108,11 +109,11 @@ export default class UserController {
     req: Request,
     res: Response<Page<QuizResponse> | Page<QuizListingResponse>>
   ) => {
-    const { format } = req.query
+    const format = getFormat(req)
     const { id: userId } = req.user!
     const pageOptions = getPageOptions(req)
     let quizzes: Page<QuizResponse> | Page<QuizListingResponse> // list must be all same type
-    if (!format || format === 'full') {
+    if (format === 'full') {
       quizzes = await this.quizQueries.findFullPageByUser(userId, pageOptions)
     } else {
       quizzes = await this.quizQueries.findListingPageByUser(
@@ -130,10 +131,10 @@ export default class UserController {
     req: Request,
     res: Response<ResultResponseV2[] | ResultListingResponseV2[]>
   ) => {
-    const { format } = req.query
+    const format = getFormat(req)
     const { id: userId } = req.user!
     let results: ResultResponseV2[] | ResultListingResponseV2[] // list must be all same type
-    if (!format || format === 'full') {
+    if (format === 'full') {
       results = (await this.resultQueries.findFullByUser(userId)).map(withIdV2)
     } else {
       results = (await this.resultQueries.findListingsByUser(userId)).map(
@@ -151,10 +152,10 @@ export default class UserController {
     req: Request,
     res: Response<Page<ResultResponse> | Page<ResultListingResponse>>
   ) => {
-    const { format } = req.query
+    const format = getFormat(req)
     const { id: userId } = req.user!
     const pageOptions = getPageOptions(req)
-    if (!format || format === 'full') {
+    if (format === 'full') {
       return res.json(
         await this.resultQueries.findFullPageByUser(userId, pageOptions)
       )
@@ -173,11 +174,11 @@ export default class UserController {
     req: Request<UserParams>,
     res: Response<Page<ResultResponse> | Page<ResultListingResponse>>
   ) => {
-    const { format } = req.query
+    const format = getFormat(req)
     const { id: teacherId } = req.user!
     const { id: userId } = req.params
     const pageOptions = getPageOptions(req)
-    if (!format || format === 'full') {
+    if (format === 'full') {
       return res.json(
         await this.resultQueries.findFullPageByUserAndQuizOwner(
           userId,

@@ -63,6 +63,7 @@ describe('/api/v2/users', () => {
           username,
           password: 'password',
           email: 'testuseremail@email.com',
+          role: 'student',
         })
         .expect(200)
         .expect('Content-Type', /json/)
@@ -81,6 +82,7 @@ describe('/api/v2/users', () => {
           username,
           password: 'password',
           email: 'testuseremail@email.com',
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(409)
@@ -97,6 +99,7 @@ describe('/api/v2/users', () => {
           username,
           password: 'password',
           email: teacherA.email,
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(409)
@@ -113,6 +116,7 @@ describe('/api/v2/users', () => {
           username,
           password: 'password',
           email: 'testuseremail@email.com',
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(400)
@@ -130,6 +134,7 @@ describe('/api/v2/users', () => {
           username,
           password: 'password',
           email: 'testuseremail@email.com',
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(400)
@@ -148,6 +153,7 @@ describe('/api/v2/users', () => {
           username,
           password,
           email: 'testuseremail@email.com',
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(400)
@@ -166,6 +172,7 @@ describe('/api/v2/users', () => {
           username,
           password,
           email: 'testuseremail@email.com',
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(400)
@@ -184,6 +191,7 @@ describe('/api/v2/users', () => {
           username,
           password: 'password',
           email: 'testuseremail', // no @email.com
+          role: 'student',
         })
         .expect('Content-Type', /json/)
         .expect(400)
@@ -192,6 +200,26 @@ describe('/api/v2/users', () => {
       expect(res.body.errors[0].field).toEqual('email')
       expect(await usersCol.findOne({ username })).toBeNull()
     })
+
+    it.each([undefined, 'admin', ['student']])(
+      'if role is %p returns status 400 and errors',
+      async (role) => {
+        const username = 'testuser'
+        const res = await request(app)
+          .post('/api/v2/users/')
+          .send({
+            username,
+            password: 'password',
+            email: 'testuseremail@email.com',
+            role,
+          })
+          .expect(400)
+
+        expect(res.body.errors).toHaveLength(1)
+        expect(res.body.errors[0].field).toEqual('role')
+        expect(await usersCol.findOne({ username })).toBeNull()
+      }
+    )
   })
 
   describe('POST /auth', () => {
@@ -226,6 +254,16 @@ describe('/api/v2/users', () => {
         .expect(400)
 
       expect(res.body).toHaveProperty('errors')
+      expect(res.body.errors[0].field).toEqual('username')
+    })
+
+    it('if username is not a string returns status 400 and errors', async () => {
+      const res = await request(app)
+        .post('/api/v2/users/auth')
+        .send({ username: [username], password })
+        .expect(400)
+
+      expect(res.body.errors).toHaveLength(1)
       expect(res.body.errors[0].field).toEqual('username')
     })
 

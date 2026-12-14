@@ -1,17 +1,18 @@
 import { Router } from 'express'
-import { check } from 'express-validator'
 
 import UserController from './user-controller'
 import authenticate from 'api/middleware/auth'
-import { pagingValidators } from 'api/middleware/validation/paging'
-import resolveErrors from 'api/middleware/validation/resolve-errors'
-import * as validators from 'api/middleware/validation/user'
+import { pagedFormatQuery } from 'api/middleware/validation/paging'
+import { validateRequest } from 'api/middleware/validation/validate-request'
+import * as schemas from 'api/middleware/validation/user'
 import { ALLOWED_ROLES_ANY } from 'domain/users/user'
-import { checkFormat } from 'api/middleware/validation/format'
+import { formatQuery } from 'api/middleware/validation/format'
 import { versioned } from 'api/common/versioning'
 
 export default function userRoutes(c: UserController): Router {
   const router = Router()
+  const validateFormat = validateRequest({ query: formatQuery })
+  const validatePagedFormat = validateRequest({ query: pagedFormatQuery })
 
   // The authenticated user's own info, without sensitive fields
   router.get(
@@ -25,8 +26,8 @@ export default function userRoutes(c: UserController): Router {
     '/me/quizzes',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
-      2: [checkFormat, resolveErrors, c.getUsersQuizzesV2],
-      3: [checkFormat, ...pagingValidators, resolveErrors, c.getUsersQuizzes],
+      2: [validateFormat, c.getUsersQuizzesV2],
+      3: [validatePagedFormat, c.getUsersQuizzes],
     })
   )
 
@@ -35,24 +36,22 @@ export default function userRoutes(c: UserController): Router {
     '/me/results',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
-      2: [checkFormat, resolveErrors, c.getUsersResultsV2],
-      3: [checkFormat, ...pagingValidators, resolveErrors, c.getUsersResults],
+      2: [validateFormat, c.getUsersResultsV2],
+      3: [validatePagedFormat, c.getUsersResults],
     })
   )
 
   router.put(
     '/me/email',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    validators.checkEmail,
-    resolveErrors,
+    validateRequest({ body: schemas.changeEmailBody }),
     c.changeUserEmail
   )
 
   router.put(
     '/me/password',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    validators.checkPassword,
-    resolveErrors,
+    validateRequest({ body: schemas.changePasswordBody }),
     c.changeUserPassword
   )
 
@@ -72,9 +71,7 @@ export default function userRoutes(c: UserController): Router {
     versioned({
       3: [
         authenticate({ allowedRoles: ['teacher'] }),
-        checkFormat,
-        ...pagingValidators,
-        resolveErrors,
+        validatePagedFormat,
         c.getResultsForUser,
       ],
     })
@@ -82,25 +79,14 @@ export default function userRoutes(c: UserController): Router {
 
   router.post(
     '/auth',
-    check('username', 'Please enter your username.').isLength({
-      min: 1,
-      max: 50,
-    }),
-    check('password', 'Please enter your password.').isLength({
-      min: 1,
-      max: 50,
-    }),
-    resolveErrors,
+    validateRequest({ body: schemas.authorizeUserBody }),
     c.authorizeUser
   )
 
   // Registers a user
   router.post(
     '/',
-    validators.checkUsername,
-    validators.checkEmail,
-    validators.checkPassword,
-    resolveErrors,
+    validateRequest({ body: schemas.registerUserBody }),
     c.registerUser
   )
 
