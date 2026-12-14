@@ -1,5 +1,7 @@
 import { Request, Response } from 'express'
 
+import { getFormat } from 'api/middleware/validation/format'
+
 import { IdResponse, withIdV2 } from 'application/common/dto'
 import {
   CreateQuizRequest,
@@ -36,8 +38,8 @@ export default class QuizController {
   ) => {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
-    const { format } = req.query
-    if (!format || format === 'full') {
+    const format = getFormat(req)
+    if (format === 'full') {
       const quiz = await this.quizQueries.findFullById(quizId)
       if (quiz == null) {
         return res.status(404).end()
@@ -65,8 +67,8 @@ export default class QuizController {
   ) => {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
-    const { format } = req.query
-    if (!format || format === 'full') {
+    const format = getFormat(req)
+    if (format === 'full') {
       const quiz = await this.quizQueries.findFullById(quizId)
       if (quiz == null) {
         return res.status(404).end()

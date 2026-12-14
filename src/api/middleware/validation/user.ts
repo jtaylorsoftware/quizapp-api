@@ -24,9 +24,6 @@ export const checkUsername = z
   .max(MAX_USERNAME_LEN, { error: USERNAME_MESSAGE })
   .regex(/^[a-z0-9]+$/i, { error: USERNAME_MESSAGE })
 
-export const isValidUsername = (username: unknown) =>
-  checkUsername.safeParse(username).success
-
 export const checkPassword = z
   .string({ error: PASSWORD_MESSAGE })
   .min(MIN_PASSWORD_LEN, { error: PASSWORD_MESSAGE })

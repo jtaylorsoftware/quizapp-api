@@ -2,22 +2,23 @@ import { Router } from 'express'
 
 import QuizController from './quiz-controller'
 import authenticate from 'api/middleware/auth'
-import * as validators from 'api/middleware/validation/quiz'
-import resolveErrors from 'api/middleware/validation/resolve-errors'
+import * as schemas from 'api/middleware/validation/quiz'
+import { validateRequest } from 'api/middleware/validation/validate-request'
 import { ALLOWED_ROLES_ANY } from 'domain/users/user'
-import { checkFormat } from 'api/middleware/validation/format'
+import { formatQuery } from 'api/middleware/validation/format'
 import { versioned } from 'api/common/versioning'
 
 export default function quizRoutes(c: QuizController): Router {
   const router = Router()
+  const validateFormat = validateRequest({ query: formatQuery })
 
   // Returns a quiz as listing or full format, only if the request user owns it
   router.get(
     '/:id',
     authenticate({ allowedRoles: ['teacher'] }),
     versioned({
-      2: [checkFormat, resolveErrors, c.getQuizV2],
-      3: [checkFormat, resolveErrors, c.getQuiz],
+      2: [validateFormat, c.getQuizV2],
+      3: [validateFormat, c.getQuiz],
     })
   )
 
@@ -32,27 +33,31 @@ export default function quizRoutes(c: QuizController): Router {
   router.post(
     '/',
     authenticate({ allowedRoles: ['teacher'] }),
-    validators.checkTitle,
-    validators.checkIsPublic,
-    validators.checkPublishResults,
-    validators.checkExpiration,
-    validators.checkAllowedUsers,
-    validators.checkQuestions,
-    resolveErrors,
-    c.createQuiz
+    versioned({
+      2: [validateRequest({ body: schemas.createQuizBodyV2 }), c.createQuiz],
+      3: [validateRequest({ body: schemas.createQuizBody }), c.createQuiz],
+    })
   )
 
-  // Edits an existing quiz
+  // Edits an existing quiz. The body's quiz id must match :id; fields the server
+  // sets (user, dates, counts) are ignored. `:id` is one path segment, so a string.
   router.put(
     '/:id/edit',
     authenticate({ allowedRoles: ['teacher'] }),
-    validators.checkTitle,
-    validators.checkIsPublic,
-    validators.checkPublishResults,
-    validators.checkAllowedUsers,
-    validators.checkQuestions,
-    resolveErrors,
-    c.editQuiz
+    versioned({
+      2: [
+        validateRequest({
+          body: (req) => schemas.editQuizBodyV2(req.params.id as string),
+        }),
+        c.editQuiz,
+      ],
+      3: [
+        validateRequest({
+          body: (req) => schemas.editQuizBody(req.params.id as string),
+        }),
+        c.editQuiz,
+      ],
+    })
   )
 
   // Deletes a quiz

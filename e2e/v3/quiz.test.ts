@@ -205,7 +205,6 @@ describe('/api/v3/quizzes', () => {
         'title',
         'isPublic',
         'expiration',
-        'allowedUsers',
         'questions',
         'publishResults',
       ])
@@ -228,6 +227,7 @@ describe('/api/v3/quizzes', () => {
           publishResults: true,
           questions: [
             {
+              type: 'MultipleChoice',
               text: 'q1',
               correctAnswer: 0,
               answers: [{ text: 'a1' }, { text: 'a2' }],
@@ -250,6 +250,7 @@ describe('/api/v3/quizzes', () => {
           publishResults: true,
           questions: [
             {
+              type: 'MultipleChoice',
               text: 'q1',
               answers: [{ text: 'a1' }, { text: 'a2' }],
             },
@@ -271,6 +272,7 @@ describe('/api/v3/quizzes', () => {
           publishResults: true,
           questions: [
             {
+              type: 'MultipleChoice',
               text: 'q1',
               correctAnswer: 1,
               answers: [{}, { text: 'a2' }],
@@ -284,6 +286,77 @@ describe('/api/v3/quizzes', () => {
       expect(res.body.errors[0].field).toEqual('questions')
     })
 
+    it('if several questions are invalid returns status 400 and an error for each, with its index', async () => {
+      const res = await post(token)
+        .send({
+          title: 'test quiz',
+          isPublic: true,
+          expiration: moment().add(1, 'd').toISOString(),
+          publishResults: true,
+          questions: [
+            {
+              type: 'MultipleChoice',
+              text: '',
+              correctAnswer: 0,
+              answers: [{ text: 'a1' }, { text: 'a2' }],
+            },
+            {
+              type: 'MultipleChoice',
+              text: 'q2',
+              correctAnswer: 0,
+              answers: [{ text: 'a1' }, { text: 'a2' }],
+            },
+            { type: 'FillIn', text: 'q3' },
+            { text: 'q4', correctAnswer: 'a' },
+          ],
+        })
+        .expect(400)
+      expect(res.body.errors).toHaveLength(3)
+      expect(res.body.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            field: 'questions',
+            index: 0,
+            message: 'Question text must be a non-empty string',
+          }),
+          expect.objectContaining({
+            field: 'questions',
+            index: 2,
+            message: 'Fill-in correct answer must be a non-empty string',
+          }),
+          expect.objectContaining({
+            field: 'questions',
+            index: 3,
+            message: 'Question type must be one of: FillIn, MultipleChoice',
+          }),
+        ])
+      )
+    })
+
+    it('if settings are not booleans returns status 400 and an error for each', async () => {
+      const res = await post(token)
+        .send({
+          title: 'test quiz',
+          isPublic: 'true',
+          expiration: moment().add(1, 'd').toISOString(),
+          publishResults: true,
+          showCorrectAnswers: 'false',
+          questions: [
+            {
+              type: 'MultipleChoice',
+              text: 'q1',
+              correctAnswer: 0,
+              answers: [{ text: 'a1' }, { text: 'a2' }],
+            },
+          ],
+        })
+        .expect(400)
+      expect(res.body.errors).toHaveLength(2)
+      expect(
+        res.body.errors.map((error: ValidationError) => error.field).sort()
+      ).toEqual(['isPublic', 'showCorrectAnswers'])
+    })
+
     it('if expiration date is in past returns status 400 and expiration error', async () => {
       const res = await post(token)
         .send({
@@ -293,6 +366,7 @@ describe('/api/v3/quizzes', () => {
           publishResults: true,
           questions: [
             {
+              type: 'MultipleChoice',
               text: 'q1',
               correctAnswer: 0,
               answers: [{ text: 'a1' }, { text: 'a2' }],
@@ -315,6 +389,7 @@ describe('/api/v3/quizzes', () => {
           publishResults: true,
           questions: [
             {
+              type: 'MultipleChoice',
               text: 'q1',
               correctAnswer: 0,
               answers: [{ text: 'a1' }, { text: 'a2' }],
@@ -354,6 +429,7 @@ describe('/api/v3/quizzes', () => {
           publishResults: true,
           questions: [
             {
+              type: 'MultipleChoice',
               text: 'q1',
               correctAnswer: 0,
               answers: [{ text: 'a1' }, { text: 'a2' }],
@@ -380,6 +456,9 @@ describe('/api/v3/quizzes', () => {
         .set('x-auth-token', token ?? '')
     }
 
+    // The quiz as a v3 client sends it back: with its id as `id`
+    const withId = (quiz: any) => ({ ...quiz, id: quiz._id.toHexString() })
+
     beforeAll(async () => {
       let res = await request(app)
         .post('/api/v3/users/auth')
@@ -404,7 +483,34 @@ describe('/api/v3/quizzes', () => {
       let { token } = res.body
       const quiz = await quizzes.findOne({ title: 'test quiz' })
       // @ts-ignore
-      await put(quiz._id.toHexString(), token).send(quiz).expect(403)
+      await put(quiz._id.toHexString(), token).send(withId(quiz)).expect(403)
+    })
+
+    it('if the body id is missing returns status 400 and errors', async () => {
+      const quiz: any = await quizzes.findOne({ title: 'test quiz' })
+      const res = await put(quiz._id.toHexString(), token)
+        .send(quiz)
+        .expect(400)
+      expect(res.body.errors).toHaveLength(1)
+      expect(res.body.errors[0].field).toEqual('id')
+    })
+
+    it('if the body id does not match the path id returns status 400 and errors', async () => {
+      const quiz: any = await quizzes.findOne({ title: 'test quiz' })
+      const res = await put(quiz._id.toHexString(), token)
+        .send({ ...quiz, id: new ObjectId().toHexString() })
+        .expect(400)
+      expect(res.body.errors).toHaveLength(1)
+      expect(res.body.errors[0].field).toEqual('id')
+    })
+
+    it('if expiration is not an ISO-8601 date returns status 400 and errors', async () => {
+      const quiz: any = await quizzes.findOne({ title: 'test quiz' })
+      const res = await put(quiz._id.toHexString(), token)
+        .send({ ...withId(quiz), expiration: 'tomorrow' })
+        .expect(400)
+      expect(res.body.errors).toHaveLength(1)
+      expect(res.body.errors[0].field).toEqual('expiration')
     })
 
     it('if title is empty in edits returns status 400 and errors', async () => {
@@ -412,7 +518,7 @@ describe('/api/v3/quizzes', () => {
       // @ts-ignore
       const res = await put(quiz._id.toHexString(), token)
         .send({
-          ...quiz,
+          ...withId(quiz),
           title: '',
         })
         .expect(400)
@@ -429,7 +535,7 @@ describe('/api/v3/quizzes', () => {
       // @ts-ignore
       const res = await put(quiz._id.toHexString(), token)
         // @ts-ignore
-        .send(quiz)
+        .send(withId(quiz))
         .expect(400)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -445,7 +551,7 @@ describe('/api/v3/quizzes', () => {
       quiz['allowedUsers'] = [...allowedUsers, 'a really invalid username']
 
       const res = await put(quiz._id.toHexString(), token)
-        .send(quiz)
+        .send(withId(quiz))
         .expect(400)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -460,7 +566,7 @@ describe('/api/v3/quizzes', () => {
       // @ts-ignore
       const res = await put(quiz._id.toHexString(), token)
         // @ts-ignore
-        .send(quiz)
+        .send(withId(quiz))
         .expect(400)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -477,7 +583,7 @@ describe('/api/v3/quizzes', () => {
       ]
 
       const res = await put(quiz._id.toHexString(), token)
-        .send(quiz)
+        .send(withId(quiz))
         .expect(400)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -494,7 +600,7 @@ describe('/api/v3/quizzes', () => {
       ]
 
       const res = await put(quiz._id.toHexString(), token)
-        .send(quiz)
+        .send(withId(quiz))
         .expect(400)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -514,7 +620,7 @@ describe('/api/v3/quizzes', () => {
       // @ts-ignore
       const res = await put(quiz._id.toHexString(), token)
         // @ts-ignore
-        .send(quiz)
+        .send(withId(quiz))
         .expect(409)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -524,13 +630,14 @@ describe('/api/v3/quizzes', () => {
     it('if a question has been added returns status 409 and errors', async () => {
       const quiz: any = await quizzes.findOne({ title: 'test quiz' })
       quiz.questions.push({
+        type: 'MultipleChoice',
         text: 'q2',
         correctAnswer: 0,
         answers: [{ text: 'a' }, { text: 'b' }],
       })
 
       const res = await put(quiz._id.toHexString(), token)
-        .send(quiz)
+        .send(withId(quiz))
         .expect(409)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
@@ -549,7 +656,7 @@ describe('/api/v3/quizzes', () => {
         ],
       }
       const res = await put(quiz._id.toHexString(), token)
-        .send(quiz)
+        .send(withId(quiz))
         .expect(409)
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors).toHaveLength(1)
