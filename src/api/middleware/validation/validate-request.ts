@@ -19,8 +19,9 @@ export interface RequestSchemas {
 export function validateRequest(schemas: RequestSchemas) {
   return (req: Request, res: Response, next: NextFunction) => {
     const errors = [
-      // A request without a body still reports each required field as missing
-      ...check(schemas.body, req, req.body ?? {}),
+      // A request without an object body (none, or a JSON array or primitive) reports
+      // each required field as missing, instead of one error about the body's type
+      ...check(schemas.body, req, isPlainObject(req.body) ? req.body : {}),
       ...check(schemas.query, req, req.query),
     ]
     if (errors.length > 0) {
@@ -28,6 +29,10 @@ export function validateRequest(schemas: RequestSchemas) {
     }
     return next()
   }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function check(

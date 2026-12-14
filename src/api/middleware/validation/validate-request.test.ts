@@ -118,6 +118,16 @@ describe('validateRequest', () => {
     ])
   })
 
+  it.each([[[]], [['title']], [null], ['quiz'], [5]])(
+    'reports the fields of a non-object body (%j) as missing',
+    (body) => {
+      const { errors } = run({ body: title }, { body })
+      expect(errors).toEqual([
+        { field: 'title', message: 'Title must be text', value: null },
+      ])
+    }
+  )
+
   it('reports body errors before query errors', () => {
     const query = z.object({ quiz: z.string({ error: 'Quiz id is required' }) })
     const { errors } = run({ body: title, query }, { body: {}, query: {} })
