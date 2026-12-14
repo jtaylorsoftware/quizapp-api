@@ -95,7 +95,7 @@ export default class QuizService {
     const quiz = await this.quizRepo.insert({
       user: user.id,
       title,
-      expiration,
+      expiration: new Date(expiration),
       isPublic,
       questions: questions.map(toQuestion),
       allowedUsers: allowed.map((allowedUser) => allowedUser.id),
@@ -155,7 +155,7 @@ export default class QuizService {
 
     await this.quizRepo.update(quizId, {
       title: edits.title,
-      expiration: edits.expiration,
+      expiration: new Date(edits.expiration),
       isPublic: edits.isPublic,
       publishResults: edits.publishResults,
       questions: edits.questions.map(toQuestion),
@@ -200,7 +200,7 @@ export default class QuizService {
   private canUserViewQuiz(userId: string, quiz: Quiz): boolean {
     return (
       quiz.isPublic ||
-      quiz.user === userId ||
+      QuizService.userOwnsQuiz(userId, quiz) ||
       quiz.allowedUsers.includes(userId)
     )
   }
@@ -256,9 +256,10 @@ export default class QuizService {
   ): ValidationError[] {
     const errors = []
 
+    const expiration = new Date(edits.expiration)
     if (
-      !isValidExpiration(edits.expiration) &&
-      edits.expiration !== original.expiration
+      !isValidExpiration(expiration) &&
+      expiration.getTime() !== original.expiration.getTime()
     ) {
       errors.push({
         field: 'expiration',

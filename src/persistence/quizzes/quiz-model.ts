@@ -6,11 +6,14 @@ import { Question } from 'domain/quizzes/questiontypes'
  * Represents a stored quiz document.
  */
 export default class Quiz extends Model {
+  /** When the document was last changed; repositories set it on every update. */
+  updatedAt: Date
+
   /**
    * Creates a new Quiz instance.
    * @param user ID of owner
    * @param title Title of quiz
-   * @param expiration Expiration date of quiz (as ISO string)
+   * @param expiration When the quiz stops accepting answers
    * @param isPublic Can anyone with link view quiz
    * @param questions Array of questions
    * @param allowedUsers IDs of users allowed to take a private quiz
@@ -21,7 +24,7 @@ export default class Quiz extends Model {
   constructor(
     public user: ObjectId,
     public title: string,
-    public expiration: string,
+    public expiration: Date,
     public isPublic: boolean = true,
     public questions: Question[] = [],
     public allowedUsers: ObjectId[] = [],
@@ -30,6 +33,7 @@ export default class Quiz extends Model {
     public publishResults: boolean = false
   ) {
     super()
+    this.updatedAt = this.createdAt
     this.user = ObjectId.isValid(user) ? user : new ObjectId()
   }
 }

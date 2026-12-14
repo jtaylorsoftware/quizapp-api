@@ -63,7 +63,7 @@ describe('ResultQueryService', () => {
     const doc = new Quiz(
       quizOwner,
       'Quiz title',
-      new Date(Date.now() + 60_000).toISOString(),
+      new Date(Date.now() + 60_000),
       true,
       [],
       [],

@@ -135,7 +135,7 @@ export default class QuizController {
     } = req.body
     const quizData: CreateQuizRequest = {
       title,
-      expiration: new Date(req.body.expiration).toISOString(),
+      expiration: req.body.expiration,
       isPublic,
       questions,
       allowedUsers,

@@ -34,7 +34,7 @@ export default class QuizRepository implements IQuizRepository {
   async update(id: IdType, data: Partial<Quiz>): Promise<void> {
     await this.collection.updateOne(
       { _id: toObjectId(id) },
-      { $set: this.mapper.toUpdate(data) }
+      { $set: { ...this.mapper.toUpdate(data), updatedAt: new Date() } }
     )
   }
 

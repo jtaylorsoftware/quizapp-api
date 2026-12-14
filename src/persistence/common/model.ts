@@ -2,8 +2,8 @@ import { ObjectId } from 'mongodb'
 
 export default abstract class Model {
   _id?: ObjectId
-  date: string
+  createdAt: Date
   protected constructor() {
-    this.date = new Date().toISOString()
+    this.createdAt = new Date()
   }
 }

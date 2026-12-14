@@ -13,7 +13,7 @@ import { RequestBody } from 'api/middleware/validation/request-body'
 export const checkExpiration = body(
   'expiration',
   'Expiration must be a date and time in the future'
-).custom(isValidExpiration)
+).custom((expiration) => isValidExpiration(new Date(expiration)))
 
 export function isValidTitle(title?: string) {
   return title != null && title.length > 0

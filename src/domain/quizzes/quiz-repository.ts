@@ -26,7 +26,7 @@ export interface IQuizRepository extends IRepository<Quiz> {
   deleteByUserId(user: IdType): Promise<number>
 
   /**
-   * Replaces the given fields of one, except its `id` and `date`.
+   * Replaces the given fields of a quiz, except its `id` and `createdAt`, and sets its `updatedAt`.
    * @param data values to replace current values with
    */
   update(id: IdType, data: Partial<Quiz>): Promise<void>

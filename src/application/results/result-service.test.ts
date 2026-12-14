@@ -154,7 +154,7 @@ describe('ResultService', () => {
     const expiredQuiz = createQuiz({
       id: quizId,
       user: userId,
-      expiration: new Date(Date.now() - 60_000).toISOString(),
+      expiration: new Date(Date.now() - 60_000),
       allowMultipleResponses: true,
       questions: [createQuestion()],
     })
@@ -173,7 +173,7 @@ describe('ResultService', () => {
       id: quizId,
       user: userId,
       allowMultipleResponses: false,
-      expiration: new Date(Date.now() + 60_000).toISOString(),
+      expiration: new Date(Date.now() + 60_000),
       questions: [createQuestion()],
     })
     quizRepo.findById.mockResolvedValueOnce(duplicateQuiz)
@@ -197,7 +197,7 @@ describe('ResultService', () => {
       id: quizId,
       user: userId,
       allowMultipleResponses: true,
-      expiration: new Date(Date.now() + 60_000).toISOString(),
+      expiration: new Date(Date.now() + 60_000),
       questions: [createQuestion(), createQuestion()],
     })
     quizRepo.findById.mockResolvedValueOnce(lengthMismatchQuiz)
@@ -224,7 +224,7 @@ describe('ResultService', () => {
     const quiz = createQuiz({
       id: quizId,
       user: ownerId,
-      expiration: new Date(Date.now() + 60_000).toISOString(),
+      expiration: new Date(Date.now() + 60_000),
       showCorrectAnswers: true,
       allowMultipleResponses: true,
       questions: [createQuestion()],

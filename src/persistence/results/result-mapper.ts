@@ -12,7 +12,7 @@ export default class ResultMapper implements IMapper<Result, ResultModel> {
   fromEntity(doc: WithId<ResultModel>): Saved<Result> {
     return {
       id: doc._id.toHexString(),
-      date: doc.date,
+      createdAt: doc.createdAt,
       user: doc.user.toHexString(),
       quiz: doc.quiz.toHexString(),
       quizOwner: doc.quizOwner.toHexString(),
@@ -34,7 +34,7 @@ export default class ResultMapper implements IMapper<Result, ResultModel> {
   toUpdate(data: Partial<Result>): Partial<ResultModel> {
     const {
       id: _ignoredId,
-      date: _ignoredDate,
+      createdAt: _ignoredCreatedAt,
       user,
       quiz,
       quizOwner,

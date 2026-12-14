@@ -9,6 +9,9 @@ import { UserRole } from 'domain/users/user'
  * @param role The user's role in the application, which determines their permissions.
  */
 export default class User extends Model {
+  /** When the document was last changed; repositories set it on every update. */
+  updatedAt: Date
+
   constructor(
     public username: string,
     public email: string,
@@ -16,5 +19,6 @@ export default class User extends Model {
     public role: UserRole
   ) {
     super()
+    this.updatedAt = this.createdAt
   }
 }

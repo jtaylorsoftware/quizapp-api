@@ -20,7 +20,7 @@ export const SEED_PASSWORD = 'password'
 const FIXED_SALT = '$2b$10$quizappseedsaltquizapp'
 
 // Far enough out that seeded quizzes never expire during development.
-const OPEN_EXPIRATION = '2099-12-31T23:59:59.000Z'
+const OPEN_EXPIRATION = new Date('2099-12-31T23:59:59.000Z')
 
 // Fixed dates in the past, so every run produces the same data.
 const USERS_CREATED_AT = Date.parse('2026-01-01T00:00:00.000Z')
@@ -58,7 +58,7 @@ const BUSY_QUIZ_RESPONSES: Record<number, number> = {
  * Builds an ObjectId whose embedded timestamp matches `time`.
  *
  * The API pages quizzes "newest first" by `_id`, so ids have to sort the same
- * way as the `date` field for seeded data to look realistic.
+ * way as the `createdAt` field for seeded data to look realistic.
  */
 function idAt(time: number): ObjectId {
   return ObjectId.createFromTime(Math.floor(time / 1000))
@@ -72,7 +72,8 @@ function seedUser(
   const time = USERS_CREATED_AT + index * MINUTE
   return {
     _id: idAt(time),
-    date: new Date(time).toISOString(),
+    createdAt: new Date(time),
+    updatedAt: new Date(time),
     username,
     email: `${username}@example.com`,
     password: bcrypt.hashSync(SEED_PASSWORD, FIXED_SALT),
@@ -152,12 +153,11 @@ function seedQuiz(quizIndex: number): Quiz & { _id: ObjectId } {
 
   return {
     _id: idAt(time),
-    date: new Date(time).toISOString(),
+    createdAt: new Date(time),
+    updatedAt: new Date(time),
     user: seedTeachers.teacher1._id,
     title: `Arithmetic Quiz ${quizIndex + 1}`,
-    expiration: isExpired
-      ? new Date(time + 7 * DAY).toISOString()
-      : OPEN_EXPIRATION,
+    expiration: isExpired ? new Date(time + 7 * DAY) : OPEN_EXPIRATION,
     isPublic,
     questions: Array.from({ length: questionCount }, (_, q) =>
       buildQuestion(quizIndex, q, questionType(quizIndex, q))
@@ -225,7 +225,7 @@ function seedResult(
 ): Result & { _id: ObjectId } {
   // Submitted 5 minutes apart within hours of the quiz being created:
   // before any expiration, and before the next day's quiz.
-  const time = Date.parse(quiz.date) + (studentIndex + 1) * 5 * MINUTE
+  const time = quiz.createdAt.getTime() + (studentIndex + 1) * 5 * MINUTE
   const questionCount = quiz.questions.length
   let score = 0
 
@@ -256,7 +256,7 @@ function seedResult(
 
   return {
     _id: idAt(time),
-    date: new Date(time).toISOString(),
+    createdAt: new Date(time),
     user: seedStudents[studentIndex]._id,
     quiz: quiz._id,
     quizOwner: quiz.user,

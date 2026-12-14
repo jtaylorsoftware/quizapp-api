@@ -2,13 +2,13 @@ import { IdType } from 'domain/common/entity-id'
 import Saved from 'domain/common/saved'
 
 /**
- * Stores and finds a generic domain object by id. Saving gives each its `id` and `date`, so the
+ * Stores and finds a generic domain object by id. Saving gives each its `id` and `createdAt`, so the
  * ones it returns are {@link Saved}.
  */
 export default interface IRepository<T> {
   /**
-   * Saves a new `T`. Any `id` or `date` it has is ignored.
-   * @returns The saved `T`, with the `id` and `date` saving gave it
+   * Saves a new `T`. Any `id`, `createdAt` or `updatedAt` it has is ignored.
+   * @returns The saved `T`, with the `id` and timestamps saving gave it
    */
   insert(data: T): Promise<Saved<T>>
 

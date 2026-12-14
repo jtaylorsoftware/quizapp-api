@@ -7,8 +7,8 @@ import { IdType } from 'domain/common/entity-id'
 export default interface Result {
   /** Uniquely identifies the result; set once it is saved. */
   readonly id?: IdType
-  /** When the answers were submitted, as an ISO-8601 string; set once it is saved. */
-  readonly date?: string
+  /** When the answers were submitted; set once it is saved. */
+  readonly createdAt?: Date
   /** ID of user submitting result. */
   readonly user: IdType
   /** ID of quiz the result is for. */

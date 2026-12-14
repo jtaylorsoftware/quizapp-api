@@ -46,22 +46,26 @@ export const users: {
   teacherA: {
     ...teacherA,
     _id: new ObjectId(),
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
   },
   teacherB: {
     ...teacherB,
     _id: new ObjectId(),
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
   },
   studentA: {
     ...studentA,
     _id: new ObjectId(),
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
   },
   studentB: {
     ...studentB,
     _id: new ObjectId(),
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
   },
 }
 
@@ -71,7 +75,7 @@ export const teacherAQuizzes: OptionalId<Quiz>[] = [
     _id: teacherAQuizIds[0],
     user: users.teacherA._id!,
     title: 'public quiz',
-    expiration: moment().add(1, 'd').toISOString(),
+    expiration: moment().add(1, 'd').toDate(),
     isPublic: true,
     questions: [
       {
@@ -89,7 +93,8 @@ export const teacherAQuizzes: OptionalId<Quiz>[] = [
       },
     ],
     allowedUsers: [],
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
     showCorrectAnswers: true,
     allowMultipleResponses: false,
     publishResults: true,
@@ -99,7 +104,7 @@ export const teacherAQuizzes: OptionalId<Quiz>[] = [
     _id: teacherAQuizIds[1],
     user: users.teacherA._id!,
     title: 'private quiz',
-    expiration: moment().add(1, 'd').toISOString(),
+    expiration: moment().add(1, 'd').toDate(),
     isPublic: false,
     questions: [
       {
@@ -117,7 +122,8 @@ export const teacherAQuizzes: OptionalId<Quiz>[] = [
       },
     ],
     allowedUsers: [users.studentB._id!],
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
     showCorrectAnswers: true,
     allowMultipleResponses: false,
     publishResults: false,
@@ -130,7 +136,7 @@ export const teacherBQuizzes: OptionalId<Quiz>[] = [
     _id: teacherBQuizIds[0],
     user: users.teacherB._id!,
     title: "teacherB's public quiz",
-    expiration: moment().add(1, 'd').toISOString(),
+    expiration: moment().add(1, 'd').toDate(),
     isPublic: true,
     questions: [
       {
@@ -148,7 +154,8 @@ export const teacherBQuizzes: OptionalId<Quiz>[] = [
       },
     ],
     allowedUsers: [],
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
+    updatedAt: moment().toDate(),
     showCorrectAnswers: true,
     allowMultipleResponses: false,
     publishResults: true,
@@ -167,7 +174,7 @@ export const results: OptionalId<Result>[] = [
         choice: 0,
       },
     ],
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
     score: 0,
   },
   {
@@ -181,7 +188,7 @@ export const results: OptionalId<Result>[] = [
         choice: 0,
       },
     ],
-    date: moment().toISOString(),
+    createdAt: moment().toDate(),
     score: 1,
   },
 ]

@@ -86,7 +86,7 @@ export type PublicUserResponseV2 = WithIdV2<PublicUserResponse> & {
 export function toUserProfileResponse(user: Saved<User>): UserProfileResponse {
   return {
     id: user.id,
-    date: user.date,
+    date: user.createdAt.toISOString(),
     username: user.username,
     email: user.email,
     role: user.role,

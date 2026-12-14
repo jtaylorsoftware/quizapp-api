@@ -12,14 +12,15 @@ export default interface IMapper<T, TEntity extends Model> {
   fromEntity(doc: WithId<TEntity>): Saved<T>
 
   /**
-   * Builds the database entity to store for a new `T`, leaving out any `id` or `date`
-   * it has, since saving assigns those.
+   * Builds the database entity to store for a new `T`, leaving out any `id`,
+   * `createdAt` or `updatedAt` it has, since saving assigns those.
    */
   toEntity(data: T): TEntity
 
   /**
    * Builds the database entity fields to set when replacing the given fields of a
-   * `T`. Leaves out `id` and `date`, which an update cannot change.
+   * `T`. Leaves out `id`, `createdAt` and `updatedAt`: an update cannot change
+   * the first two, and the repository sets the last.
    */
   toUpdate(data: Partial<T>): Partial<TEntity>
 }

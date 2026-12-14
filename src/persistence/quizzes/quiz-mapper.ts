@@ -12,7 +12,8 @@ export default class QuizMapper implements IMapper<Quiz, QuizModel> {
   fromEntity(doc: WithId<QuizModel>): Saved<Quiz> {
     return {
       id: doc._id.toHexString(),
-      date: doc.date,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
       user: doc.user.toHexString(),
       title: doc.title,
       expiration: doc.expiration,
@@ -42,7 +43,8 @@ export default class QuizMapper implements IMapper<Quiz, QuizModel> {
   toUpdate(data: Partial<Quiz>): Partial<QuizModel> {
     const {
       id: _ignoredId,
-      date: _ignoredDate,
+      createdAt: _ignoredCreatedAt,
+      updatedAt: _ignoredUpdatedAt,
       user,
       questions,
       allowedUsers,

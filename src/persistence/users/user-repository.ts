@@ -50,14 +50,14 @@ export default class UserRepository implements IUserRepository {
   async updateEmail(user: IdType, email: string): Promise<void> {
     await this.collection.updateOne(
       { _id: toObjectId(user) },
-      { $set: this.mapper.toUpdate({ email }) }
+      { $set: { ...this.mapper.toUpdate({ email }), updatedAt: new Date() } }
     )
   }
 
   async updatePassword(user: IdType, password: string): Promise<void> {
     await this.collection.updateOne(
       { _id: toObjectId(user) },
-      { $set: this.mapper.toUpdate({ password }) }
+      { $set: { ...this.mapper.toUpdate({ password }), updatedAt: new Date() } }
     )
   }
 

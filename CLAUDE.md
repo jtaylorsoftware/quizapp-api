@@ -43,13 +43,52 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 
 ## Conventions
 
-- Repository interfaces take and return the `domain/` types: interfaces with `readonly` fields and arrays, built as object literals. Their ids are typed `IdType` (`domain/common/entity-id.ts`, an alias for `string`) and named `id` rather than `_id`. `id` and `date` are optional on the domain types because the persistence layer assigns them; repositories return `Saved<T>` (`domain/common/saved.ts`), which guarantees both, so code that needs them (DTO converters, for example) takes `Saved<T>`. Only the MongoDB implementations (`persistence/*/`) deal with `ObjectId`s and the `*-model.ts` documents, using an `IMapper` (`persistence/common/mapper.ts`, implemented in `persistence/*/*-mapper.ts`) to convert between domain objects and documents. There is no base repository class: each repository implements its own `insert`, `findById` and so on, and the duplication is deliberate. The `I*Repository` interfaces live in `domain/*/*-repository.ts` (`IRepository` in `domain/common/repository.ts`); each declares only the methods callers may use, so `update` is exposed only by `IQuizRepository`.
-- **Repositories vs. query services**: repositories serve domain operations (commands and the lookups their checks need): insert, update, delete and finds. They always return whole domain entities (`Saved<T>`, including from `insert`), never single fields or lists of them; delete-many methods may return a count. Anything for a response goes in a query service instead: pages, unpaged lists, lookups joined across collections (usernames, result counts, quiz titles) and lists of ids. The `I*QueryService` interfaces live in `application/*/*-query-service.ts` and return the v3 response DTOs (`application/*/dto/`); the MongoDB implementations are `persistence/*/*-query-service.ts`, which use `$lookup` aggregations (`persistence/common/lookup.ts`, MongoDB 5.0+) and `findPage` (`persistence/common/paging.ts`). Query services don't check permissions. Controllers call them directly when the only check is comparing the request user's id with ids in the request or the response (owner checks, "is this my result"); they throw the `application/common/errors.ts` errors for those, like services do. A read whose check needs a repository lookup (loading the quiz to check its owner or who may view it) goes through a service, which calls the query service after checking; services don't have methods that only pass a call on to a query service. They throw `ServiceInvariantError` when a document references one that doesn't exist. Response DTOs also use `id`; v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
-- Services depend on the `I*Repository` and `I*QueryService` interfaces, return DTOs (`application/*/dto/`), and throw the errors in `application/common/errors.ts` instead of building responses. Repositories throw `InvalidIdError` (`domain/common/errors.ts`) for ids that aren't valid. `api/middleware/error-handler.ts` maps those errors to status codes. Apart from those reads, controllers mostly just choose a status code.
-- Validators in `api/middleware/validation/` take request input as `RequestBody<T>` (`request-body.ts`: every field optional and writable), not as a domain type, and write defaults into it: a question or answer with no `type` gets `'MultipleChoice'`. Services count on that instead of filling in defaults, and never change domain objects in place: build a new object instead.
+### Domain types
+
+- Domain types are interfaces with `readonly` fields and arrays, built as object literals.
+- Ids are typed `IdType` (`domain/common/entity-id.ts`, an alias for `string`) and named `id`, not `_id`.
+- `id`, `createdAt` and (on users and quizzes) `updatedAt` are optional, because the persistence layer assigns them. Code that needs them, such as DTO converters, takes `Saved<T>` (`domain/common/saved.ts`), which guarantees them.
+- Timestamps are `Date`s. Response DTOs send the creation time as an ISO string named `date`.
+- Never change a domain object in place: build a new one.
+
+### Repositories
+
+- Repositories serve domain operations: insert, update, delete, and the finds those operations' checks need.
+- They take and return domain types, and always return whole entities (`Saved<T>`, including from `insert`), never single fields or lists of them. Delete-many methods may return a count.
+- Interfaces live in `domain/*/*-repository.ts` (`IRepository` in `domain/common/repository.ts`). Each declares only the methods callers use, so only `IQuizRepository` has `update`.
+- Only the MongoDB implementations (`persistence/*/`) touch `ObjectId`s and the `*-model.ts` documents. They convert with an `IMapper` (`persistence/common/mapper.ts`, implemented in `persistence/*/*-mapper.ts`).
+- Repositories set `updatedAt` on every update.
+- There is no base repository class: each implements its own `insert`, `findById` and so on. The duplication is deliberate.
+- Repositories throw `InvalidIdError` (`domain/common/errors.ts`) for ids that aren't valid.
+
+### Query services
+
+- Anything built for a response goes in a query service: pages, unpaged lists, joins across collections (usernames, result counts, quiz titles) and lists of ids.
+- Interfaces live in `application/*/*-query-service.ts` and return the v3 response DTOs (`application/*/dto/`). The MongoDB implementations are `persistence/*/*-query-service.ts`, built on `$lookup` (`persistence/common/lookup.ts`) and `findPage` (`persistence/common/paging.ts`).
+- Query services don't check permissions.
+
+### Services and controllers
+
+- Services depend on the `I*Repository` and `I*QueryService` interfaces, return DTOs, and throw the errors in `application/common/errors.ts` instead of building responses. `api/middleware/error-handler.ts` maps those errors to status codes.
+- Services throw `ServiceInvariantError` when a document references one that doesn't exist.
+- A controller may call a query service directly when the only check compares the request user's id with ids in the request or response (owner checks, "is this my result"). It throws the `application/common/errors.ts` errors for those checks, as services do.
+- A read whose check needs a repository lookup (loading the quiz to check who may view it) goes through a service, which checks first and then calls the query service.
+- Services don't have methods that only pass a call on to a query service.
+- Apart from those reads, controllers mostly just choose a status code.
 - Controller methods are arrow-function properties so routes can pass them unbound.
-- **API versioning**: `versioned({ 2: [...], 3: [...] })` in `api/common/versioning.ts` picks a handler chain by API version, and each chain also serves later versions until a newer key replaces it. Unsuffixed handlers and DTOs are current. A `V<n>` suffix (e.g. `getQuizV2`, `QuizResponseV2`) marks a legacy one that serves version n and earlier. When a change breaks an endpoint, rename its current handler/DTO to `V<last version it served>`, give the new behavior the unsuffixed name, and add e2e tests under `e2e/v<n>/`.
-- **OpenAPI**: `openapi/openapi-v2.yaml` and `openapi-v3.yaml` are written by hand. Update them when the API changes.
+
+### Validation
+
+- Validators in `api/middleware/validation/` take input as `RequestBody<T>` (`request-body.ts`: every field optional and writable), not as a domain type.
+- Validators write defaults into the body (a question or answer with no `type` gets `'MultipleChoice'`). Services count on that and don't fill in defaults themselves.
+
+### API versioning
+
+- `versioned({ 2: [...], 3: [...] })` (`api/common/versioning.ts`) picks a handler chain by API version. Each chain also serves later versions until a newer key replaces it.
+- Unsuffixed handlers and DTOs are current. A `V<n>` suffix (`getQuizV2`, `QuizResponseV2`) marks a legacy one serving version n and earlier.
+- When a change breaks an endpoint: rename its current handler/DTO to `V<last version it served>`, give the new behavior the unsuffixed name, and add e2e tests under `e2e/v<n>/`.
+- Response DTOs use `id`. v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
+- `openapi/openapi-v2.yaml` and `openapi-v3.yaml` are written by hand. Update them when the API changes.
 
 ## Tests
 

@@ -6,10 +6,11 @@ describe('QuizMapper', () => {
   const mapper = new QuizMapper()
 
   describe('toUpdate', () => {
-    it('leaves out id and date', () => {
+    it('leaves out id and timestamps', () => {
       const update = mapper.toUpdate({
         id: createId(),
-        date: new Date().toISOString(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
         title: 'New title',
       })
 

@@ -130,7 +130,7 @@ describe('QuizService', () => {
       user: ownerId,
       questions: [createQuestion()],
       allowedUsers: [],
-      expiration: new Date(Date.now() + 60_000).toISOString(),
+      expiration: new Date(Date.now() + 60_000),
     })
 
     quizRepo.findById.mockResolvedValueOnce(null)
@@ -191,6 +191,44 @@ describe('QuizService', () => {
     expect(quizRepo.update).toHaveBeenCalledTimes(1)
     const [, updatedQuiz] = quizRepo.update.mock.calls[0]
     expect(updatedQuiz.allowedUsers).toEqual([existingUser.id, responderId])
+  })
+
+  it('accepts an expired quiz keeping its expiration, but not a new expiration in the past', async () => {
+    const ownerId = createId()
+    const expiration = new Date(Date.now() - 60_000)
+    const original = createQuiz({ user: ownerId, expiration })
+
+    quizRepo.findById.mockResolvedValueOnce(original)
+    resultRepo.findByQuizId.mockResolvedValueOnce([])
+    userRepo.findByUsernames.mockResolvedValueOnce([])
+    userRepo.findByIds.mockResolvedValueOnce([])
+    // The same instant written with an offset still counts as unchanged.
+    const unchanged = expiration.toISOString().replace('Z', '+00:00')
+    await expect(
+      service.updateQuiz(
+        original.id,
+        ownerId,
+        createUploadData({ expiration: unchanged })
+      )
+    ).resolves.toEqual([])
+    const [, updatedQuiz] = quizRepo.update.mock.calls[0]
+    expect(updatedQuiz.expiration).toEqual(expiration)
+
+    const changed = new Date(expiration.getTime() - 1000).toISOString()
+    quizRepo.findById.mockResolvedValueOnce(original)
+    await expect(
+      service.updateQuiz(
+        original.id,
+        ownerId,
+        createUploadData({ expiration: changed })
+      )
+    ).resolves.toEqual([
+      {
+        field: 'expiration',
+        message: 'Expiration must be a date and time in the future',
+        value: changed,
+      },
+    ])
   })
 
   it('deletes quiz and cleans related results with ownership enforcement', async () => {

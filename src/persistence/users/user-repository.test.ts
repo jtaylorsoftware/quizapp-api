@@ -95,6 +95,29 @@ describe('UserRepository', () => {
     expect(stored?.password).toEqual('new-password')
   })
 
+  it('sets updatedAt when updating email or password, keeping createdAt', async () => {
+    const created = new Date(Date.now() - 60_000)
+    const { insertedId } = await users.insertOne({
+      ...new User('jill', 'jill@example.com', 'old', 'student'),
+      createdAt: created,
+      updatedAt: created,
+    })
+    const id = insertedId.toHexString()
+
+    await repository.updateEmail(id, 'jill2@example.com')
+    const afterEmail = await users.findOne({ _id: insertedId })
+    expect(afterEmail?.createdAt).toEqual(created)
+    expect(afterEmail!.updatedAt.getTime()).toBeGreaterThan(created.getTime())
+
+    await users.updateOne({ _id: insertedId }, { $set: { updatedAt: created } })
+    await repository.updatePassword(id, 'new-password')
+    const afterPassword = await users.findOne({ _id: insertedId })
+    expect(afterPassword?.createdAt).toEqual(created)
+    expect(afterPassword!.updatedAt.getTime()).toBeGreaterThan(
+      created.getTime()
+    )
+  })
+
   it('throws when updating email/password with invalid ids', async () => {
     const user = new User('helen', 'helen@example.com', 'old', 'student')
     const inserted = await users.insertOne(user)
@@ -131,6 +154,8 @@ describe('UserRepository', () => {
     expect(byId).toMatchObject(expected)
     expect(byId).not.toHaveProperty('_id')
     expect(inserted).toEqual(byId)
+    expect(byId?.createdAt).toBeInstanceOf(Date)
+    expect(byId?.updatedAt).toEqual(byId?.createdAt)
     await expect(repository.findByEmail('ivan@example.com')).resolves.toEqual(
       byId
     )

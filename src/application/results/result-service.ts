@@ -13,7 +13,6 @@ import {
   ResultListingResponse,
   ResultResponse,
 } from 'application/results/dto/result'
-import moment from 'moment'
 import { ObjectId } from 'mongodb'
 import { IQuizRepository } from 'domain/quizzes/quiz-repository'
 import { IResultRepository } from 'domain/results/result-repository'
@@ -161,7 +160,7 @@ export default class ResultService {
     }
 
     // Check if the quiz has already expired
-    if (moment(quiz.expiration).diff(moment()) < 0) {
+    if (quiz.expiration.getTime() < Date.now()) {
       // quiz expired
       const errors: ValidationError[] = [
         {

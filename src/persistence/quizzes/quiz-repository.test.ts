@@ -39,7 +39,7 @@ describe('QuizRepository', () => {
     return new Quiz(
       ownerId,
       'Sample Quiz',
-      new Date(Date.now() + 60_000).toISOString(),
+      new Date(Date.now() + 60_000),
       true,
       [question]
     )
@@ -118,12 +118,15 @@ describe('QuizRepository', () => {
     expect(found).not.toHaveProperty('_id')
     expect(found).toMatchObject({
       id,
-      date: stored?.date,
+      createdAt: stored?.createdAt,
+      updatedAt: stored?.updatedAt,
       user: ownerId,
       title: 'Inserted Quiz',
       allowedUsers: [allowedId],
       publishResults: true,
     })
+    expect(found?.createdAt).toBeInstanceOf(Date)
+    expect(found?.updatedAt).toEqual(found?.createdAt)
     expect(inserted).toEqual(found)
   })
 
@@ -153,5 +156,24 @@ describe('QuizRepository', () => {
     expect(stored?.title).toEqual('Updated')
     expect(stored?.user).toEqual(ownerId)
     expect(stored?.allowedUsers).toEqual([new ObjectId(allowedId)])
+  })
+
+  it('sets updatedAt on update, keeping createdAt', async () => {
+    const created = new Date(Date.now() - 60_000)
+    const { insertedId } = await quizzes.insertOne({
+      ...createQuiz(new ObjectId()),
+      createdAt: created,
+      updatedAt: created,
+    })
+
+    await repository.update(insertedId.toHexString(), {
+      title: 'Updated',
+      createdAt: new Date(),
+      updatedAt: new Date(0),
+    })
+
+    const stored = await quizzes.findOne({ _id: insertedId })
+    expect(stored?.createdAt).toEqual(created)
+    expect(stored!.updatedAt.getTime()).toBeGreaterThan(created.getTime())
   })
 })

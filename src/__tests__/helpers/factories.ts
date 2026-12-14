@@ -26,10 +26,11 @@ export function createQuestion(): MultipleChoiceQuestion {
 export function createQuiz(overrides: Partial<Quiz> = {}): Saved<Quiz> {
   return {
     id: createId(),
-    date: new Date().toISOString(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
     user: createId(),
     title: 'Quiz',
-    expiration: new Date(Date.now() + 60_000).toISOString(),
+    expiration: new Date(Date.now() + 60_000),
     isPublic: true,
     questions: [createQuestion()],
     allowedUsers: [],
@@ -43,7 +44,7 @@ export function createQuiz(overrides: Partial<Quiz> = {}): Saved<Quiz> {
 export function createResult(overrides: Partial<Result> = {}): Saved<Result> {
   return {
     id: createId(),
-    date: new Date().toISOString(),
+    createdAt: new Date(),
     user: createId(),
     quiz: createId(),
     quizOwner: createId(),
@@ -56,7 +57,8 @@ export function createResult(overrides: Partial<Result> = {}): Saved<Result> {
 export function createUser(overrides: Partial<User> = {}): Saved<User> {
   return {
     id: createId(),
-    date: new Date().toISOString(),
+    createdAt: new Date(),
+    updatedAt: new Date(),
     username: 'alice',
     email: 'alice@example.com',
     password: 'hashed',

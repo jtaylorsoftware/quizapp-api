@@ -1,4 +1,3 @@
-import moment from 'moment'
 import { Question } from './questiontypes'
 import { IdType } from 'domain/common/entity-id'
 
@@ -9,13 +8,15 @@ import { IdType } from 'domain/common/entity-id'
 export default interface Quiz {
   /** Uniquely identifies the quiz; set once it is saved. */
   readonly id?: IdType
-  /** When the quiz was created, as an ISO-8601 string; set once it is saved. */
-  readonly date?: string
+  /** When the quiz was created; set once it is saved. */
+  readonly createdAt?: Date
+  /** When the quiz was last changed; set once it is saved, and on every update. */
+  readonly updatedAt?: Date
   /** ID of owner. */
   readonly user: IdType
   readonly title: string
-  /** Expiration date of quiz (as ISO string). */
-  readonly expiration: string
+  /** When the quiz stops accepting answers. */
+  readonly expiration: Date
   /** Can anyone with link view quiz. */
   readonly isPublic: boolean
   /** The questions to answer, including their correct answers. */
@@ -31,11 +32,8 @@ export default interface Quiz {
 }
 
 /**
- * Whether `expirationDateStr` is a valid date and time in the future.
+ * Whether `expiration` is a valid date and time in the future.
  */
-export function isValidExpiration(expirationDateStr: string) {
-  return (
-    moment(expirationDateStr).isValid() &&
-    moment().diff(moment(expirationDateStr)) < 0
-  )
+export function isValidExpiration(expiration: Date) {
+  return expiration.getTime() > Date.now()
 }

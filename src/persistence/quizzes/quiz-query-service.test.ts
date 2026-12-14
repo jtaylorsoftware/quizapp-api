@@ -50,7 +50,7 @@ describe('QuizQueryService', () => {
     return new Quiz(
       ownerId,
       'Sample Quiz',
-      new Date(Date.now() + 60_000).toISOString(),
+      new Date(Date.now() + 60_000),
       false,
       [question, question],
       allowedUsers

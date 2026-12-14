@@ -11,7 +11,8 @@ export default class UserMapper implements IMapper<User, UserModel> {
   fromEntity(doc: WithId<UserModel>): Saved<User> {
     return {
       id: doc._id.toHexString(),
-      date: doc.date,
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
       username: doc.username,
       email: doc.email,
       password: doc.password,
@@ -24,7 +25,12 @@ export default class UserMapper implements IMapper<User, UserModel> {
   }
 
   toUpdate(data: Partial<User>): Partial<UserModel> {
-    const { id: _ignoredId, date: _ignoredDate, ...rest } = data
+    const {
+      id: _ignoredId,
+      createdAt: _ignoredCreatedAt,
+      updatedAt: _ignoredUpdatedAt,
+      ...rest
+    } = data
     return rest
   }
 }

@@ -142,7 +142,7 @@ export function toResultListingResponse(
 ): ResultListingResponse {
   return {
     id: result.id,
-    date: result.date,
+    date: result.createdAt.toISOString(),
     user: result.user,
     quiz: result.quiz,
     quizOwner: result.quizOwner,

@@ -204,10 +204,10 @@ export function toQuizListingResponse(
 ): QuizListingResponse {
   return {
     id: quiz.id,
-    date: quiz.date,
+    date: quiz.createdAt.toISOString(),
     user: quiz.user,
     title: quiz.title,
-    expiration: quiz.expiration,
+    expiration: quiz.expiration.toISOString(),
     isPublic: quiz.isPublic,
     showCorrectAnswers: quiz.showCorrectAnswers,
     allowMultipleResponses: quiz.allowMultipleResponses,
@@ -235,10 +235,10 @@ export function toQuizFormResponse(
 ): QuizFormResponse {
   return {
     id: quiz.id,
-    date: quiz.date,
+    date: quiz.createdAt.toISOString(),
     user: ownerUsername,
     title: quiz.title,
-    expiration: quiz.expiration,
+    expiration: quiz.expiration.toISOString(),
     publishResults: quiz.publishResults,
     questions: quiz.questions.map(toFormQuestionDto),
   }

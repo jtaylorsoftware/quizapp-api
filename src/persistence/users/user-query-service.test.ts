@@ -49,7 +49,7 @@ describe('UserQueryService', () => {
 
     expect(profile).toEqual({
       id: insertedId.toHexString(),
-      date: user.date,
+      date: user.createdAt.toISOString(),
       username: 'dana',
       email: 'dana@example.com',
       role: 'student',
@@ -81,7 +81,7 @@ describe('UserQueryService', () => {
 
   it("finds the ids of a user's quizzes and results, oldest first", async () => {
     const userId = new ObjectId()
-    const expiration = new Date(Date.now() + 60_000).toISOString()
+    const expiration = new Date(Date.now() + 60_000)
     const owned = [
       new Quiz(userId, 'One', expiration),
       new Quiz(userId, 'Two', expiration),
