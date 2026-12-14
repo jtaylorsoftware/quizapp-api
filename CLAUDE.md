@@ -79,8 +79,12 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 
 ### Validation
 
-- Validators in `api/middleware/validation/` take input as `RequestBody<T>` (`request-body.ts`: every field optional and writable), not as a domain type.
-- Validators write defaults into the body (a question or answer with no `type` gets `'MultipleChoice'`). Services count on that and don't fill in defaults themselves.
+- Each route validates with one `validateRequest({ body, query })` middleware (`api/middleware/validation/validate-request.ts`) built from zod schemas. It responds 400 with every error or calls `next`, and never changes `req`: controllers read `req.body` as sent and read query values through `getFormat`, `getPageOptions` or the route's query schema's `parse`. A schema may be a function of the request; the edit bodies use one to compare the body's quiz id with `req.params.id`.
+- Request schemas are `z.object`s whose keys are in the order errors are reported. Body schemas check their DTO's keys with `satisfies Record<keyof DTO, z.ZodType>`. Unknown keys are stripped from the parsed output, not rejected.
+- Each field gets its messages from `error` params. zod reports every failing check, so `toValidationErrors` keeps the first issue per path: one error per value. An issue under an array item is reported against the array with the item's `index`.
+- Use zod built-ins (`z.int()`, `z.iso.datetime()`, `z.email()`, `z.enum`, `z.literal`) instead of hand-written type guards. Type-dependent fields use `z.discriminatedUnion('type', [...])`; cross-field rules use `.refine` with `path` and, when it must run despite other errors, `when`.
+- Schemas set defaults only for HTTP mechanics (`page`, `limit`, `format`). Domain fields get no defaults in a schema; services keep theirs.
+- v2 arrays report only their first problem, without an index: wrap the schema in `firstIssueOnly` (`shared.ts`). v3 reports every problem.
 
 ### API versioning
 

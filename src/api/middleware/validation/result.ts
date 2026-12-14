@@ -6,7 +6,7 @@ import {
   nonEmptyString,
 } from 'api/middleware/validation/shared'
 import { QUESTION_TYPES } from 'api/middleware/validation/quiz'
-import { formatParam } from 'api/middleware/validation/format'
+import { checkFormat } from 'api/middleware/validation/format'
 import { pagingQuery } from 'api/middleware/validation/paging'
 
 const TYPE_MESSAGE = `Answer type must be one of: ${QUESTION_TYPES.join(', ')}`
@@ -89,7 +89,7 @@ const checkUser = z.string({ error: 'User id must be a string' }).optional()
 export const submitResultQuery = z.object({ quiz: checkQuiz })
 
 export const getResultsQueryV2 = z.object({
-  format: formatParam,
+  format: checkFormat,
   quiz: checkQuiz,
   user: checkUser,
 })

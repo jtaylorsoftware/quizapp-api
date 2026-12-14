@@ -1,5 +1,4 @@
 import { Request } from 'express'
-import { query } from 'express-validator'
 import { z } from 'zod'
 
 import {
@@ -7,22 +6,10 @@ import {
   MAX_PAGE_LIMIT,
   PageOptions,
 } from 'application/common/paging'
-import { formatParam } from 'api/middleware/validation/format'
+import { checkFormat } from 'api/middleware/validation/format'
 
 const PAGE_MESSAGE = 'Page must be an integer of at least 1.'
 const LIMIT_MESSAGE = `Limit must be an integer from 1 to ${MAX_PAGE_LIMIT}.`
-
-/**
- * Validators for the optional `page` and `limit` query parameters of paged lists.
- * Read the validated values with {@link getPageOptions}.
- */
-export const pagingValidators = [
-  query('page', PAGE_MESSAGE).optional().isInt({ min: 1 }).toInt(),
-  query('limit', LIMIT_MESSAGE)
-    .optional()
-    .isInt({ min: 1, max: MAX_PAGE_LIMIT })
-    .toInt(),
-]
 
 /** The `page` and `limit` query parameters of paged lists, parsed to numbers and defaulted. */
 export const pagingQuery = z.object({
@@ -40,7 +27,7 @@ export const pagingQuery = z.object({
 })
 
 /** Query of a paged list in listing or full format. */
-export const pagedFormatQuery = pagingQuery.extend({ format: formatParam })
+export const pagedFormatQuery = pagingQuery.extend({ format: checkFormat })
 
 /**
  * `page` and `limit` as numbers, defaulted. Call only after `validateRequest` checked

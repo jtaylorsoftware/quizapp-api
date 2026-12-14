@@ -23,7 +23,6 @@
     "debug": "^4.4.3",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "express-validator": "^7.3.2",
     "helmet": "^8.2.0",
     "jsonwebtoken": "^9.0.3",
     "moment": "^2.30.1",
