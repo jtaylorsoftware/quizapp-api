@@ -79,6 +79,19 @@ describe('/api/v2/results', () => {
       await get(undefined, undefined, token).expect(400)
     })
 
+    it('if the quiz id is repeated returns status 400 and a quiz error', async () => {
+      const res = await request(app)
+        .get(`/api/v2/results?quiz=${quizIds[0]}&quiz=${quizIds[0]}`)
+        .set('x-auth-token', token)
+        .expect(400)
+      expect(res.body.errors).toEqual([
+        expect.objectContaining({
+          field: 'quiz',
+          message: 'Quiz id must be a string',
+        }),
+      ])
+    })
+
     it('returns status 403 when requesting all quiz results if user does not own the quiz', async () => {
       // Get the token for a different user that doesn't own the quiz
       let res = await request(app)
@@ -257,8 +270,23 @@ describe('/api/v2/results', () => {
 
     it('if no quiz id in request returns status 400', async () => {
       await post(undefined, token)
-        .send({ answers: [{ choice: 0 }] })
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
         .expect(400)
+    })
+
+    it('if the quiz id is repeated returns status 400 and a quiz error', async () => {
+      const quizId = teacherAQuizzes[0]._id!.toString()
+      const res = await request(app)
+        .post(`/api/v2/results?quiz=${quizId}&quiz=${quizId}`)
+        .set('x-auth-token', token)
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
+        .expect(400)
+      expect(res.body.errors).toEqual([
+        expect.objectContaining({
+          field: 'quiz',
+          message: 'Quiz id must be a string',
+        }),
+      ])
     })
 
     it('if no answers are given returns status 400', async () => {
@@ -269,21 +297,42 @@ describe('/api/v2/results', () => {
     it('if answer choice sent are not numbers returns status 400', async () => {
       // @ts-ignore
       await post(teacherAQuizzes[0]._id, token)
-        .send({ answers: [{ choice: 'str' }] })
+        .send({ answers: [{ type: 'MultipleChoice', choice: 'str' }] })
         .expect(400)
+    })
+
+    it('if an answer has no type returns status 400 and answers error', async () => {
+      // @ts-ignore
+      const res = await post(teacherAQuizzes[0]._id, token)
+        .send({ answers: [{ choice: 0 }] })
+        .expect(400)
+      expect(res.body.errors).toHaveLength(1)
+      expect(res.body.errors[0].field).toEqual('answers')
+    })
+
+    it('if several answers are invalid returns status 400 and one answers error', async () => {
+      // @ts-ignore
+      const res = await post(teacherAQuizzes[0]._id, token)
+        .send({
+          answers: [{ type: 'MultipleChoice', choice: -1 }, { choice: 0 }],
+        })
+        .expect(400)
+      expect(res.body.errors).toHaveLength(1)
+      expect(res.body.errors[0].field).toEqual('answers')
+      expect(res.body.errors[0]).not.toHaveProperty('index')
     })
 
     it('if answers are valid returns status 200', async () => {
       // @ts-ignore
       await post(teacherAQuizzes[0]._id, token)
-        .send({ answers: [{ choice: 0 }] })
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
         .expect(200)
     })
 
     it("if result for user exists returns status 400 and error 'duplicate'", async () => {
       // @ts-ignore
       let res = await post(teacherAQuizzes[1]._id, token).send({
-        answers: [{ choice: 0 }],
+        answers: [{ type: 'MultipleChoice', choice: 0 }],
       })
       expect(res.body.errors).toBeDefined()
       expect(

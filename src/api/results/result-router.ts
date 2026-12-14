@@ -1,13 +1,10 @@
 import { Router } from 'express'
-import { query } from 'express-validator'
 
 import ResultController from './result-controller'
 import authenticate from 'api/middleware/auth'
-import { pagingValidators } from 'api/middleware/validation/paging'
-import resolveErrors from 'api/middleware/validation/resolve-errors'
-import * as validators from 'api/middleware/validation/result'
+import { validateRequest } from 'api/middleware/validation/validate-request'
+import * as schemas from 'api/middleware/validation/result'
 import { ALLOWED_ROLES_ANY } from 'domain/users/user'
-import { checkFormat } from 'api/middleware/validation/format'
 import { versioned } from 'api/common/versioning'
 
 export default function resultRoutes(c: ResultController): Router {
@@ -19,21 +16,10 @@ export default function resultRoutes(c: ResultController): Router {
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
       2: [
-        checkFormat,
-        query('quiz', 'Quiz id is required').exists(),
-        query('user').exists().optional(),
-        resolveErrors,
+        validateRequest({ query: schemas.getResultsQueryV2 }),
         c.getResultsV2,
       ],
-      3: [
-        checkFormat,
-        query('quiz', 'Quiz id is required').exists(),
-        query('user').exists().optional(),
-        // Only used when listing all results for a quiz (no `user` query)
-        ...pagingValidators,
-        resolveErrors,
-        c.getResults,
-      ],
+      3: [validateRequest({ query: schemas.getResultsQuery }), c.getResults],
     })
   )
 
@@ -41,10 +27,22 @@ export default function resultRoutes(c: ResultController): Router {
   router.post(
     '/',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    validators.checkAnswers,
-    query('quiz', 'Quiz id is required').exists(),
-    resolveErrors,
-    c.submitResult
+    versioned({
+      2: [
+        validateRequest({
+          body: schemas.submitResultBodyV2,
+          query: schemas.submitResultQuery,
+        }),
+        c.submitResult,
+      ],
+      3: [
+        validateRequest({
+          body: schemas.submitResultBody,
+          query: schemas.submitResultQuery,
+        }),
+        c.submitResult,
+      ],
+    })
   )
 
   return router

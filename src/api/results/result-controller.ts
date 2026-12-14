@@ -1,8 +1,12 @@
 import { Request, Response } from 'express'
 
 import { getPageOptions } from 'api/middleware/validation/paging'
+import {
+  getResultsQuery,
+  getResultsQueryV2,
+  submitResultQuery,
+} from 'api/middleware/validation/result'
 
-import { formatErrorResponse } from 'api/common/error-response'
 import { IdResponse, withIdV2 } from 'application/common/dto'
 import {
   QuizResultsResponseV2,
@@ -27,23 +31,17 @@ export default class ResultController {
    */
   getResultsV2 = async (req: Request, res: Response) => {
     const { id: userId } = req.user!
-    const { format, user: queryUser, quiz: quizId } = req.query
+    const {
+      format,
+      user: queryUser,
+      quiz: quizId,
+    } = getResultsQueryV2.parse(req.query)
     const requestUser = userId
-    if (
-      !(typeof quizId === 'string') ||
-      (queryUser != null && !(typeof queryUser === 'string'))
-    ) {
-      return res
-        .status(400)
-        .json(
-          formatErrorResponse([{ message: 'Query parameters must be strings' }])
-        )
-    }
 
     if (!queryUser) {
       // No user specified in query, so return all for quiz if user owns quiz
       let results: QuizResultsResponseV2['results'] // must be list of same type
-      if (!format || format === 'full') {
+      if (format === 'full') {
         results = (
           await this.resultService.listFullResultsForQuiz(quizId, requestUser)
         ).map(withIdV2)
@@ -58,7 +56,7 @@ export default class ResultController {
 
     // User and quiz both specified, so return a single result for that user
     let result: ResultResponse | ResultListingResponse | null
-    if (!format || format === 'full') {
+    if (format === 'full') {
       result = await this.resultQueries.findFullByUserAndQuiz(
         queryUser,
         quizId,
@@ -81,24 +79,18 @@ export default class ResultController {
    */
   getResults = async (req: Request, res: Response) => {
     const { id: userId } = req.user!
-    const { format, user: queryUser, quiz: quizId } = req.query
+    const {
+      format,
+      user: queryUser,
+      quiz: quizId,
+    } = getResultsQuery.parse(req.query)
     const requestUser = userId
-    if (
-      !(typeof quizId === 'string') ||
-      (queryUser != null && !(typeof queryUser === 'string'))
-    ) {
-      return res
-        .status(400)
-        .json(
-          formatErrorResponse([{ message: 'Query parameters must be strings' }])
-        )
-    }
 
     if (!queryUser) {
       // No user specified in query, so return a page of all results for quiz if user owns quiz
       const pageOptions = getPageOptions(req)
       let page: Page<ResultResponse> | Page<ResultListingResponse> // must be list of same type
-      if (!format || format === 'full') {
+      if (format === 'full') {
         page = await this.resultService.getAllFullResultsForQuiz(
           quizId,
           requestUser,
@@ -116,7 +108,7 @@ export default class ResultController {
 
     // User and quiz both specified, so return a single result for that user
     let result: ResultResponse | ResultListingResponse | null
-    if (!format || format === 'full') {
+    if (format === 'full') {
       result = await this.resultQueries.findFullByUserAndQuiz(
         queryUser,
         quizId,
@@ -143,17 +135,7 @@ export default class ResultController {
   ) => {
     const { id: userId } = req.user!
     const { answers } = req.body
-    const { quiz: quizId } = req.query
-
-    if (!(typeof quizId === 'string')) {
-      return res
-        .status(400)
-        .json(
-          formatErrorResponse([
-            { field: 'quiz', message: 'Quiz id must be a string' },
-          ])
-        )
-    }
+    const { quiz: quizId } = submitResultQuery.parse(req.query)
 
     const [resultId, errors] = await this.resultService.createResult(
       answers,
