@@ -11,18 +11,21 @@ import { checkFormat } from 'api/middleware/validation/format'
 const PAGE_MESSAGE = 'Page must be an integer of at least 1.'
 const LIMIT_MESSAGE = `Limit must be an integer from 1 to ${MAX_PAGE_LIMIT}.`
 
+const stringToInt = (error: string) =>
+  z.string({ error }).regex(z.regexes.integer, { error }).transform(Number)
+
 /** The `page` and `limit` query parameters of paged lists, parsed to numbers and defaulted. */
 export const pagingQuery = z.object({
-  page: z.coerce
-    .number({ error: PAGE_MESSAGE })
-    .int({ error: PAGE_MESSAGE })
-    .min(1, { error: PAGE_MESSAGE })
+  page: stringToInt(PAGE_MESSAGE)
+    .pipe(z.int({ error: PAGE_MESSAGE }).min(1, { error: PAGE_MESSAGE }))
     .default(1),
-  limit: z.coerce
-    .number({ error: LIMIT_MESSAGE })
-    .int({ error: LIMIT_MESSAGE })
-    .min(1, { error: LIMIT_MESSAGE })
-    .max(MAX_PAGE_LIMIT, { error: LIMIT_MESSAGE })
+  limit: stringToInt(LIMIT_MESSAGE)
+    .pipe(
+      z
+        .int({ error: LIMIT_MESSAGE })
+        .min(1, { error: LIMIT_MESSAGE })
+        .max(MAX_PAGE_LIMIT, { error: LIMIT_MESSAGE })
+    )
     .default(DEFAULT_PAGE_LIMIT),
 })
 

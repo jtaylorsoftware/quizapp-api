@@ -16,7 +16,22 @@ describe('paged format query', () => {
     expect(schemaErrors(pagedFormatQuery, query)).toEqual([])
   })
 
-  it.each(['', '0', '-1', '1.5', 'abc', ['1', '2']])(
+  it.each([
+    '',
+    '0',
+    '-1',
+    '1.5',
+    'abc',
+    ['1', '2'],
+    // Numbers in forms other than plain integer digits
+    '1.0',
+    '1e1',
+    '0x10',
+    ' 3 ',
+    '+2',
+    // Integers too large to be exact
+    '99999999999999999999',
+  ])(
     'should report page %p',
     (page) => {
       expect(schemaErrors(pagedFormatQuery, { page })).toEqual([
@@ -25,7 +40,7 @@ describe('paged format query', () => {
     }
   )
 
-  it.each(['', '0', '101', '2.5', ['10', '20']])(
+  it.each(['', '0', '101', '2.5', ['10', '20'], '1e1', '0x10', ' 10 '])(
     'should report limit %p',
     (limit) => {
       expect(schemaErrors(pagedFormatQuery, { limit })).toEqual([
@@ -56,5 +71,10 @@ describe('paged format query', () => {
   it('should read page and limit as numbers', () => {
     const req = { query: { page: '3', limit: '50' } } as unknown as Request
     expect(getPageOptions(req)).toEqual({ page: 3, limit: 50 })
+  })
+
+  it('should read integers with leading zeros', () => {
+    const req = { query: { page: '03', limit: '010' } } as unknown as Request
+    expect(getPageOptions(req)).toEqual({ page: 3, limit: 10 })
   })
 })
