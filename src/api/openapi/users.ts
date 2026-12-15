@@ -371,10 +371,12 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     path: versionPath(version, '/users/{id}'),
     tags: ['users'],
     summary: "Gets any user's public data.",
+    security: authenticated,
     request: { params: idParams },
     responses: {
       200: json("The user's public data.", schemas.user),
       ...(version < 3 && { 400: badRequest(version, { pathId: true }) }),
+      401: unauthorized,
       404: forVersion(version, {
         2: notFound('user'),
         3: notFound('user', 'User could not be found', {

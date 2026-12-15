@@ -1146,6 +1146,8 @@ paths:
       tags:
         - users
       summary: Gets any user's public data.
+      security:
+        - BearerToken: []
       parameters:
         - schema:
             $ref: '#/components/schemas/ObjectId'
@@ -1160,6 +1162,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+        '401':
+          description: The auth token is missing or invalid.
         '404':
           description: The user doesn't exist, or the path id is not a valid id.
           content:

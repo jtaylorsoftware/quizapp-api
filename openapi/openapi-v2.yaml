@@ -1081,6 +1081,8 @@ paths:
       tags:
         - users
       summary: Gets any user's public data.
+      security:
+        - BearerToken: []
       parameters:
         - schema:
             $ref: '#/components/schemas/ObjectId'
@@ -1097,6 +1099,8 @@ paths:
                 $ref: '#/components/schemas/User'
         '400':
           description: The path id is not a valid id; the response has no body.
+        '401':
+          description: The auth token is missing or invalid.
         '404':
           description: The user doesn't exist; the response has no body.
   /api/v2/quizzes/{id}:

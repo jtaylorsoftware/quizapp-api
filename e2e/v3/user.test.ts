@@ -522,7 +522,23 @@ describe('/api/v3/users', () => {
   })
 
   describe('GET /:id', () => {
-    const get = (id: string) => request(app).get(`/api/v3/users/${id}`)
+    let token = ''
+
+    beforeAll(async () => {
+      const res = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: studentA.username, password: 'password' })
+      ;({ token } = res.body)
+    })
+
+    const get = (id: string, auth = true) =>
+      request(app)
+        .get(`/api/v3/users/${id}`)
+        .set('x-auth-token', auth ? token : '')
+
+    it('if no auth token in request returns status 401', async () => {
+      await get(users.teacherA._id!.toHexString(), false).expect(401)
+    })
 
     it('returns public user data', async () => {
       const res = await get(users.teacherA._id!.toHexString()).expect(200)

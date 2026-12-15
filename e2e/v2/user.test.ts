@@ -506,10 +506,28 @@ describe('/api/v2/users', () => {
   })
 
   describe('GET /:id', () => {
-    it('returns public user data with the ids of their quizzes', async () => {
+    let token = ''
+
+    beforeAll(async () => {
       const res = await request(app)
-        .get(`/api/v2/users/${users.teacherA._id}`)
-        .expect(200)
+        .post('/api/v2/users/auth')
+        .send({ username: studentA.username, password: 'password' })
+      ;({ token } = res.body)
+    })
+
+    const get = (id: string, token?: string) =>
+      request(app)
+        .get(`/api/v2/users/${id}`)
+        .set('x-auth-token', token ?? '')
+
+    it('if no auth token in request returns status 401', async () => {
+      await get(users.teacherA._id!.toHexString()).expect(401)
+    })
+
+    it('returns public user data with the ids of their quizzes', async () => {
+      const res = await get(users.teacherA._id!.toHexString(), token).expect(
+        200
+      )
       expect(res.body).toMatchObject({
         _id: users.teacherA._id!.toHexString(),
         username: teacherA.username,
@@ -521,7 +539,7 @@ describe('/api/v2/users', () => {
     })
 
     it('if user does not exist returns status 404', async () => {
-      await request(app).get(`/api/v2/users/${new ObjectId()}`).expect(404)
+      await get(new ObjectId().toHexString(), token).expect(404)
     })
   })
 

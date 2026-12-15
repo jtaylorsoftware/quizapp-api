@@ -77,8 +77,12 @@ export default function userRoutes(c: UserController): Router {
     c.deleteUser
   )
 
-  // Any user's public info. Must come after the /me routes.
-  router.get('/:id', versioned({ 2: [c.getUserByIdV2], 3: [c.getUserById] }))
+  // Any user's public info, for any signed-in user. Must come after the /me routes.
+  router.get(
+    '/:id',
+    authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
+    versioned({ 2: [c.getUserByIdV2], 3: [c.getUserById] })
+  )
 
   // A user's results for the quizzes the authenticated teacher made. Added in
   // v3, so auth is inside the chain: a v2 request gets 404, not 401.
