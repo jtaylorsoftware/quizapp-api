@@ -31,14 +31,11 @@ describe('paged format query', () => {
     '+2',
     // Integers too large to be exact
     '99999999999999999999',
-  ])(
-    'should report page %p',
-    (page) => {
-      expect(schemaErrors(pagedFormatQuery, { page })).toEqual([
-        { field: 'page', message: PAGE_MESSAGE, value: page },
-      ])
-    }
-  )
+  ])('should report page %p', (page) => {
+    expect(schemaErrors(pagedFormatQuery, { page })).toEqual([
+      { field: 'page', message: PAGE_MESSAGE, value: page },
+    ])
+  })
 
   it.each(['', '0', '101', '2.5', ['10', '20'], '1e1', '0x10', ' 10 '])(
     'should report limit %p',
