@@ -193,7 +193,7 @@ export default class ResultService {
     // Grade all the questions, collecting every problem so the client learns of them all at once
     const errors: ValidationError[] = []
     const gradedAnswers: GradedAnswer[] = []
-    let score = 0
+    let correct = 0
     for (let i = 0; i < questions.length; ++i) {
       const question = questions[i]
       const answer = answers[i]
@@ -228,7 +228,7 @@ export default class ResultService {
                 (question as FillInQuestion).correctAnswer === answer.answer,
             }
             if (gradedAnswer.isCorrect) {
-              score += 1 / questions.length
+              correct++
             }
             gradedAnswers.push(gradedAnswer)
           }
@@ -257,7 +257,7 @@ export default class ResultService {
               ...(quiz.showCorrectAnswers && { correctAnswer }),
             }
             if (gradedAnswer.isCorrect) {
-              score += 1 / questions.length
+              correct++
             }
 
             gradedAnswers.push(gradedAnswer)
@@ -275,7 +275,7 @@ export default class ResultService {
       quiz: quiz.id,
       quizOwner: quiz.user,
       answers: gradedAnswers,
-      score,
+      score: correct / questions.length,
     })
     return result.id
   }

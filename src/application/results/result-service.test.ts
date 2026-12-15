@@ -255,4 +255,36 @@ describe('ResultService', () => {
       })
     )
   })
+
+  it.each([
+    // Adding 1/10 ten times gives 0.9999999999999999
+    [10, 10, 1],
+    [10, 3, 0.3],
+    [3, 2, 2 / 3],
+    [4, 0, 0],
+  ])(
+    'scores %p questions with %p correct as exactly %p',
+    async (questionCount, correctCount, score) => {
+      const quiz = createQuiz({
+        allowMultipleResponses: true,
+        questions: Array.from({ length: questionCount }, createQuestion),
+      })
+      quizRepo.findById.mockResolvedValue(quiz)
+      resultRepo.insert.mockResolvedValue(createResult())
+
+      // createQuestion's correct answer is choice 0
+      const answers: Answer[] = Array.from(
+        { length: questionCount },
+        (_, i) => ({
+          type: 'MultipleChoice',
+          choice: i < correctCount ? 0 : 1,
+        })
+      )
+      await service.createResult(answers, createId(), quiz.id)
+
+      expect(resultRepo.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ score })
+      )
+    }
+  )
 })

@@ -17,6 +17,6 @@ export default interface Result {
   readonly quizOwner: IdType
   /** The user's answers to the quiz, along with grading information for each answer. */
   readonly answers?: readonly GradedAnswer[]
-  /** The computed score (percent correct). */
+  /** The fraction of answers that are correct, from 0 to 1. */
   readonly score?: number
 }
