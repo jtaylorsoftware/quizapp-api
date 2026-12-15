@@ -15,6 +15,7 @@ import { isValidExpiration } from 'domain/quizzes/quiz'
 import { Question } from 'domain/quizzes/questiontypes'
 import {
   AuthUserNotFoundError,
+  ConflictError,
   NotFoundError,
   PermissionError,
   ServiceInvariantError,
@@ -37,18 +38,16 @@ export default class QuizService {
   /**
    * Gets a {@link QuizFormResponse} by its quiz's `quizId`.
    *
+   * @throws NotFoundError If the quiz doesn't exist.
    * @throws PermissionError If the user does not have permission to view the quiz.
    * @throws ServiceInvariantError If the quiz has no questions.
    *
-   * @return The form for the Quiz, if it exists, or  `null` if the Quiz doesn't exist.
+   * @return The form for the Quiz.
    */
-  async getQuizForm(
-    quizId: string,
-    userId: string
-  ): Promise<QuizFormResponse | null> {
+  async getQuizForm(quizId: string, userId: string): Promise<QuizFormResponse> {
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
-      return null
+      throw new NotFoundError('Quiz could not be found')
     }
 
     if (!this.canUserViewQuiz(userId, quiz)) {
@@ -60,7 +59,12 @@ export default class QuizService {
     }
 
     // The form leaves out correct answers so users can't cheat by inspecting it
-    return this.quizQueries.findFormById(quizId)
+    const form = await this.quizQueries.findFormById(quizId)
+    if (form == null) {
+      // Deleted since it was loaded above
+      throw new NotFoundError('Quiz could not be found')
+    }
+    return form
   }
 
   /**
@@ -107,8 +111,7 @@ export default class QuizService {
   }
 
   /**
-   * Updates an existing quiz. If there are {@link ValidationError} that would cause a conflict,
-   * this returns the errors instead of updating.
+   * Updates an existing quiz.
    *
    *
    * @param quizId id of quiz to update
@@ -121,13 +124,14 @@ export default class QuizService {
    *
    * @throws NotFoundError if the quiz does not already exist.
    *
-   * @returns List of errors when updating the quiz.
+   * @throws ConflictError if the edits change what results were graded against, or move the
+   * expiration into the past, with an error for each problem.
    */
   async updateQuiz(
     quizId: string,
     userId: string,
     edits: EditQuizRequest
-  ): Promise<ValidationError[]> {
+  ): Promise<void> {
     const original = await this.quizRepo.findById(quizId)
     if (!original) {
       throw new NotFoundError('Quiz could not be found')
@@ -139,7 +143,7 @@ export default class QuizService {
 
     const validationErrors = QuizService.validateQuizEdits(edits, original)
     if (validationErrors.length !== 0) {
-      return validationErrors
+      throw new ConflictError(validationErrors)
     }
 
     // Merge the users who already took the quiz with the edit's users so the
@@ -161,8 +165,6 @@ export default class QuizService {
       questions: edits.questions.map(toQuestion),
       allowedUsers: [...allowedUsers],
     })
-
-    return []
   }
 
   /**

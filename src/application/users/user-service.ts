@@ -2,7 +2,12 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { IUserRepository } from 'domain/users/user-repository'
 import { RegisterUserRequest } from 'application/users/dto/user'
-import { NotFoundError, ValidationError } from 'application/common/errors'
+import {
+  ConflictError,
+  InvalidCredentialsError,
+  NotFoundError,
+  ValidationError,
+} from 'application/common/errors'
 import { IQuizRepository } from 'domain/quizzes/quiz-repository'
 import { IResultRepository } from 'domain/results/result-repository'
 import { Payload } from 'application/common/auth'
@@ -22,77 +27,63 @@ export default class UserService {
   /**
    * Authorizes a user, ensuring they exist and present valid credentials.
    *
-   * @returns A tuple, where first value is JWT with user id payload if authorized, and
-   * the second value being ValidationError if unauthorized.
+   * @returns A JWT with the user's id, username and role as its payload.
+   * @throws InvalidCredentialsError If no user has the username or the password is wrong.
    */
-  async authorizeUser(
-    username: string,
-    password: string
-  ): Promise<[string | null, ValidationError | null]> {
+  async authorizeUser(username: string, password: string): Promise<string> {
     // try to find a user with a matching username
     const user = await this.userRepo.findByUsername(username)
-
     if (!user) {
-      return [
-        null,
+      throw new InvalidCredentialsError([
         {
           field: 'username',
           message: 'No matching username found.',
           value: username,
         },
-      ]
-    } else {
-      // check if the password matches the user's password
-      const isMatch = await bcrypt.compare(password, user.password)
-      if (!isMatch) {
-        return [
-          null,
-          {
-            field: 'password',
-            message: 'Invalid credentials.',
-          },
-        ]
-      } else {
-        // The JWT will contain the user's id, username, and role.
-        const payload: Payload = {
-          id: user.id,
-          name: user.username,
-          role: user.role,
-        }
-
-        // use jwt to sign the payload with the secret, expiring in 24 hours
-        const token = jwt.sign(payload, process.env.JWT_SECRET as string, {
-          expiresIn: '24h',
-        })
-
-        return [token, null]
-      }
+      ])
     }
+
+    // check if the password matches the user's password
+    const isMatch = await bcrypt.compare(password, user.password)
+    if (!isMatch) {
+      throw new InvalidCredentialsError([
+        {
+          field: 'password',
+          message: 'Invalid credentials.',
+        },
+      ])
+    }
+
+    // The JWT will contain the user's id, username, and role.
+    const payload: Payload = {
+      id: user.id,
+      name: user.username,
+      role: user.role,
+    }
+
+    // use jwt to sign the payload with the secret, expiring in 24 hours
+    return jwt.sign(payload, process.env.JWT_SECRET as string, {
+      expiresIn: '24h',
+    })
   }
 
   /**
    * Updates the user's email.
    *
-   * @return tuple containing success status and an ValidationError explaining what
-   * went wrong if the call failed.
+   * @throws ConflictError If another user already has the email.
    */
-  async changeUserEmail(
-    userId: string,
-    email: string
-  ): Promise<[boolean, ValidationError | null]> {
+  async changeUserEmail(userId: string, email: string): Promise<void> {
     const existingUser = await this.userRepo.findByEmail(email)
-    if (!existingUser) {
-      await this.userRepo.updateEmail(userId, email)
-      return [true, null]
+    if (existingUser) {
+      throw new ConflictError([
+        {
+          field: 'email',
+          message: 'Email is already in use.',
+          value: email,
+        },
+      ])
     }
-    return [
-      false,
-      {
-        field: 'email',
-        message: 'Email is already in use.',
-        value: email,
-      },
-    ]
+    await this.userRepo.updateEmail(userId, email)
   }
 
   /**
@@ -107,15 +98,15 @@ export default class UserService {
   /**
    * Registers a new user.
    *
-   * @returns A tuple, where first value is JWT with user id payload if successful, and
-   * the second value being array of ValidationError if registration failed.
+   * @returns A JWT with the new user's id, username and role as its payload.
+   * @throws ConflictError If the email or username is already in use, with an error for each.
    */
   async registerUser({
     email,
     username,
     password,
     role,
-  }: RegisterUserRequest): Promise<[string | null, ValidationError[] | null]> {
+  }: RegisterUserRequest): Promise<string> {
     const errors: ValidationError[] = []
 
     // Check if email is already in use
@@ -138,32 +129,30 @@ export default class UserService {
       })
     }
 
-    // Present user with a JWT on successful registration (no conflicts)
-    if (errors.length === 0) {
-      const salt = await bcrypt.genSalt(10)
-      const hashedPassword = await bcrypt.hash(password, salt)
-
-      const user = await this.userRepo.insert({
-        username,
-        email,
-        password: hashedPassword,
-        role,
-      })
-
-      // The JWT will contain the user's id, username, and role.
-      const payload: Payload = {
-        id: user.id,
-        name: username,
-        role,
-      }
-
-      const token = jwt.sign(payload, process.env.JWT_SECRET as string, {
-        expiresIn: '24h',
-      })
-      return [token, null]
-    } else {
-      return [null, errors]
+    if (errors.length !== 0) {
+      throw new ConflictError(errors)
     }
+
+    const salt = await bcrypt.genSalt(10)
+    const hashedPassword = await bcrypt.hash(password, salt)
+
+    const user = await this.userRepo.insert({
+      username,
+      email,
+      password: hashedPassword,
+      role,
+    })
+
+    // Present the user with a JWT containing their id, username, and role.
+    const payload: Payload = {
+      id: user.id,
+      name: username,
+      role,
+    }
+
+    return jwt.sign(payload, process.env.JWT_SECRET as string, {
+      expiresIn: '24h',
+    })
   }
 
   /**

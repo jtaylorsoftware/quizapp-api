@@ -134,6 +134,13 @@ describe('/api/v3/quizzes', () => {
         await get('abc').expect(401)
       })
 
+      it('if quiz does not exist returns status 404 and a not found error', async () => {
+        const res = await get(new ObjectId().toHexString(), token).expect(404)
+        expect(res.body.errors).toEqual([
+          { field: null, message: 'Quiz could not be found', value: null },
+        ])
+      })
+
       it('if user owns public quiz returns the quiz form', async () => {
         const quiz = await quizzes.findOne({ title: 'public quiz' })
         // @ts-ignore

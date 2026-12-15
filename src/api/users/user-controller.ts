@@ -1,5 +1,6 @@
 import { Request, Response } from 'express'
 
+import { withErrorsV2 } from 'api/common/errors-v2'
 import { getFormat } from 'api/middleware/validation/format'
 import { getPageOptions } from 'api/middleware/validation/paging'
 
@@ -34,6 +35,7 @@ import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { IResultQueryService } from 'application/results/result-query-service'
 import { IUserQueryService } from 'application/users/user-query-service'
 import { Page } from 'application/common/paging'
+import { InvalidCredentialsError } from 'application/common/errors'
 
 type UserParams = {
   id: string
@@ -205,10 +207,7 @@ export default class UserController {
   ) => {
     const user = req.user!.id
     const { email } = req.body
-    const [success, err] = await this.userService.changeUserEmail(user, email)
-    if (!success) {
-      return res.status(409).json({ errors: [err] })
-    }
+    await this.userService.changeUserEmail(user, email)
     return res.status(204).end()
   }
 
@@ -266,6 +265,15 @@ export default class UserController {
   }
 
   /**
+   * v2 only: authorizes a user. A wrong username or password is reported with status 400.
+   */
+  authorizeUserV2 = withErrorsV2(
+    (req: Request<{}, TokenResponse, AuthorizeUserRequest>, res: Response) =>
+      this.authorizeUser(req, res),
+    { 400: [InvalidCredentialsError] }
+  )
+
+  /**
    * Authorizes a user
    */
   authorizeUser = async (
@@ -273,14 +281,7 @@ export default class UserController {
     res: Response
   ) => {
     const { username, password } = req.body
-    const [token, err] = await this.userService.authorizeUser(
-      username,
-      password
-    )
-    if (token == null) {
-      return res.status(400).json({ errors: [err] })
-    }
-
+    const token = await this.userService.authorizeUser(username, password)
     return res.json({ token })
   }
 
@@ -292,21 +293,12 @@ export default class UserController {
     res: Response
   ) => {
     const { username, email, password, role } = req.body
-    const [token, errors] = await this.userService.registerUser({
+    const token = await this.userService.registerUser({
       username,
       email,
       password,
       role,
     })
-
-    if (token == null) {
-      if (errors != null) {
-        return res.status(409).json({ errors: [...errors] })
-      } else {
-        return res.status(400).end()
-      }
-    }
-
     return res.json({ token })
   }
 }

@@ -49,7 +49,7 @@ export default function quizRoutes(c: QuizController): Router {
         validateRequest({
           body: (req) => schemas.editQuizBodyV2(req.params.id as string),
         }),
-        c.editQuiz,
+        c.editQuizV2,
       ],
       3: [
         validateRequest({

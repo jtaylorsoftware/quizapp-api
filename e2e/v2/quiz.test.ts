@@ -150,6 +150,11 @@ describe('/api/v2/quizzes', () => {
         await get('abc').expect(401)
       })
 
+      it('if quiz does not exist returns status 404 and no body', async () => {
+        const res = await get(new ObjectId().toHexString(), token).expect(404)
+        expect(res.text).toEqual('')
+      })
+
       it('if user owns public quiz returns the quiz form', async () => {
         const quiz = await quizzes.findOne({ title: 'public quiz' })
         // @ts-ignore
@@ -615,9 +620,14 @@ describe('/api/v2/quizzes', () => {
         // @ts-ignore
         .send(quiz)
         .expect(409)
-      expect(res.body).toHaveProperty('errors')
-      expect(res.body.errors).toHaveLength(1)
-      expect(res.body.errors[0].field).toEqual('questions')
+      // v2 sends the error as the service made it, without a value
+      expect(res.body.errors).toEqual([
+        {
+          field: 'questions',
+          message:
+            'Cannot change correctAnswers or number of questions for existing quiz',
+        },
+      ])
     })
 
     it('if a question has been added returns status 409 and errors', async () => {

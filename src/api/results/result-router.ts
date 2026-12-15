@@ -33,7 +33,7 @@ export default function resultRoutes(c: ResultController): Router {
           body: schemas.submitResultBodyV2,
           query: schemas.submitResultQuery,
         }),
-        c.submitResult,
+        c.submitResultV2,
       ],
       3: [
         validateRequest({

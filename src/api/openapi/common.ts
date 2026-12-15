@@ -148,14 +148,16 @@ export const json = (
 
 /**
  * An error as the API sends it, for examples. `index` is only for an item of an array in
- * v3 validation errors. Errors from `serializeError` always have `value` (null if
- * none); a few that controllers send as the service returned them may leave it out.
+ * v3 validation errors, and `expected` for some errors that compare a value with one the
+ * request should have sent. Errors from `serializeError` always have `value` (null if
+ * none); a few that v2 sends as the service made them (`withErrorsV2`) may leave it out.
  */
 export interface ApiErrorExample {
   field: string | null
   index?: number
   message: string
   value?: unknown
+  expected?: unknown
 }
 
 /** An error a service check sends without a field or value, such as a 403's or 404's. */

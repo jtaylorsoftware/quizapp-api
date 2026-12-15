@@ -277,8 +277,10 @@ describe('/api/v2/users', () => {
         .expect('Content-Type', /json/)
         .expect(400)
 
-      expect(res.body).toHaveProperty('errors')
-      expect(res.body.errors[0].field).toEqual('password')
+      // v2 sends the error as the service made it, without a value
+      expect(res.body.errors).toEqual([
+        { field: 'password', message: 'Invalid credentials.' },
+      ])
     })
   })
 

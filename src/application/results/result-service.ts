@@ -13,12 +13,14 @@ import {
   ResultListingResponse,
   ResultResponse,
 } from 'application/results/dto/result'
-import { ObjectId } from 'mongodb'
 import { IQuizRepository } from 'domain/quizzes/quiz-repository'
 import { IResultRepository } from 'domain/results/result-repository'
 import { IResultQueryService } from 'application/results/result-query-service'
 import { Page, PageOptions } from 'application/common/paging'
 import {
+  ConflictError,
+  DomainValidationError,
+  ExpiredError,
   NotFoundError,
   PermissionError,
   ValidationError,
@@ -125,6 +127,11 @@ export default class ResultService {
    * @throws NotFoundError if the Quiz does not exist.
    * @throws PermissionError if the user represented by `userId` cannot
    * view this Quiz (not public and not in allowedUsers).
+   * @throws ExpiredError if the Quiz has expired.
+   * @throws ConflictError if the user already responded to a Quiz that allows only one response.
+   * @throws DomainValidationError if the answers don't fit the Quiz's questions, with an error
+   * for each problem.
+   * @returns The id of the new Result.
    *
    * @param answers Ungraded answers to a Quiz.
    * @param userId id of the user submitting answers.
@@ -134,18 +141,7 @@ export default class ResultService {
     answers: AnswerDto[],
     userId: string,
     quizId: string
-  ): Promise<[string | null, ValidationError[]]> {
-    const errors: ValidationError[] = []
-
-    if (!ObjectId.isValid(userId)) {
-      errors.push({
-        field: 'userId',
-        message: 'userId does not represent a valid id',
-        value: userId,
-      })
-      return [null, errors]
-    }
-
+  ): Promise<string> {
     // Check if quiz exists
     const quiz = await this.quizRepo.findById(quizId)
     if (quiz == null) {
@@ -161,14 +157,8 @@ export default class ResultService {
 
     // Check if the quiz has already expired
     if (quiz.expiration.getTime() < Date.now()) {
-      // quiz expired
-      const errors: ValidationError[] = [
-        {
-          field: 'expiration',
-          message: 'Quiz has expired',
-        },
-      ]
-      return [null, errors]
+      // No field: the request has no expiration, the quiz does
+      throw new ExpiredError([{ message: 'Quiz has expired' }])
     }
 
     // Check to see if this would be the user's second time responding
@@ -179,26 +169,29 @@ export default class ResultService {
         quizId
       )
       if (existingResult != null) {
-        errors.push({
-          message: 'You already responded to this quiz.',
-        })
-        return [null, errors]
+        throw new ConflictError([
+          {
+            message: 'You already responded to this quiz.',
+          },
+        ])
       }
     }
 
     // Ensure same number of response answers as questions
     const questions = quiz.questions
     if (answers.length !== questions.length) {
-      errors.push({
-        field: 'answers',
-        message: `Answers length must equal questions length. Expected ${questions.length}.`,
-        value: answers.length,
-        expected: questions.length,
-      })
-      return [null, errors]
+      throw new DomainValidationError([
+        {
+          field: 'answers',
+          message: `Answers length must equal questions length. Expected ${questions.length}.`,
+          value: answers.length,
+          expected: questions.length,
+        },
+      ])
     }
 
-    // Grade all the questions
+    // Grade all the questions, collecting every problem so the client learns of them all at once
+    const errors: ValidationError[] = []
     const gradedAnswers: GradedAnswer[] = []
     let score = 0
     for (let i = 0; i < questions.length; ++i) {
@@ -272,21 +265,19 @@ export default class ResultService {
       }
     }
 
-    // Check if there were errors encountered during grading
-    // and return them instead of saving the result if so
-    if (errors.length === 0) {
-      const result = await this.resultRepo.insert({
-        user: userId,
-        quiz: quiz.id,
-        quizOwner: quiz.user,
-        answers: gradedAnswers,
-        score,
-      })
-
-      return [result.id, []]
-    } else {
-      return [null, errors]
+    // Don't save a result if any answer couldn't be graded
+    if (errors.length !== 0) {
+      throw new DomainValidationError(errors)
     }
+
+    const result = await this.resultRepo.insert({
+      user: userId,
+      quiz: quiz.id,
+      quizOwner: quiz.user,
+      answers: gradedAnswers,
+      score,
+    })
+    return result.id
   }
 
   // TODO - repeated code (also in services/quiz), extract somewhere sensible

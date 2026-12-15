@@ -7,6 +7,10 @@ import {
   NotFoundError,
   PermissionError,
   AuthUserNotFoundError,
+  InvalidCredentialsError,
+  ConflictError,
+  ExpiredError,
+  DomainValidationError,
 } from 'application/common/errors'
 
 const debug = require('debug')('middleware:errorHandler')
@@ -43,6 +47,10 @@ export default function errorHandler(
     return res.status(400).end()
   }
 
+  if (err instanceof InvalidCredentialsError) {
+    return res.status(401).json(formatErrorResponse(err.errors))
+  }
+
   if (err instanceof AuthUserNotFoundError) {
     return res.status(401).json(formatErrorResponse([{ message: err.detail }]))
   }
@@ -53,6 +61,18 @@ export default function errorHandler(
 
   if (err instanceof NotFoundError) {
     return res.status(404).json(formatErrorResponse([{ message: err.detail }]))
+  }
+
+  if (err instanceof ConflictError) {
+    return res.status(409).json(formatErrorResponse(err.errors))
+  }
+
+  if (err instanceof ExpiredError) {
+    return res.status(410).json(formatErrorResponse(err.errors))
+  }
+
+  if (err instanceof DomainValidationError) {
+    return res.status(422).json(formatErrorResponse(err.errors))
   }
 
   if (err instanceof ServiceInvariantError) {

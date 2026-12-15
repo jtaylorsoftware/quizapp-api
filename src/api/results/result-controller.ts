@@ -1,5 +1,6 @@
 import { Request, Response } from 'express'
 
+import { withErrorsV2 } from 'api/common/errors-v2'
 import { getPageOptions } from 'api/middleware/validation/paging'
 import {
   getResultsQuery,
@@ -16,7 +17,13 @@ import {
 } from 'application/results/dto/result'
 import ResultService from 'application/results/result-service'
 import { IResultQueryService } from 'application/results/result-query-service'
-import { NotFoundError, PermissionError } from 'application/common/errors'
+import {
+  ConflictError,
+  DomainValidationError,
+  ExpiredError,
+  NotFoundError,
+  PermissionError,
+} from 'application/common/errors'
 import { Page } from 'application/common/paging'
 
 export default class ResultController {
@@ -127,6 +134,21 @@ export default class ResultController {
   }
 
   /**
+   * v2 only: posts a response to a quiz. A quiz that has expired, a second response and answers
+   * that don't fit the quiz's questions are all reported with status 400. v2 reports an expired
+   * quiz against the field `expiration`.
+   */
+  submitResultV2 = withErrorsV2(
+    (req: Request<{}, IdResponse, SubmitResultRequest>, res: Response) =>
+      this.submitResult(req, res),
+    { 400: [ExpiredError, ConflictError, DomainValidationError] },
+    (err) =>
+      err instanceof ExpiredError
+        ? err.errors.map((error) => ({ field: 'expiration', ...error }))
+        : err.errors
+  )
+
+  /**
    * Posts a response to a quiz
    */
   submitResult = async (
@@ -137,15 +159,11 @@ export default class ResultController {
     const { answers } = req.body
     const { quiz: quizId } = submitResultQuery.parse(req.query)
 
-    const [resultId, errors] = await this.resultService.createResult(
+    const resultId = await this.resultService.createResult(
       answers,
       userId,
       quizId
     )
-
-    if (!resultId) {
-      return res.status(400).json({ errors: [...errors] })
-    }
 
     const body: IdResponse = { id: resultId }
     return res.json(body)

@@ -109,20 +109,6 @@ describe('ResultService', () => {
     ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
-  it('returns validation error when userId is invalid in createResult', async () => {
-    const [id, errors] = await service.createResult([], 'bad-id', createId())
-
-    expect(id).toBeNull()
-    expect(errors).toEqual([
-      {
-        field: 'userId',
-        message: 'userId does not represent a valid id',
-        value: 'bad-id',
-      },
-    ])
-    expect(quizRepo.findById).not.toHaveBeenCalled()
-  })
-
   it('throws typed errors from createResult when quiz is missing or forbidden', async () => {
     const userId = createId()
     const quizId = createId()
@@ -147,7 +133,7 @@ describe('ResultService', () => {
     ).rejects.toMatchObject({ name: 'PermissionError' })
   })
 
-  it('returns validation errors for expired quiz, duplicate response, and mismatched answer length', async () => {
+  it('throws typed errors for expired quiz, duplicate response, and mismatched answers', async () => {
     const userId = createId()
     const quizId = createId()
 
@@ -160,13 +146,16 @@ describe('ResultService', () => {
     })
     quizRepo.findById.mockResolvedValueOnce(expiredQuiz)
 
-    const [expiredId, expiredErrors] = await service.createResult(
-      [{ type: 'MultipleChoice', choice: 0 }],
-      userId,
-      quizId
-    )
-    expect(expiredId).toBeNull()
-    expect(expiredErrors[0].field).toEqual('expiration')
+    await expect(
+      service.createResult(
+        [{ type: 'MultipleChoice', choice: 0 }],
+        userId,
+        quizId
+      )
+    ).rejects.toMatchObject({
+      name: 'ExpiredError',
+      errors: [{ message: 'Quiz has expired' }],
+    })
 
     const duplicateResultId = createId()
     const duplicateQuiz = createQuiz({
@@ -181,17 +170,16 @@ describe('ResultService', () => {
       createResult({ id: duplicateResultId, user: userId, quiz: quizId })
     )
 
-    const [duplicateId, duplicateErrors] = await service.createResult(
-      [{ type: 'MultipleChoice', choice: 0 }],
-      userId,
-      quizId
-    )
-    expect(duplicateId).toBeNull()
-    expect(duplicateErrors).toEqual([
-      {
-        message: 'You already responded to this quiz.',
-      },
-    ])
+    await expect(
+      service.createResult(
+        [{ type: 'MultipleChoice', choice: 0 }],
+        userId,
+        quizId
+      )
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      errors: [{ message: 'You already responded to this quiz.' }],
+    })
 
     const lengthMismatchQuiz = createQuiz({
       id: quizId,
@@ -202,17 +190,36 @@ describe('ResultService', () => {
     })
     quizRepo.findById.mockResolvedValueOnce(lengthMismatchQuiz)
 
-    const [mismatchId, mismatchErrors] = await service.createResult(
-      [{ type: 'MultipleChoice', choice: 0 }],
-      userId,
-      quizId
-    )
-    expect(mismatchId).toBeNull()
-    expect(mismatchErrors[0]).toMatchObject({
-      field: 'answers',
-      expected: 2,
-      value: 1,
+    await expect(
+      service.createResult(
+        [{ type: 'MultipleChoice', choice: 0 }],
+        userId,
+        quizId
+      )
+    ).rejects.toMatchObject({
+      name: 'DomainValidationError',
+      errors: [{ field: 'answers', expected: 2, value: 1 }],
     })
+
+    // Every answer that can't be graded is reported, with its index
+    quizRepo.findById.mockResolvedValueOnce(lengthMismatchQuiz)
+    await expect(
+      service.createResult(
+        [
+          { type: 'MultipleChoice', choice: 99 },
+          { type: 'FillIn', answer: 'text' },
+        ],
+        userId,
+        quizId
+      )
+    ).rejects.toMatchObject({
+      name: 'DomainValidationError',
+      errors: [
+        { field: 'answers', index: 0, value: 99 },
+        { field: 'answers', index: 1, value: 'FillIn' },
+      ],
+    })
+    expect(resultRepo.insert).not.toHaveBeenCalled()
   })
 
   it('grades and persists result for valid answers', async () => {
@@ -237,14 +244,9 @@ describe('ResultService', () => {
 
     const answers: Answer[] = [{ type: 'MultipleChoice', choice: 0 }]
 
-    const [resultId, errors] = await service.createResult(
-      answers,
-      userId,
-      quizId
-    )
+    const resultId = await service.createResult(answers, userId, quizId)
 
     expect(resultId).toEqual(newResultId)
-    expect(errors).toEqual([])
     expect(resultRepo.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         user: userId,

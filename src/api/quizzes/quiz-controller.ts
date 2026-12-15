@@ -1,5 +1,6 @@
 import { Request, Response } from 'express'
 
+import { withErrorsV2 } from 'api/common/errors-v2'
 import { getFormat } from 'api/middleware/validation/format'
 
 import { IdResponse, withIdV2 } from 'application/common/dto'
@@ -16,7 +17,11 @@ import {
 } from 'application/quizzes/dto/quiz'
 import QuizService from 'application/quizzes/quiz-service'
 import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
-import { PermissionError } from 'application/common/errors'
+import {
+  ConflictError,
+  NotFoundError,
+  PermissionError,
+} from 'application/common/errors'
 
 type QuizParams = {
   id: string
@@ -86,20 +91,18 @@ export default class QuizController {
   }
 
   /**
-   * v2 only: returns a quiz as a form for a user to answer, with its id as `_id`.
+   * v2 only: returns a quiz as a form for a user to answer, with its id as `_id`. A missing
+   * quiz is reported with status 404 and no body.
    */
-  getQuizFormV2 = async (
-    req: Request<QuizParams>,
-    res: Response<QuizFormResponseV2>
-  ) => {
-    const { id: userId } = req.user!
-    const { id: quizId } = req.params
-    const form = await this.quizService.getQuizForm(quizId, userId)
-    if (form == null) {
-      return res.status(404).end()
-    }
-    return res.json(withIdV2(form))
-  }
+  getQuizFormV2 = withErrorsV2(
+    async (req: Request<QuizParams>, res: Response<QuizFormResponseV2>) => {
+      const { id: userId } = req.user!
+      const { id: quizId } = req.params
+      const form = await this.quizService.getQuizForm(quizId, userId)
+      return res.json(withIdV2(form))
+    },
+    { 404: [NotFoundError] }
+  )
 
   /**
    * Returns a quiz as a form for a user to answer.
@@ -111,11 +114,7 @@ export default class QuizController {
     const { id: userId } = req.user!
     const { id: quizId } = req.params
     const form = await this.quizService.getQuizForm(quizId, userId)
-    if (form == null) {
-      return res.status(404).end()
-    } else {
-      return res.json(form)
-    }
+    return res.json(form)
   }
 
   /**
@@ -150,6 +149,15 @@ export default class QuizController {
   }
 
   /**
+   * v2 only: edits an existing quiz, sending the 409 errors as the service made them.
+   */
+  editQuizV2 = withErrorsV2(
+    (req: Request<QuizParams, unknown, EditQuizRequest>, res: Response) =>
+      this.editQuiz(req, res),
+    { 409: [ConflictError] }
+  )
+
+  /**
    * Edits an existing quiz
    */
   editQuiz = async (
@@ -175,12 +183,8 @@ export default class QuizController {
       questions,
       allowedUsers,
     }
-    const errors = await this.quizService.updateQuiz(quizId, user!.id, edits)
-    if (errors.length === 0) {
-      return res.status(204).end()
-    } else {
-      return res.status(409).json({ errors })
-    }
+    await this.quizService.updateQuiz(quizId, user!.id, edits)
+    return res.status(204).end()
   }
 
   /**

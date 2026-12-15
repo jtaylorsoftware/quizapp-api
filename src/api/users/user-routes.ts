@@ -77,10 +77,14 @@ export default function userRoutes(c: UserController): Router {
     })
   )
 
+  // Signs in a user
+  const validateAuthBody = validateRequest({ body: schemas.authorizeUserBody })
   router.post(
     '/auth',
-    validateRequest({ body: schemas.authorizeUserBody }),
-    c.authorizeUser
+    versioned({
+      2: [validateAuthBody, c.authorizeUserV2],
+      3: [validateAuthBody, c.authorizeUser],
+    })
   )
 
   // Registers a user

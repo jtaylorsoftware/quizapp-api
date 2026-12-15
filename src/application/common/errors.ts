@@ -54,3 +54,38 @@ export class ServiceInvariantError extends BaseServiceError {
     super(detail)
   }
 }
+
+/**
+ * Base class for a business rule that rejects a request. It carries the errors to
+ * report, so `error-handler.ts` can send them in the response body.
+ */
+export abstract class RejectedRequestError extends BaseServiceError {
+  constructor(public readonly errors: readonly ValidationError[]) {
+    super(errors[0]?.message ?? 'Request could not be processed')
+  }
+}
+
+/**
+ * Error thrown when sign-in credentials don't match a user: an unknown username or a
+ * wrong password.
+ */
+export class InvalidCredentialsError extends RejectedRequestError {}
+
+/**
+ * Error thrown when a request conflicts with saved data, such as an email that's
+ * already in use, a second response to a quiz that allows only one, or quiz edits
+ * that would invalidate results already graded.
+ */
+export class ConflictError extends RejectedRequestError {}
+
+/**
+ * Error thrown when a request targets something that is no longer available, such
+ * as a quiz past its expiration.
+ */
+export class ExpiredError extends RejectedRequestError {}
+
+/**
+ * Error thrown when a request is well-formed but its values break a rule that
+ * depends on saved data, such as answers that don't fit their quiz's questions.
+ */
+export class DomainValidationError extends RejectedRequestError {}

@@ -330,7 +330,10 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
         'You do not have permission to view this quiz',
         { anyRole: true }
       ),
-      404: notFound('quiz'),
+      404: forVersion(version, {
+        2: notFound('quiz'),
+        3: notFound('quiz', 'Quiz could not be found'),
+      })!,
     },
   })
 
@@ -373,6 +376,8 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
             field: 'questions',
             message:
               'Cannot change correctAnswers or number of questions for existing quiz',
+            // v2 sends the error as the service made it, without a value
+            ...(version >= 3 && { value: null }),
           },
         ]
       ),

@@ -26,7 +26,7 @@ export function serializeError(error: ValidationError): SerializedError {
   return serialized
 }
 
-export function formatErrorResponse(errors: ValidationError[]) {
+export function formatErrorResponse(errors: readonly ValidationError[]) {
   return {
     errors: errors.map(serializeError),
   }

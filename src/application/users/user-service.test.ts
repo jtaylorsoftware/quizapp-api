@@ -33,17 +33,21 @@ describe('UserService', () => {
     process.env.JWT_SECRET = originalJwtSecret
   })
 
-  it('returns validation errors for unknown user or bad password in authorizeUser', async () => {
+  it('throws InvalidCredentialsError for unknown user or bad password in authorizeUser', async () => {
     userRepo.findByUsername.mockResolvedValueOnce(null)
 
-    await expect(service.authorizeUser('missing-user', 'pw')).resolves.toEqual([
-      null,
-      {
-        field: 'username',
-        message: 'No matching username found.',
-        value: 'missing-user',
-      },
-    ])
+    await expect(
+      service.authorizeUser('missing-user', 'pw')
+    ).rejects.toMatchObject({
+      name: 'InvalidCredentialsError',
+      errors: [
+        {
+          field: 'username',
+          message: 'No matching username found.',
+          value: 'missing-user',
+        },
+      ],
+    })
 
     const hashed = await bcrypt.hash('correct-password', 10)
     userRepo.findByUsername.mockResolvedValueOnce(
@@ -52,13 +56,15 @@ describe('UserService', () => {
 
     await expect(
       service.authorizeUser('alice', 'wrong-password')
-    ).resolves.toEqual([
-      null,
-      {
-        field: 'password',
-        message: 'Invalid credentials.',
-      },
-    ])
+    ).rejects.toMatchObject({
+      name: 'InvalidCredentialsError',
+      errors: [
+        {
+          field: 'password',
+          message: 'Invalid credentials.',
+        },
+      ],
+    })
   })
 
   it('returns a signed JWT for authorized user', async () => {
@@ -70,18 +76,9 @@ describe('UserService', () => {
     })
     userRepo.findByUsername.mockResolvedValue(stored)
 
-    const [token, error] = await service.authorizeUser(
-      'alice',
-      'correct-password'
-    )
+    const token = await service.authorizeUser('alice', 'correct-password')
 
-    expect(error).toBeNull()
-    expect(token).not.toBeNull()
-
-    const payload = jwt.verify(
-      token as string,
-      process.env.JWT_SECRET as string
-    ) as {
+    const payload = jwt.verify(token, process.env.JWT_SECRET as string) as {
       id: string
       name: string
       role: string
@@ -94,13 +91,13 @@ describe('UserService', () => {
     })
   })
 
-  it('changes user email when available and returns validation error on conflict', async () => {
+  it('changes user email when available and throws ConflictError when in use', async () => {
     const userId = createId()
 
     userRepo.findByEmail.mockResolvedValueOnce(null)
     await expect(
       service.changeUserEmail(userId, 'free@example.com')
-    ).resolves.toEqual([true, null])
+    ).resolves.toBeUndefined()
     expect(userRepo.updateEmail).toHaveBeenCalledWith(
       userId,
       'free@example.com'
@@ -111,14 +108,17 @@ describe('UserService', () => {
     )
     await expect(
       service.changeUserEmail(userId, 'used@example.com')
-    ).resolves.toEqual([
-      false,
-      {
-        field: 'email',
-        message: 'Email is already in use.',
-        value: 'used@example.com',
-      },
-    ])
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      errors: [
+        {
+          field: 'email',
+          message: 'Email is already in use.',
+          value: 'used@example.com',
+        },
+      ],
+    })
+    expect(userRepo.updateEmail).toHaveBeenCalledTimes(1)
   })
 
   it('hashes password before updating it', async () => {
@@ -133,7 +133,7 @@ describe('UserService', () => {
     expect(await bcrypt.compare('new-password', calledPassword)).toBe(true)
   })
 
-  it('returns conflict errors during registerUser and inserts/signed token on success', async () => {
+  it('throws ConflictError during registerUser and inserts/signed token on success', async () => {
     userRepo.findByEmail.mockResolvedValueOnce(
       createUser({ email: 'dup@example.com' })
     )
@@ -148,9 +148,9 @@ describe('UserService', () => {
         password: 'pw',
         role: 'student',
       })
-    ).resolves.toEqual([
-      null,
-      [
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      errors: [
         {
           field: 'email',
           message: 'Email is already in use.',
@@ -162,27 +162,22 @@ describe('UserService', () => {
           value: 'dup-user',
         },
       ],
-    ])
+    })
+    expect(userRepo.insert).not.toHaveBeenCalled()
 
     const inserted = createUser({ username: 'new-user', role: 'student' })
     userRepo.findByEmail.mockResolvedValueOnce(null)
     userRepo.findByUsername.mockResolvedValueOnce(null)
     userRepo.insert.mockResolvedValueOnce(inserted)
 
-    const [token, errors] = await service.registerUser({
+    const token = await service.registerUser({
       email: 'new@example.com',
       username: 'new-user',
       password: 'pw',
       role: 'student',
     })
 
-    expect(errors).toBeNull()
-    expect(token).not.toBeNull()
-
-    const payload = jwt.verify(
-      token as string,
-      process.env.JWT_SECRET as string
-    ) as {
+    const payload = jwt.verify(token, process.env.JWT_SECRET as string) as {
       id: string
       name: string
       role: string

@@ -1,4 +1,4 @@
-import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi'
+import { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi'
 
 import { openapi, z } from 'api/openapi/zod'
 import {
@@ -6,6 +6,7 @@ import {
   badRequest,
   DateTime,
   empty,
+  errorCases,
   errors,
   formatError,
   forVersion,
@@ -177,6 +178,13 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     },
   })
 
+  // A wrong password's error leaves the password out: v2 sends no value, v3 a null one
+  const wrongPassword = {
+    field: 'password',
+    message: 'Invalid credentials.',
+    ...(version >= 3 && { value: null }),
+  }
+
   registry.registerPath({
     method: 'post',
     path: versionPath(version, '/users/auth'),
@@ -187,10 +195,40 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     },
     responses: {
       200: json('An auth token for the user.', TokenResponse),
-      400: badRequest(version, {
-        // A wrong password's error has no value
-        example: [{ field: 'password', message: 'Invalid credentials.' }],
-        also: 'Or the username or password is wrong.',
+      ...forVersion<Record<number, ResponseConfig>>(version, {
+        2: {
+          400: badRequest(version, {
+            example: [wrongPassword],
+            also: 'Or the username or password is wrong.',
+          }),
+        },
+        3: {
+          400: badRequest(version, {
+            example: [
+              {
+                field: 'password',
+                message: 'Please enter your password.',
+                value: '',
+              },
+            ],
+          }),
+          401: errorCases('The username or password is wrong.', {
+            username: {
+              summary: 'No user has the username',
+              errors: [
+                {
+                  field: 'username',
+                  message: 'No matching username found.',
+                  value: 'user123',
+                },
+              ],
+            },
+            password: {
+              summary: 'The password is wrong',
+              errors: [wrongPassword],
+            },
+          }),
+        },
       }),
     },
   })

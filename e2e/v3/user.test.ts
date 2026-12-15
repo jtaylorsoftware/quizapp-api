@@ -235,7 +235,7 @@ describe('/api/v3/users', () => {
       expect(decodedToken.id).toEqual(`${user._id}`)
     })
 
-    it('if username does not exist returns status 400 and errors', async () => {
+    it('if username does not exist returns status 401 and errors', async () => {
       const res = await request(app)
         .post('/api/v3/users/auth')
         .send({
@@ -243,7 +243,7 @@ describe('/api/v3/users', () => {
           password,
         })
         .expect('Content-Type', /json/)
-        .expect(400)
+        .expect(401)
 
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors[0].field).toEqual('username')
@@ -259,7 +259,7 @@ describe('/api/v3/users', () => {
       expect(res.body.errors[0].field).toEqual('username')
     })
 
-    it('if password is invalid returns status 400 and errors', async () => {
+    it('if password is invalid returns status 401 and errors', async () => {
       const res = await request(app)
         .post('/api/v3/users/auth')
         .send({
@@ -267,7 +267,7 @@ describe('/api/v3/users', () => {
           password: password + 'abcdef',
         })
         .expect('Content-Type', /json/)
-        .expect(400)
+        .expect(401)
 
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors[0].field).toEqual('password')

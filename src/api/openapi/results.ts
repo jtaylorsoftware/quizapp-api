@@ -1,4 +1,4 @@
-import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi'
+import { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi'
 
 import { openapi, z } from 'api/openapi/zod'
 import {
@@ -6,6 +6,7 @@ import {
   badRequest,
   DateTime,
   errorCases,
+  errors,
   forbidden,
   forVersion,
   generalError,
@@ -283,11 +284,6 @@ export function registerResultPaths(
     },
     responses: {
       200: json('The id of the created result.', IdResponse),
-      400: badRequest(version, {
-        queryIds: ['quiz'],
-        example: submitErrors,
-        also: "Or the quiz has expired, the answers don't fit the quiz's questions, or the user has already responded.",
-      }),
       401: unauthorized,
       403: forbidden(
         'The quiz is private and the user is not one of its allowedUsers.',
@@ -295,6 +291,64 @@ export function registerResultPaths(
         { anyRole: true }
       ),
       404: notFound('quiz', 'Quiz could not be found'),
+      ...forVersion<Record<number, ResponseConfig>>(version, {
+        2: {
+          400: badRequest(version, {
+            queryIds: ['quiz'],
+            example: submitErrors,
+            also: "Or the quiz has expired, the answers don't fit the quiz's questions, or the user has already responded.",
+          }),
+        },
+        3: {
+          400: badRequest(version, {
+            queryIds: ['quiz'],
+            example: submitErrors,
+          }),
+          409: errors(
+            'The user has already responded to the quiz, and it allows only one response.',
+            [generalError('You already responded to this quiz.')]
+          ),
+          410: errors('The quiz has expired.', [
+            generalError('Quiz has expired'),
+          ]),
+          422: errorCases(
+            "The answers don't fit the quiz's questions. There is one error per answer that doesn't fit, with its `index`.",
+            {
+              count: {
+                summary: 'The number of answers differs from the questions',
+                errors: [
+                  {
+                    field: 'answers',
+                    message:
+                      'Answers length must equal questions length. Expected 2.',
+                    value: 1,
+                    expected: 2,
+                  },
+                ],
+              },
+              answers: {
+                summary: "Answers don't match their questions",
+                errors: [
+                  {
+                    field: 'answers',
+                    index: 0,
+                    message: 'Answer choice must be between 0 and 2',
+                    value: 5,
+                  },
+                  {
+                    field: 'answers',
+                    index: 1,
+                    message:
+                      'Answer type does not match Question type. Expected FillIn',
+                    value: 'MultipleChoice',
+                    expected: 'FillIn',
+                  },
+                ],
+              },
+            }
+          ),
+        },
+      }),
     },
   })
 }

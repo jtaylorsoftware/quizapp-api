@@ -849,14 +849,35 @@ paths:
         '400':
           description:
             Values in the request are invalid. There is one error per invalid
-            value; an error in an array item has its `index`. Or the username or
-            password is wrong.
+            value; an error in an array item has its `index`.
           content:
             application/json:
               example:
                 errors:
                   - field: password
-                    message: Invalid credentials.
+                    message: Please enter your password.
+                    value: ''
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: The username or password is wrong.
+          content:
+            application/json:
+              examples:
+                username:
+                  summary: No user has the username
+                  value:
+                    errors:
+                      - field: username
+                        message: No matching username found.
+                        value: user123
+                password:
+                  summary: The password is wrong
+                  value:
+                    errors:
+                      - field: password
+                        message: Invalid credentials.
+                        value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/users/me:
@@ -1327,7 +1348,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: The quiz doesn't exist; the response has no body.
+          description: The quiz doesn't exist.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: Quiz could not be found
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/quizzes/:
     post:
       tags:
@@ -1458,6 +1488,7 @@ paths:
                 errors:
                   - field: questions
                     message: Cannot change correctAnswers or number of questions for existing quiz
+                    value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/results/:
@@ -1617,9 +1648,7 @@ paths:
           description:
             The `quiz` query parameter is not a valid id; the response has no
             body. Values in the request are invalid. There is one error per
-            invalid value; an error in an array item has its `index`. Or the
-            quiz has expired, the answers don't fit the quiz's questions, or the
-            user has already responded.
+            invalid value; an error in an array item has its `index`.
           content:
             application/json:
               example:
@@ -1655,5 +1684,59 @@ paths:
                   - field: null
                     message: Quiz could not be found
                     value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description:
+            The user has already responded to the quiz, and it allows only one
+            response.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: You already responded to this quiz.
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: The quiz has expired.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: Quiz has expired
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description:
+            The answers don't fit the quiz's questions. There is one error per
+            answer that doesn't fit, with its `index`.
+          content:
+            application/json:
+              examples:
+                count:
+                  summary: The number of answers differs from the questions
+                  value:
+                    errors:
+                      - field: answers
+                        message: Answers length must equal questions length. Expected 2.
+                        value: 1
+                        expected: 2
+                answers:
+                  summary: Answers don't match their questions
+                  value:
+                    errors:
+                      - field: answers
+                        index: 0
+                        message: Answer choice must be between 0 and 2
+                        value: 5
+                      - field: answers
+                        index: 1
+                        message: Answer type does not match Question type. Expected FillIn
+                        value: MultipleChoice
+                        expected: FillIn
               schema:
                 $ref: '#/components/schemas/ErrorResponse'

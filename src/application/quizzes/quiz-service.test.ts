@@ -70,7 +70,9 @@ describe('QuizService', () => {
     const form = toQuizFormResponse(quiz, 'owner')
 
     quizRepo.findById.mockResolvedValueOnce(null)
-    await expect(service.getQuizForm(createId(), viewerId)).resolves.toBeNull()
+    await expect(
+      service.getQuizForm(createId(), viewerId)
+    ).rejects.toMatchObject({ name: 'NotFoundError' })
     expect(quizQueries.findFormById).not.toHaveBeenCalled()
 
     quizRepo.findById.mockResolvedValueOnce(quiz)
@@ -159,13 +161,17 @@ describe('QuizService', () => {
 
     await expect(
       service.updateQuiz(quizId, ownerId, incompatible)
-    ).resolves.toEqual([
-      {
-        field: 'questions',
-        message:
-          'Cannot change correctAnswers or number of questions for existing quiz',
-      },
-    ])
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      errors: [
+        {
+          field: 'questions',
+          message:
+            'Cannot change correctAnswers or number of questions for existing quiz',
+        },
+      ],
+    })
+    expect(quizRepo.update).not.toHaveBeenCalled()
 
     const existingUser = createUser({ username: 'existing-user' })
     quizRepo.findById.mockResolvedValueOnce(original)
@@ -185,7 +191,7 @@ describe('QuizService', () => {
 
     await expect(
       service.updateQuiz(quizId, ownerId, validEdits)
-    ).resolves.toEqual([])
+    ).resolves.toBeUndefined()
 
     expect(userRepo.findByIds).toHaveBeenCalledWith([responderId])
     expect(quizRepo.update).toHaveBeenCalledTimes(1)
@@ -210,7 +216,7 @@ describe('QuizService', () => {
         ownerId,
         createUploadData({ expiration: unchanged })
       )
-    ).resolves.toEqual([])
+    ).resolves.toBeUndefined()
     const [, updatedQuiz] = quizRepo.update.mock.calls[0]
     expect(updatedQuiz.expiration).toEqual(expiration)
 
@@ -222,13 +228,16 @@ describe('QuizService', () => {
         ownerId,
         createUploadData({ expiration: changed })
       )
-    ).resolves.toEqual([
-      {
-        field: 'expiration',
-        message: 'Expiration must be a date and time in the future',
-        value: changed,
-      },
-    ])
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      errors: [
+        {
+          field: 'expiration',
+          message: 'Expiration must be a date and time in the future',
+          value: changed,
+        },
+      ],
+    })
   })
 
   it('deletes quiz and cleans related results with ownership enforcement', async () => {

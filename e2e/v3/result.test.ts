@@ -1,14 +1,13 @@
 import request from 'supertest'
 
 import express from 'express'
-import mongo from 'mongodb'
+import mongo, { ObjectId } from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
 
 import User from 'persistence/users/user-model'
 import Quiz from 'persistence/quizzes/quiz-model'
 
-import { ValidationError } from 'application/common/errors'
 import {
   teacherA,
   studentB,
@@ -374,6 +373,57 @@ describe('/api/v3/results', () => {
       )
     })
 
+    it('if the quiz has expired returns status 410 and an expiration error', async () => {
+      const expired = {
+        ...teacherAQuizzes[0],
+        _id: new ObjectId(),
+        expiration: new Date(Date.now() - 60_000),
+      }
+      await quizzesCol.insertOne(expired as Quiz)
+
+      const res = await post(expired._id.toHexString(), token)
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
+        .expect(410)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Quiz has expired', value: null },
+      ])
+    })
+
+    it('if the number of answers differs from the questions returns status 422', async () => {
+      // @ts-ignore
+      const res = await post(teacherAQuizzes[0]._id, token)
+        .send({
+          answers: [
+            { type: 'MultipleChoice', choice: 0 },
+            { type: 'MultipleChoice', choice: 0 },
+          ],
+        })
+        .expect(422)
+      expect(res.body.errors).toEqual([
+        {
+          field: 'answers',
+          message: 'Answers length must equal questions length. Expected 1.',
+          value: 2,
+          expected: 1,
+        },
+      ])
+    })
+
+    it("if an answer doesn't fit its question returns status 422 and an error with its index", async () => {
+      // @ts-ignore
+      const res = await post(teacherAQuizzes[0]._id, token)
+        .send({ answers: [{ type: 'MultipleChoice', choice: 5 }] })
+        .expect(422)
+      expect(res.body.errors).toEqual([
+        {
+          field: 'answers',
+          index: 0,
+          message: 'Answer choice must be between 0 and 2',
+          value: 5,
+        },
+      ])
+    })
+
     it('if answers are valid returns status 200', async () => {
       // @ts-ignore
       await post(teacherAQuizzes[0]._id, token)
@@ -381,17 +431,18 @@ describe('/api/v3/results', () => {
         .expect(200)
     })
 
-    it("if result for user exists returns status 400 and error 'duplicate'", async () => {
+    it('if result for user exists returns status 409 and an already responded error', async () => {
       // @ts-ignore
-      let res = await post(teacherAQuizzes[1]._id, token).send({
-        answers: [{ type: 'MultipleChoice', choice: 0 }],
-      })
-      expect(res.body.errors).toBeDefined()
-      expect(
-        res.body.errors.some((err: ValidationError) =>
-          err.message!.includes('already responded')
-        )
-      ).toBeTruthy()
+      const res = await post(teacherAQuizzes[1]._id, token)
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
+        .expect(409)
+      expect(res.body.errors).toEqual([
+        {
+          field: null,
+          message: 'You already responded to this quiz.',
+          value: null,
+        },
+      ])
     })
   })
 })
