@@ -22,7 +22,7 @@ export const checkUsername = z
   .string({ error: USERNAME_MESSAGE })
   .min(MIN_USERNAME_LEN, { error: USERNAME_MESSAGE })
   .max(MAX_USERNAME_LEN, { error: USERNAME_MESSAGE })
-  .regex(/^[a-z0-9]+$/i, { error: USERNAME_MESSAGE })
+  .regex(/^[a-zA-Z0-9]+$/, { error: USERNAME_MESSAGE })
 
 export const checkPassword = z
   .string({ error: PASSWORD_MESSAGE })

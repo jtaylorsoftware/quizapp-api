@@ -11,16 +11,26 @@ import { checkFormat } from 'api/middleware/validation/format'
 const PAGE_MESSAGE = 'Page must be an integer of at least 1.'
 const LIMIT_MESSAGE = `Limit must be an integer from 1 to ${MAX_PAGE_LIMIT}.`
 
-const stringToInt = (error: string) =>
-  z.string({ error }).regex(z.regexes.integer, { error }).transform(Number)
+/**
+ * Turns a string of plain integer digits into a number and leaves anything else for the
+ * integer check to reject. A preprocess, so the OpenAPI documents show the integer.
+ */
+const integerString = (value: unknown) =>
+  typeof value === 'string' && z.regexes.integer.test(value)
+    ? Number(value)
+    : value
 
 /** The `page` and `limit` query parameters of paged lists, parsed to numbers and defaulted. */
 export const pagingQuery = z.object({
-  page: stringToInt(PAGE_MESSAGE)
-    .pipe(z.int({ error: PAGE_MESSAGE }).min(1, { error: PAGE_MESSAGE }))
+  page: z
+    .preprocess(
+      integerString,
+      z.int({ error: PAGE_MESSAGE }).min(1, { error: PAGE_MESSAGE })
+    )
     .default(1),
-  limit: stringToInt(LIMIT_MESSAGE)
-    .pipe(
+  limit: z
+    .preprocess(
+      integerString,
       z
         .int({ error: LIMIT_MESSAGE })
         .min(1, { error: LIMIT_MESSAGE })

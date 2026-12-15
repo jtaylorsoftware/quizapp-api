@@ -16,11 +16,11 @@ QuizNow REST API: Express 5 + TypeScript + MongoDB (native driver, no ODM).
 | `src/domain/`            | Immutable, database-agnostic types and `I*Repository` interfaces                                                                                                                    |
 | `src/application/`       | Services (`*-service.ts`), `I*QueryService` interfaces (`*-query-service.ts`), DTOs (`*/dto/`), `Page` types and page limits, service errors and the JWT `Payload` type (`common/`) |
 | `src/persistence/`       | MongoDB documents (`*-model.ts`), mappers, repositories, query services, paging and `$lookup` helpers, connection and index setup (`db.ts`)                                         |
-| `src/api/`               | Routers and controllers per resource, `api-router.ts`, versioning and error format (`common/`), `middleware/`                                                                       |
+| `src/api/`               | Routers and controllers per resource, `api-router.ts`, versioning and error format (`common/`), `middleware/`, OpenAPI definitions (`openapi/`)                                     |
 | `src/__tests__/helpers/` | Shared unit test helpers (`@test-helpers/*`)                                                                                                                                        |
 | `e2e/`                   | End-to-end tests in `v2/`, `v3/`; version-independent ones at top                                                                                                                   |
-| `openapi/`               | Hand-written OpenAPI documents, one per API version                                                                                                                                 |
-| `scripts/`               | Seed script                                                                                                                                                                         |
+| `openapi/`               | OpenAPI documents, one per API version, generated from `src/api/openapi/` by `npm run openapi`                                                                                      |
+| `scripts/`               | Seed script, OpenAPI generator                                                                                                                                                      |
 | `infra/`                 | Separate AWS CDK package                                                                                                                                                            |
 
 Inner layers don't import outer ones: `domain/` imports nothing else, `application/` only `domain/`, and `persistence/` and `api/` import `application/` and `domain/` but not each other. Put a type or function shared by two layers in the innermost one that uses it.
@@ -33,6 +33,7 @@ Inner layers don't import outer ones: `domain/` imports nothing else, `applicati
 - `npm run dev` compiles with `tsconfig.json` into `build/src/` and runs it under nodemon. (Run `npx tsc` again to pick up changes.)
 - `npm run build` compiles with `build.tsconfig.json` (`src/` only, no tests) straight into `build/`, which `npm start` and the prod Docker image run with `NODE_PATH=build`. The two layouts differ, so dev and prod use different `NODE_PATH`s.
 - `npm run seed` empties the `users`, `quizzes` and `results` collections at `DB_URL`, then loads fixed test data (every user's password is `password`). It refuses to run when `NODE_ENV=production`.
+- `npm run openapi` regenerates `openapi/openapi-v<n>.yaml` for each supported version. A unit test (`src/api/openapi/document.test.ts`) fails while the files are out of date.
 - Type check: `npx tsc --noEmit`. Format: `npm run format`.
 
 Runtime env vars: `DB_URL`, `JWT_SECRET` (both required), plus `PORT` (default 8080), `NODE_ENV`, and `ALLOWED_ORIGIN` (the CORS origin in production). `.env` is only loaded outside production.
@@ -92,7 +93,11 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 - Unsuffixed handlers and DTOs are current. A `V<n>` suffix (`getQuizV2`, `QuizResponseV2`) marks a legacy one serving version n and earlier.
 - When a change breaks an endpoint: rename its current handler/DTO to `V<last version it served>`, give the new behavior the unsuffixed name, and add e2e tests under `e2e/v<n>/`.
 - Response DTOs use `id`. v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
-- `openapi/openapi-v2.yaml` and `openapi-v3.yaml` are written by hand. Update them when the API changes.
+- The OpenAPI documents are defined in `src/api/openapi/` with `@asteasolutions/zod-to-openapi`, one module per resource. Each registers its paths for a version, using the routes' request schemas and `forVersion` (picks per version as `versioned` does). When the API changes, update these modules and run `npm run openapi`.
+- Response bodies are described by zod schemas in those modules, wrapped in `schemaFor<Dto>()(...)` so they fail to compile if they drift from their DTO. v2 variants are built with `withIdV2` from `api/openapi/common`.
+- Every error response gets an example taken from what the server really sends (`errors`, `badRequest`, `forbidden` and `notFound` in `api/openapi/common` require one; `errorCases` takes one per case when the same status sends different errors). Without one, Swagger UI builds an example from the schema with every optional field filled in, including `index`. Only v3 validation errors in array items have an `index`.
+- Import `z` from `api/openapi/zod` there; it adds `.openapi()`. Name a schema from outside `api/openapi/` (a request schema) with `openapi(schema, 'Name')`: zod copies methods onto a schema when it's built, so one built before the extension has no `.openapi`.
+- The documents show the schema a value is checked against, so keep schemas readable to the generator: a check that must hide its inner schema's issues (as `firstIssueOnly` does) is a `z.preprocess` into it, not `z.unknown().superRefine`. Regexes can't use flags; the generator appends them to the `pattern`.
 
 ## Tests
 

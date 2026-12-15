@@ -213,17 +213,24 @@ const editQuizFields = {
 
 const ID_MESSAGE = 'Quiz id in the body must match the id in the path'
 
-/** An edit body: its quiz id must equal the `:id` path parameter, and its error comes first. */
-export const editQuizBody = (quizId: string) =>
+/** An edit body whose quiz id is checked by `id`. Its error comes first. */
+export const editQuizBodyWithId = <Id extends z.ZodType>(id: Id) =>
   z.object({
-    id: z.literal(quizId, { error: ID_MESSAGE }),
+    id,
     ...editQuizFields,
     questions: checkQuestions,
   } satisfies Record<keyof EditQuizRequest | 'id', z.ZodType>)
 
-export const editQuizBodyV2 = (quizId: string) =>
+export const editQuizBodyWithIdV2 = <Id extends z.ZodType>(_id: Id) =>
   z.object({
-    _id: z.literal(quizId, { error: ID_MESSAGE }),
+    _id,
     ...editQuizFields,
     questions: checkQuestionsV2,
   })
+
+/** An edit body: its quiz id must equal the `:id` path parameter. */
+export const editQuizBody = (quizId: string) =>
+  editQuizBodyWithId(z.literal(quizId, { error: ID_MESSAGE }))
+
+export const editQuizBodyV2 = (quizId: string) =>
+  editQuizBodyWithIdV2(z.literal(quizId, { error: ID_MESSAGE }))

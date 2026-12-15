@@ -1,0 +1,300 @@
+import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi'
+
+import { openapi, z } from 'api/openapi/zod'
+import {
+  authenticated,
+  badRequest,
+  DateTime,
+  errorCases,
+  forbidden,
+  forVersion,
+  generalError,
+  IdResponse,
+  json,
+  jsonBody,
+  notFound,
+  ObjectId,
+  pageOf,
+  schemaFor,
+  unauthorized,
+  versionPath,
+  withIdV2,
+} from 'api/openapi/common'
+import {
+  getResultsQuery,
+  getResultsQueryV2,
+  submitResultBody,
+  submitResultBodyV2,
+  submitResultQuery,
+} from 'api/middleware/validation/result'
+import { Page } from 'application/common/paging'
+import {
+  GradedAnswerDto,
+  QuizResultsResponseV2,
+  ResultListingResponse,
+  ResultListingResponseV2,
+  ResultResponse,
+  ResultResponseV2,
+} from 'application/results/dto/result'
+
+// ---- Responses ----
+
+const isCorrect = z.boolean().optional().openapi({
+  description: 'Whether the answer is correct.',
+})
+
+const GradedMultipleChoiceAnswer = z
+  .object({
+    type: z.literal('MultipleChoice'),
+    choice: z.int().openapi({ description: 'The index of the chosen answer.' }),
+    correctAnswer: z.int().optional().openapi({
+      description:
+        'The index of the correct answer. Present only if the quiz shows correct answers.',
+    }),
+    isCorrect,
+  })
+  .openapi('GradedMultipleChoiceAnswer', {
+    description: 'A graded answer to a multiple-choice question.',
+  })
+
+const GradedFillInAnswer = z
+  .object({
+    type: z.literal('FillIn'),
+    answer: z.string().openapi({ description: 'The text answered.' }),
+    correctAnswer: z.string().optional().openapi({
+      description:
+        'The correct answer. Present only if the quiz shows correct answers.',
+    }),
+    isCorrect,
+  })
+  .openapi('GradedFillInAnswer', {
+    description: 'A graded answer to a fill-in-the-blank question.',
+  })
+
+const GradedAnswer = schemaFor<GradedAnswerDto>()(
+  z
+    .discriminatedUnion('type', [
+      GradedMultipleChoiceAnswer,
+      GradedFillInAnswer,
+    ])
+    .openapi('GradedAnswer', { description: 'A graded answer to a question.' })
+)
+
+export const ResultListing = schemaFor<ResultListingResponse>()(
+  z
+    .object({
+      id: ObjectId,
+      date: DateTime,
+      user: ObjectId.openapi({
+        description: 'The id of the user who submitted the result.',
+      }),
+      quiz: ObjectId.openapi({ description: 'The id of the quiz.' }),
+      quizOwner: ObjectId.openapi({
+        description: 'The id of the quiz owner.',
+      }),
+      score: z.number().optional().openapi({
+        description:
+          "The score, from 0 to 1. Left out when the quiz's results aren't published to the viewer.",
+      }),
+      username: z.string().openapi({
+        description: 'The username of the user who submitted the result.',
+      }),
+      quizTitle: z.string(),
+      ownerUsername: z.string().openapi({
+        description: 'The username of the quiz owner.',
+      }),
+    })
+    .openapi('ResultListing', {
+      description: 'A quiz result without its graded answers.',
+    })
+)
+
+export const Result = schemaFor<ResultResponse>()(
+  ResultListing.extend({
+    answers: z.array(GradedAnswer).optional().openapi({
+      description:
+        "The graded answers, in question order. Left out when the quiz's results aren't published to the viewer.",
+    }),
+  }).openapi('Result', {
+    description: 'A quiz result with its graded answers.',
+  })
+)
+
+export const ResultListingV2 = schemaFor<ResultListingResponseV2>()(
+  withIdV2(ResultListing).openapi('ResultListing', {
+    description: 'A quiz result without its graded answers.',
+  })
+)
+
+export const ResultV2 = schemaFor<ResultResponseV2>()(
+  withIdV2(Result).openapi('Result', {
+    description: 'A quiz result with its graded answers.',
+  })
+)
+
+const QuizResultsV2 = schemaFor<QuizResultsResponseV2>()(
+  z
+    .object({
+      results: z.union([z.array(ResultV2), z.array(ResultListingV2)]),
+    })
+    .openapi('QuizResults', {
+      description: 'All results for a quiz in the requested format.',
+    })
+)
+
+/** A page of full results or of listings, as the requested format picks. */
+export const ResultPage = schemaFor<
+  Page<ResultResponse> | Page<ResultListingResponse>
+>()(
+  z.union([
+    pageOf(Result, 'Results').openapi('ResultPage'),
+    pageOf(ResultListing, 'Results').openapi('ResultListingPage'),
+  ])
+)
+
+// ---- Requests ----
+
+// The ids in the queries, described. Every query shares the same `quiz` and `user` schemas
+const quizId = openapi(submitResultQuery.shape.quiz, {
+  param: { description: "The quiz's id." },
+})
+const userId = openapi(getResultsQueryV2.shape.user, {
+  param: {
+    description:
+      "The id of the user whose result to get. Without it, gets all of the quiz's results.",
+  },
+})
+
+// ---- Paths ----
+
+export function registerResultPaths(
+  registry: OpenAPIRegistry,
+  version: number
+) {
+  const schemas = forVersion(version, {
+    2: {
+      query: getResultsQueryV2,
+      found: z.union([QuizResultsV2, ResultV2, ResultListingV2]),
+      foundDescription:
+        "Without `user`, all of the quiz's results in `results`. With `user`, that user's result.",
+      submit: submitResultBodyV2,
+    },
+    3: {
+      query: getResultsQuery,
+      found: z.union([ResultPage, Result, ResultListing]),
+      foundDescription:
+        "Without `user`, a page of the quiz's results (`page` and `limit` apply). With `user`, that user's result.",
+      submit: submitResultBody,
+    },
+  })!
+
+  const quizError = {
+    field: 'quiz',
+    message: 'Quiz id is required',
+    value: null,
+  }
+
+  // A negative choice, and no quiz id: v3 reports the answer's index, v2 one error for
+  // the whole answers field, with it as the value
+  const submitErrors = forVersion(version, {
+    2: [
+      {
+        field: 'answers',
+        message: 'Answer choice must be a number',
+        value: [{ type: 'MultipleChoice', choice: -1 }],
+      },
+      quizError,
+    ],
+    3: [
+      {
+        field: 'answers',
+        index: 0,
+        message: 'Multiple-choice choice must be a non-negative integer',
+        value: -1,
+      },
+      quizError,
+    ],
+  })!
+
+  registry.registerPath({
+    method: 'get',
+    path: versionPath(version, '/results/'),
+    tags: ['results'],
+    summary: "Gets a quiz's results, or one user's result for a quiz.",
+    description:
+      "All results for a quiz need the signed-in user to own the quiz. One user's result needs them to own the quiz or to have submitted the result.",
+    security: authenticated,
+    request: { query: schemas.query.extend({ quiz: quizId, user: userId }) },
+    responses: {
+      200: json(schemas.foundDescription, schemas.found),
+      400: badRequest(version, {
+        queryIds: ['quiz', 'user'],
+        example: [quizError],
+      }),
+      401: unauthorized,
+      403: errorCases(
+        'Without `user`, the user does not own the quiz. With `user`, the user neither owns the quiz nor submitted the result.',
+        {
+          quiz: {
+            summary: 'Without `user`',
+            errors: [
+              generalError('You do not have permission to view these results'),
+            ],
+          },
+          result: {
+            summary: 'With `user`',
+            errors: [
+              generalError('You do not have permission to view this result'),
+            ],
+          },
+        }
+      ),
+      404: errorCases(
+        "Without `user`, the quiz doesn't exist. With `user`, the user has no result for the quiz, which includes a quiz that doesn't exist.",
+        {
+          quiz: {
+            summary: 'Without `user`',
+            errors: [generalError('Quiz could not be found')],
+          },
+          result: {
+            summary: 'With `user`',
+            errors: [generalError('Result could not be found')],
+          },
+        }
+      ),
+    },
+  })
+
+  registry.registerPath({
+    method: 'post',
+    path: versionPath(version, '/results/'),
+    tags: ['results'],
+    summary: 'Submits answers to a quiz for grading.',
+    description:
+      'A user may respond to a quiz once, unless it allows multiple responses.',
+    security: authenticated,
+    request: {
+      query: submitResultQuery.extend({ quiz: quizId }),
+      body: jsonBody(
+        openapi(schemas.submit, 'SubmitResultRequest', {
+          description: 'One answer per quiz question, in question order.',
+        })
+      ),
+    },
+    responses: {
+      200: json('The id of the created result.', IdResponse),
+      400: badRequest(version, {
+        queryIds: ['quiz'],
+        example: submitErrors,
+        also: "Or the quiz has expired, the answers don't fit the quiz's questions, or the user has already responded.",
+      }),
+      401: unauthorized,
+      403: forbidden(
+        'The quiz is private and the user is not one of its allowedUsers.',
+        'You do not have permission to answer this quiz',
+        { anyRole: true }
+      ),
+      404: notFound('quiz', 'Quiz could not be found'),
+    },
+  })
+}

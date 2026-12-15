@@ -11,12 +11,14 @@
     "start": "NODE_PATH=./build/ node build/start.js",
     "dev": "npx tsc && NODE_PATH=./build/src/ DEBUG=routes:*,middleware:*,express:router nodemon build/src/start.js",
     "seed": "npx tsc && NODE_PATH=./build/src node build/scripts/seed.js",
+    "openapi": "npx tsc && NODE_PATH=./build/src node build/scripts/generate-openapi.js",
     "format": "prettier . --write"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^9.2.0",
     "@godaddy/terminus": "^4.12.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
