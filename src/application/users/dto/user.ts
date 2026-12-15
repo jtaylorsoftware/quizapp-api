@@ -28,6 +28,8 @@ export interface AuthorizeUserRequest {
  */
 export interface ChangeEmailRequest {
   email: string
+  /** The user's password, to confirm the change */
+  currentPassword: string
 }
 
 /**
@@ -35,7 +37,22 @@ export interface ChangeEmailRequest {
  */
 export interface ChangePasswordRequest {
   password: string
+  /** The user's password before the change, to confirm it */
+  currentPassword: string
 }
+
+/**
+ * Body of `PUT /api/v2/users/me/email`, which doesn't ask for the current password.
+ */
+export type ChangeEmailRequestV2 = Omit<ChangeEmailRequest, 'currentPassword'>
+
+/**
+ * Body of `PUT /api/v2/users/me/password`, which doesn't ask for the current password.
+ */
+export type ChangePasswordRequestV2 = Omit<
+  ChangePasswordRequest,
+  'currentPassword'
+>
 
 // ---- Responses ----
 

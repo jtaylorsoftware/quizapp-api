@@ -156,9 +156,10 @@ describe('/api/v3/users', () => {
       expect(await usersCol.findOne({ username })).toBeNull()
     })
 
-    it('if password is > 20 chars returns status 400 and errors', async () => {
+    it('if password is > 64 bytes returns status 400 and errors', async () => {
       const username = 'testuser'
-      const password = 'a'.repeat(21)
+      // 33 two-byte characters
+      const password = 'é'.repeat(33)
       const res = await request(app)
         .post('/api/v3/users/')
         .send({
@@ -173,6 +174,25 @@ describe('/api/v3/users', () => {
       expect(res.body).toHaveProperty('errors')
       expect(res.body.errors[0].field).toEqual('password')
       expect(await usersCol.findOne({ username })).toBeNull()
+    })
+
+    it('if password is 64 bytes creates a user who can sign in with it', async () => {
+      const username = 'longpassword'
+      const password = 'a'.repeat(64)
+      await request(app)
+        .post('/api/v3/users/')
+        .send({
+          username,
+          password,
+          email: 'longpw@email.com',
+          role: 'student',
+        })
+        .expect(200)
+      await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username, password })
+        .expect(200)
+      await usersCol.deleteOne({ username })
     })
 
     it('if email is invalid returns status 400 and errors', async () => {
@@ -235,7 +255,7 @@ describe('/api/v3/users', () => {
       expect(decodedToken.id).toEqual(`${user._id}`)
     })
 
-    it('if username does not exist returns status 401 and errors', async () => {
+    it('if username does not exist returns status 401 and a generic error', async () => {
       const res = await request(app)
         .post('/api/v3/users/auth')
         .send({
@@ -245,8 +265,9 @@ describe('/api/v3/users', () => {
         .expect('Content-Type', /json/)
         .expect(401)
 
-      expect(res.body).toHaveProperty('errors')
-      expect(res.body.errors[0].field).toEqual('username')
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Invalid username or password.', value: null },
+      ])
     })
 
     it('if username is not a string returns status 400 and errors', async () => {
@@ -259,7 +280,7 @@ describe('/api/v3/users', () => {
       expect(res.body.errors[0].field).toEqual('username')
     })
 
-    it('if password is invalid returns status 401 and errors', async () => {
+    it('if password is invalid returns status 401 and the same generic error', async () => {
       const res = await request(app)
         .post('/api/v3/users/auth')
         .send({
@@ -269,8 +290,9 @@ describe('/api/v3/users', () => {
         .expect('Content-Type', /json/)
         .expect(401)
 
-      expect(res.body).toHaveProperty('errors')
-      expect(res.body.errors[0].field).toEqual('password')
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Invalid username or password.', value: null },
+      ])
     })
   })
 
@@ -633,24 +655,66 @@ describe('/api/v3/users', () => {
         await get().expect(401)
       })
 
+      const signIn = (password: string) =>
+        request(app).post('/api/v3/users/auth').send({ username, password })
+
       it('if password is < 7 chars returns status 400 and errors', async () => {
-        const password = 'a'.repeat(6)
-        const res = await get(token).send({ password }).expect(400)
+        const res = await get(token)
+          .send({ password: 'a'.repeat(6), currentPassword: password })
+          .expect(400)
 
         expect(res.body).toHaveProperty('errors')
         expect(res.body.errors[0].field).toEqual('password')
       })
 
-      it('if password is > 20 chars returns status 400 and errors', async () => {
-        const password = 'a'.repeat(21)
-        const res = await get(token).send({ password }).expect(400)
+      it('if password is > 64 bytes returns status 400 and errors', async () => {
+        const res = await get(token)
+          .send({ password: 'a'.repeat(65), currentPassword: password })
+          .expect(400)
 
         expect(res.body).toHaveProperty('errors')
         expect(res.body.errors[0].field).toEqual('password')
       })
 
-      it('if password is valid returns status 204', async () => {
-        await get(token).send({ password: 'password' }).expect(204)
+      it('if the current password is missing returns status 400 and errors', async () => {
+        const res = await get(token)
+          .send({ password: 'newpassword' })
+          .expect(400)
+
+        expect(res.body.errors).toEqual([
+          {
+            field: 'currentPassword',
+            message: 'Please enter your current password.',
+            value: null,
+          },
+        ])
+      })
+
+      it('if the current password is wrong returns status 403 and errors and keeps the password', async () => {
+        const res = await get(token)
+          .send({ password: 'newpassword', currentPassword: 'wrongpassword' })
+          .expect(403)
+
+        expect(res.body.errors).toEqual([
+          {
+            field: 'currentPassword',
+            message: 'Current password is incorrect.',
+            value: null,
+          },
+        ])
+        await signIn(password).expect(200)
+      })
+
+      it('if password is valid returns status 204 and changes the password', async () => {
+        await get(token)
+          .send({ password: 'newpassword', currentPassword: password })
+          .expect(204)
+        await signIn('newpassword').expect(200)
+
+        // Change it back for the other tests
+        await get(token)
+          .send({ password, currentPassword: 'newpassword' })
+          .expect(204)
       })
     })
 
@@ -667,19 +731,53 @@ describe('/api/v3/users', () => {
       })
 
       it('if email is invalid returns status 400 and errors', async () => {
-        const res = await get(token).send({ email: 'testemail' }).expect(400)
+        const res = await get(token)
+          .send({ email: 'testemail', currentPassword: password })
+          .expect(400)
         expect(res.body).toHaveProperty('errors')
         expect(res.body.errors[0].field).toEqual('email')
       })
 
+      it('if the current password is missing returns status 400 and errors', async () => {
+        const res = await get(token)
+          .send({ email: 'testemail@email.com' })
+          .expect(400)
+        expect(res.body.errors).toHaveLength(1)
+        expect(res.body.errors[0].field).toEqual('currentPassword')
+      })
+
+      it('if the current password is wrong returns status 403 and errors and keeps the email', async () => {
+        const res = await get(token)
+          .send({
+            email: 'testemail@email.com',
+            currentPassword: 'wrongpassword',
+          })
+          .expect(403)
+        expect(res.body.errors).toEqual([
+          {
+            field: 'currentPassword',
+            message: 'Current password is incorrect.',
+            value: null,
+          },
+        ])
+        const user = await usersCol.findOne({ username })
+        expect(user!.email).toEqual(studentA.email)
+      })
+
       it('if email is already taken returns status 409 and errors', async () => {
-        const res = await get(token).send({ email: teacherA.email }).expect(409)
+        const res = await get(token)
+          .send({ email: teacherA.email, currentPassword: password })
+          .expect(409)
         expect(res.body).toHaveProperty('errors')
         expect(res.body.errors[0].field).toEqual('email')
       })
 
       it('if email is valid and not taken returns status 204', async () => {
-        await get(token).send({ email: 'testemail@email.com' }).expect(204)
+        await get(token)
+          .send({ email: 'testemail@email.com', currentPassword: password })
+          .expect(204)
+        const user = await usersCol.findOne({ username })
+        expect(user!.email).toEqual('testemail@email.com')
       })
     })
   })

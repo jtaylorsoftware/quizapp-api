@@ -3,7 +3,9 @@ import jwt from 'jsonwebtoken'
 import { IUserRepository } from 'domain/users/user-repository'
 import { RegisterUserRequest } from 'application/users/dto/user'
 import {
+  AuthUserNotFoundError,
   ConflictError,
+  IncorrectPasswordError,
   InvalidCredentialsError,
   NotFoundError,
   ValidationError,
@@ -34,24 +36,13 @@ export default class UserService {
     // try to find a user with a matching username
     const user = await this.userRepo.findByUsername(username)
     if (!user) {
-      throw new InvalidCredentialsError([
-        {
-          field: 'username',
-          message: 'No matching username found.',
-          value: username,
-        },
-      ])
+      throw new InvalidCredentialsError('username')
     }
 
     // check if the password matches the user's password
     const isMatch = await bcrypt.compare(password, user.password)
     if (!isMatch) {
-      throw new InvalidCredentialsError([
-        {
-          field: 'password',
-          message: 'Invalid credentials.',
-        },
-      ])
+      throw new InvalidCredentialsError('password')
     }
 
     // The JWT will contain the user's id, username, and role.
@@ -65,6 +56,23 @@ export default class UserService {
     return jwt.sign(payload, process.env.JWT_SECRET as string, {
       expiresIn: '24h',
     })
+  }
+
+  /**
+   * Checks that `password` is the user's current password, before a change to their
+   * account.
+   *
+   * @throws AuthUserNotFoundError If the user no longer exists.
+   * @throws IncorrectPasswordError If the password is wrong.
+   */
+  async assertPassword(userId: string, password: string): Promise<void> {
+    const user = await this.userRepo.findById(userId)
+    if (user == null) {
+      throw new AuthUserNotFoundError('User could not be found')
+    }
+    if (!(await bcrypt.compare(password, user.password))) {
+      throw new IncorrectPasswordError()
+    }
   }
 
   /**

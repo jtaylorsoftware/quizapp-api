@@ -11,6 +11,7 @@ import {
   ConflictError,
   ExpiredError,
   DomainValidationError,
+  IncorrectPasswordError,
 } from 'application/common/errors'
 
 const debug = require('debug')('middleware:errorHandler')
@@ -59,6 +60,10 @@ export default function errorHandler(
 
   if (err instanceof AuthUserNotFoundError) {
     return res.status(401).json(formatErrorResponse([{ message: err.detail }]))
+  }
+
+  if (err instanceof IncorrectPasswordError) {
+    return res.status(403).json(formatErrorResponse(err.errors))
   }
 
   if (err instanceof PermissionError) {

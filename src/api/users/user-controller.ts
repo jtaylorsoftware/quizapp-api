@@ -21,7 +21,9 @@ import {
 import {
   AuthorizeUserRequest,
   ChangeEmailRequest,
+  ChangeEmailRequestV2,
   ChangePasswordRequest,
+  ChangePasswordRequestV2,
   PublicUserResponse,
   PublicUserResponseV2,
   RegisterUserRequest,
@@ -209,6 +211,20 @@ export default class UserController {
     res: Response
   ) => {
     const user = req.user!.id
+    const { email, currentPassword } = req.body
+    await this.userService.assertPassword(user, currentPassword)
+    await this.userService.changeUserEmail(user, email)
+    return res.status(204).end()
+  }
+
+  /**
+   * v2 only: updates the authenticated user's email without asking for their password
+   */
+  changeUserEmailV2 = async (
+    req: Request<{}, unknown, ChangeEmailRequestV2>,
+    res: Response
+  ) => {
+    const user = req.user!.id
     const { email } = req.body
     await this.userService.changeUserEmail(user, email)
     return res.status(204).end()
@@ -219,6 +235,20 @@ export default class UserController {
    */
   changeUserPassword = async (
     req: Request<{}, unknown, ChangePasswordRequest>,
+    res: Response
+  ) => {
+    const user = req.user!.id
+    const { password, currentPassword } = req.body
+    await this.userService.assertPassword(user, currentPassword)
+    await this.userService.changeUserPassword(user, password)
+    return res.status(204).end()
+  }
+
+  /**
+   * v2 only: updates the authenticated user's password without asking for the current one
+   */
+  changeUserPasswordV2 = async (
+    req: Request<{}, unknown, ChangePasswordRequestV2>,
     res: Response
   ) => {
     const user = req.user!.id
@@ -273,7 +303,18 @@ export default class UserController {
   authorizeUserV2 = withErrorsV2(
     (req: Request<{}, TokenResponse, AuthorizeUserRequest>, res: Response) =>
       this.authorizeUser(req, res),
-    { 400: [InvalidCredentialsError] }
+    { 400: [InvalidCredentialsError] },
+    // v2 said which credential was wrong
+    (err, req) =>
+      (err as InvalidCredentialsError).wrong === 'username'
+        ? [
+            {
+              field: 'username',
+              message: 'No matching username found.',
+              value: req.body.username,
+            },
+          ]
+        : [{ field: 'password', message: 'Invalid credentials.' }]
   )
 
   /**

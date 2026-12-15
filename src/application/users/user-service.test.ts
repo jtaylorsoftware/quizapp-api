@@ -33,20 +33,16 @@ describe('UserService', () => {
     process.env.JWT_SECRET = originalJwtSecret
   })
 
-  it('throws InvalidCredentialsError for unknown user or bad password in authorizeUser', async () => {
+  it('throws the same InvalidCredentialsError for unknown user or bad password in authorizeUser', async () => {
+    const generic = [{ message: 'Invalid username or password.' }]
     userRepo.findByUsername.mockResolvedValueOnce(null)
 
     await expect(
       service.authorizeUser('missing-user', 'pw')
     ).rejects.toMatchObject({
       name: 'InvalidCredentialsError',
-      errors: [
-        {
-          field: 'username',
-          message: 'No matching username found.',
-          value: 'missing-user',
-        },
-      ],
+      wrong: 'username',
+      errors: generic,
     })
 
     const hashed = await bcrypt.hash('correct-password', 10)
@@ -58,13 +54,32 @@ describe('UserService', () => {
       service.authorizeUser('alice', 'wrong-password')
     ).rejects.toMatchObject({
       name: 'InvalidCredentialsError',
+      wrong: 'password',
+      errors: generic,
+    })
+  })
+
+  it('checks the current password in assertPassword', async () => {
+    const hashed = await bcrypt.hash('correct-password', 10)
+    const user = createUser({ password: hashed })
+    userRepo.findById.mockResolvedValue(user)
+
+    await expect(
+      service.assertPassword(user.id, 'correct-password')
+    ).resolves.toBeUndefined()
+    await expect(
+      service.assertPassword(user.id, 'wrong-password')
+    ).rejects.toMatchObject({
+      name: 'IncorrectPasswordError',
       errors: [
-        {
-          field: 'password',
-          message: 'Invalid credentials.',
-        },
+        { field: 'currentPassword', message: 'Current password is incorrect.' },
       ],
     })
+
+    userRepo.findById.mockResolvedValue(null)
+    await expect(
+      service.assertPassword(user.id, 'correct-password')
+    ).rejects.toMatchObject({ name: 'AuthUserNotFoundError' })
   })
 
   it('returns a signed JWT for authorized user', async () => {

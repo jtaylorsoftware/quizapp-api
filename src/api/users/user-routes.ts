@@ -44,15 +44,31 @@ export default function userRoutes(c: UserController): Router {
   router.put(
     '/me/email',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    validateRequest({ body: schemas.changeEmailBody }),
-    c.changeUserEmail
+    versioned({
+      2: [
+        validateRequest({ body: schemas.changeEmailBodyV2 }),
+        c.changeUserEmailV2,
+      ],
+      3: [
+        validateRequest({ body: schemas.changeEmailBody }),
+        c.changeUserEmail,
+      ],
+    })
   )
 
   router.put(
     '/me/password',
     authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
-    validateRequest({ body: schemas.changePasswordBody }),
-    c.changeUserPassword
+    versioned({
+      2: [
+        validateRequest({ body: schemas.changePasswordBodyV2 }),
+        c.changeUserPasswordV2,
+      ],
+      3: [
+        validateRequest({ body: schemas.changePasswordBody }),
+        c.changeUserPassword,
+      ],
+    })
   )
 
   router.delete(
@@ -78,20 +94,30 @@ export default function userRoutes(c: UserController): Router {
   )
 
   // Signs in a user
-  const validateAuthBody = validateRequest({ body: schemas.authorizeUserBody })
   router.post(
     '/auth',
     versioned({
-      2: [validateAuthBody, c.authorizeUserV2],
-      3: [validateAuthBody, c.authorizeUser],
+      2: [
+        validateRequest({ body: schemas.authorizeUserBodyV2 }),
+        c.authorizeUserV2,
+      ],
+      3: [
+        validateRequest({ body: schemas.authorizeUserBody }),
+        c.authorizeUser,
+      ],
     })
   )
 
   // Registers a user
   router.post(
     '/',
-    validateRequest({ body: schemas.registerUserBody }),
-    c.registerUser
+    versioned({
+      2: [
+        validateRequest({ body: schemas.registerUserBodyV2 }),
+        c.registerUser,
+      ],
+      3: [validateRequest({ body: schemas.registerUserBody }), c.registerUser],
+    })
   )
 
   return router

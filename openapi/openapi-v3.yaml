@@ -70,7 +70,8 @@ components:
         password:
           type: string
           minLength: 8
-          maxLength: 20
+          maxLength: 64
+          description: At most 64 bytes in UTF-8.
         role:
           type: string
           enum:
@@ -91,7 +92,8 @@ components:
         password:
           type: string
           minLength: 1
-          maxLength: 50
+          maxLength: 64
+          description: At most 64 bytes in UTF-8.
       required:
         - username
         - password
@@ -462,17 +464,30 @@ components:
         email:
           type: string
           format: email
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: At most 64 bytes in UTF-8.
       required:
         - email
+        - currentPassword
     ChangePasswordRequest:
       type: object
       properties:
         password:
           type: string
           minLength: 8
-          maxLength: 20
+          maxLength: 64
+          description: At most 64 bytes in UTF-8.
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: At most 64 bytes in UTF-8.
       required:
         - password
+        - currentPassword
     User:
       type: object
       properties:
@@ -860,24 +875,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: The username or password is wrong.
+          description:
+            No user has the username, or the password is wrong. The error
+            doesn't say which.
           content:
             application/json:
-              examples:
-                username:
-                  summary: No user has the username
-                  value:
-                    errors:
-                      - field: username
-                        message: No matching username found.
-                        value: user123
-                password:
-                  summary: The password is wrong
-                  value:
-                    errors:
-                      - field: password
-                        message: Invalid credentials.
-                        value: null
+              example:
+                errors:
+                  - field: null
+                    message: Invalid username or password.
+                    value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/users/me:
@@ -1064,7 +1071,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: The auth token is missing or invalid.
+          description:
+            The auth token is missing or invalid, or the signed-in user's
+            account no longer exists.
+        '403':
+          description: The current password isn't the user's password.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: currentPassword
+                    message: Current password is incorrect.
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: The email is already in use.
           content:
@@ -1102,12 +1122,25 @@ paths:
               example:
                 errors:
                   - field: password
-                    message: Password field must be between 8 and 20 characters long.
+                    message: Password field must be at least 8 characters and at most 64 bytes long.
                     value: short
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: The auth token is missing or invalid.
+          description:
+            The auth token is missing or invalid, or the signed-in user's
+            account no longer exists.
+        '403':
+          description: The current password isn't the user's password.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: currentPassword
+                    message: Current password is incorrect.
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/users/{id}:
     get:
       tags:

@@ -9,6 +9,7 @@ import {
   errorCases,
   errors,
   formatError,
+  generalError,
   forVersion,
   idParams,
   json,
@@ -32,9 +33,13 @@ import { formatQuery } from 'api/middleware/validation/format'
 import { pagedFormatQuery } from 'api/middleware/validation/paging'
 import {
   authorizeUserBody,
+  authorizeUserBodyV2,
   changeEmailBody,
+  changeEmailBodyV2,
   changePasswordBody,
+  changePasswordBodyV2,
   registerUserBody,
+  registerUserBodyV2,
 } from 'api/middleware/validation/user'
 import { Page } from 'application/common/paging'
 import {
@@ -159,7 +164,12 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     tags: ['users', 'auth'],
     summary: 'Registers a user.',
     request: {
-      body: jsonBody(openapi(registerUserBody, 'RegisterUserRequest')),
+      body: jsonBody(
+        openapi(
+          forVersion(version, { 2: registerUserBodyV2, 3: registerUserBody })!,
+          'RegisterUserRequest'
+        )
+      ),
     },
     responses: {
       200: json('An auth token for the new user.', TokenResponse),
@@ -179,12 +189,19 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     },
   })
 
-  // A wrong password's error leaves the password out: v2 sends no value, v3 a null one
-  const wrongPassword = {
-    field: 'password',
-    message: 'Invalid credentials.',
-    ...(version >= 3 && { value: null }),
-  }
+  // The current password, which v3 asks for to confirm a change to the account
+  const wrongCurrentPassword: Record<number, ResponseConfig> =
+    version >= 3
+      ? {
+          403: errors("The current password isn't the user's password.", [
+            {
+              field: 'currentPassword',
+              message: 'Current password is incorrect.',
+              value: null,
+            },
+          ]),
+        }
+      : {}
 
   registry.registerPath({
     method: 'post',
@@ -192,14 +209,22 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     tags: ['auth', 'users'],
     summary: 'Signs in a user.',
     request: {
-      body: jsonBody(openapi(authorizeUserBody, 'AuthorizeUserRequest')),
+      body: jsonBody(
+        openapi(
+          forVersion(version, {
+            2: authorizeUserBodyV2,
+            3: authorizeUserBody,
+          })!,
+          'AuthorizeUserRequest'
+        )
+      ),
     },
     responses: {
       200: json('An auth token for the user.', TokenResponse),
       ...forVersion<Record<number, ResponseConfig>>(version, {
         2: {
           400: badRequest(version, {
-            example: [wrongPassword],
+            example: [{ field: 'password', message: 'Invalid credentials.' }],
             also: 'Or the username or password is wrong.',
           }),
         },
@@ -213,22 +238,10 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
               },
             ],
           }),
-          401: errorCases('The username or password is wrong.', {
-            username: {
-              summary: 'No user has the username',
-              errors: [
-                {
-                  field: 'username',
-                  message: 'No matching username found.',
-                  value: 'user123',
-                },
-              ],
-            },
-            password: {
-              summary: 'The password is wrong',
-              errors: [wrongPassword],
-            },
-          }),
+          401: errors(
+            "No user has the username, or the password is wrong. The error doesn't say which.",
+            [generalError('Invalid username or password.')]
+          ),
         },
       }),
     },
@@ -295,12 +308,18 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     summary: "Changes the signed-in user's email.",
     security: authenticated,
     request: {
-      body: jsonBody(openapi(changeEmailBody, 'ChangeEmailRequest')),
+      body: jsonBody(
+        openapi(
+          forVersion(version, { 2: changeEmailBodyV2, 3: changeEmailBody })!,
+          'ChangeEmailRequest'
+        )
+      ),
     },
     responses: {
       204: empty('The email was changed.'),
       400: badRequest(version, { example: [emailError] }),
-      401: unauthorized,
+      401: version >= 3 ? unauthorizedOrDeleted : unauthorized,
+      ...wrongCurrentPassword,
       409: errors('The email is already in use.', [
         {
           field: 'email',
@@ -318,7 +337,15 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     summary: "Changes the signed-in user's password.",
     security: authenticated,
     request: {
-      body: jsonBody(openapi(changePasswordBody, 'ChangePasswordRequest')),
+      body: jsonBody(
+        openapi(
+          forVersion(version, {
+            2: changePasswordBodyV2,
+            3: changePasswordBody,
+          })!,
+          'ChangePasswordRequest'
+        )
+      ),
     },
     responses: {
       204: empty('The password was changed.'),
@@ -326,12 +353,16 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
         example: [
           {
             field: 'password',
-            message: 'Password field must be between 8 and 20 characters long.',
+            message: forVersion(version, {
+              2: 'Password field must be between 8 and 20 characters long.',
+              3: 'Password field must be at least 8 characters and at most 64 bytes long.',
+            })!,
             value: 'short',
           },
         ],
       }),
-      401: unauthorized,
+      401: version >= 3 ? unauthorizedOrDeleted : unauthorized,
+      ...wrongCurrentPassword,
     },
   })
 

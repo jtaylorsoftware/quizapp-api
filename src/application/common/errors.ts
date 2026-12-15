@@ -67,9 +67,26 @@ export abstract class RejectedRequestError extends BaseServiceError {
 
 /**
  * Error thrown when sign-in credentials don't match a user: an unknown username or a
- * wrong password.
+ * wrong password. Its error doesn't say which; `wrong` records it for v2, which
+ * did say.
  */
-export class InvalidCredentialsError extends RejectedRequestError {}
+export class InvalidCredentialsError extends RejectedRequestError {
+  constructor(public readonly wrong: 'username' | 'password') {
+    super([{ message: 'Invalid username or password.' }])
+  }
+}
+
+/**
+ * Error thrown when the current password sent to confirm a change to the account
+ * isn't the user's password.
+ */
+export class IncorrectPasswordError extends RejectedRequestError {
+  constructor() {
+    super([
+      { field: 'currentPassword', message: 'Current password is incorrect.' },
+    ])
+  }
+}
 
 /**
  * Error thrown when a request conflicts with saved data, such as an email that's
