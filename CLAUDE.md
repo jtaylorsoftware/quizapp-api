@@ -60,7 +60,7 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 - Only the MongoDB implementations (`persistence/*/`) touch `ObjectId`s and the `*-model.ts` documents. They convert with an `IMapper` (`persistence/common/mapper.ts`, implemented in `persistence/*/*-mapper.ts`).
 - Repositories set `updatedAt` on every update.
 - There is no base repository class: each implements its own `insert`, `findById` and so on. The duplication is deliberate.
-- Repositories throw `InvalidIdError` (`domain/common/errors.ts`) for ids that aren't valid.
+- Repositories throw `InvalidIdError` (`domain/common/errors.ts`) for ids that aren't valid. `error-handler.ts` sends 404 for it in v3 and an empty 400 in v2; nothing else checks the id format.
 
 ### Query services
 

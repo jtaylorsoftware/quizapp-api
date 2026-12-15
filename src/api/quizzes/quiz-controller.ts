@@ -76,14 +76,14 @@ export default class QuizController {
     if (format === 'full') {
       const quiz = await this.quizQueries.findFullById(quizId)
       if (quiz == null) {
-        return res.status(404).end()
+        throw new NotFoundError('Quiz could not be found')
       }
       QuizController.assertOwns(quiz, userId)
       return res.json(quiz)
     } else {
       const quiz = await this.quizQueries.findListingById(quizId)
       if (quiz == null) {
-        return res.status(404).end()
+        throw new NotFoundError('Quiz could not be found')
       }
       QuizController.assertOwns(quiz, userId)
       return res.json(quiz)

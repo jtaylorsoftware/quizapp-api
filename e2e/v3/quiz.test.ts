@@ -60,6 +60,20 @@ describe('/api/v3/quizzes', () => {
       await get('abc').expect(401)
     })
 
+    it('if quiz does not exist returns status 404 and a not found error', async () => {
+      const res = await get(new ObjectId().toHexString(), token).expect(404)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Quiz could not be found', value: null },
+      ])
+    })
+
+    it('if quiz id is invalid returns status 404 and a not found error', async () => {
+      const res = await get('invalid-id', token).expect(404)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Resource could not be found', value: null },
+      ])
+    })
+
     it('if user does not own quiz returns status 403', async () => {
       let res = await request(app)
         .post('/api/v3/users/auth')
@@ -697,8 +711,11 @@ describe('/api/v3/quizzes', () => {
       await deleteQuiz(new ObjectId().toHexString(), token).expect(404)
     })
 
-    it('if quiz id is invalid returns error 400', async () => {
-      await deleteQuiz('invalid-id', token).expect(400)
+    it('if quiz id is invalid returns error 404 and a not found error', async () => {
+      const res = await deleteQuiz('invalid-id', token).expect(404)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Resource could not be found', value: null },
+      ])
     })
 
     it('if user does not own quiz returns error 403', async () => {

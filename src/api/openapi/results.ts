@@ -10,6 +10,7 @@ import {
   forbidden,
   forVersion,
   generalError,
+  invalidIdError,
   IdResponse,
   json,
   jsonBody,
@@ -251,7 +252,7 @@ export function registerResultPaths(
         }
       ),
       404: errorCases(
-        "Without `user`, the quiz doesn't exist. With `user`, the user has no result for the quiz, which includes a quiz that doesn't exist.",
+        `Without \`user\`, the quiz doesn't exist. With \`user\`, the user has no result for the quiz, which includes a quiz that doesn't exist.${version >= 3 ? ' Or the `quiz` or `user` query parameter is not a valid id.' : ''}`,
         {
           quiz: {
             summary: 'Without `user`',
@@ -261,6 +262,12 @@ export function registerResultPaths(
             summary: 'With `user`',
             errors: [generalError('Result could not be found')],
           },
+          ...(version >= 3 && {
+            invalidId: {
+              summary: 'Not a valid id',
+              errors: [invalidIdError],
+            },
+          }),
         }
       ),
     },
@@ -290,7 +297,10 @@ export function registerResultPaths(
         'You do not have permission to answer this quiz',
         { anyRole: true }
       ),
-      404: notFound('quiz', 'Quiz could not be found'),
+      404: notFound('quiz', 'Quiz could not be found', {
+        version,
+        queryIds: ['quiz'],
+      }),
       ...forVersion<Record<number, ResponseConfig>>(version, {
         2: {
           400: badRequest(version, {

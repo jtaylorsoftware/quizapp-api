@@ -43,8 +43,14 @@ export default function errorHandler(
 ) {
   debug(`${req.method.toUpperCase()} ${req.path} => ${err.stack}`)
 
+  // An id that isn't valid can't name anything, so v3 reports it like a missing resource
   if (err instanceof InvalidIdError) {
-    return res.status(400).end()
+    if ((req.apiVersion ?? 2) < 3) {
+      return res.status(400).end()
+    }
+    return res
+      .status(404)
+      .json(formatErrorResponse([{ message: 'Resource could not be found' }]))
   }
 
   if (err instanceof InvalidCredentialsError) {

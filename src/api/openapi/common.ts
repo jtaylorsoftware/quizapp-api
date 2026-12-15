@@ -218,11 +218,34 @@ const orList = (names: string[]) => {
     : quoted[0]
 }
 
+/** Ids in a request that aren't checked until they're looked up. */
+type CheckedIds = {
+  /** The path's `{id}` */
+  pathId?: boolean
+  /** Query parameters that hold ids */
+  queryIds?: string[]
+}
+
+/** Describes the ids that `ids` names, e.g. "the path id or the `quiz` query parameter". */
+function describeIds({ pathId = false, queryIds = [] }: CheckedIds) {
+  const parts = []
+  if (pathId) {
+    parts.push('the path id')
+  }
+  if (queryIds.length > 0) {
+    parts.push(`the ${orList(queryIds)} query parameter`)
+  }
+  return parts.join(' or ')
+}
+
+/** The error v3 sends, with status 404, for an id that isn't a valid id. */
+export const invalidIdError = generalError('Resource could not be found')
+
 /**
  * 400. With `example`, for a request that fails validation (v3 reports every invalid
- * value, v2 the first problem of each field) and for the reasons in `also`. With
- * `pathId`, also for a path id that isn't a valid id, and with `queryIds`, for one of
- * those query parameters that isn't a valid id; both with no body.
+ * value, v2 the first problem of each field) and for the reasons in `also`. Before v3,
+ * with `pathId` or `queryIds`, also for one of those ids that isn't a valid id, with no
+ * body; v3 sends 404 for those (see {@link notFound}).
  */
 export function badRequest(
   version: number,
@@ -239,10 +262,10 @@ export function badRequest(
   } = {}
 ): ResponseConfig {
   const reasons = []
-  if (pathId) {
+  if (version < 3 && pathId) {
     reasons.push('The path id is not a valid id; the response has no body.')
   }
-  if (queryIds.length > 0) {
+  if (version < 3 && queryIds.length > 0) {
     reasons.push(
       `The ${orList(queryIds)} query parameter is not a valid id; the response has no body.`
     )
@@ -285,11 +308,33 @@ export function forbidden(
   )
 }
 
-/** 404, with `message` as the error, or with no body if there's none. */
-export const notFound = (what: string, message?: string) =>
-  message == null
-    ? empty(`The ${what} doesn't exist; the response has no body.`)
-    : errors(`The ${what} doesn't exist.`, [generalError(message)])
+/**
+ * 404, with `message` as the error, or with no body if there's none. From v3, with
+ * `pathId` or `queryIds`, also for one of those ids that isn't a valid id.
+ */
+export function notFound(
+  what: string,
+  message?: string,
+  { version = 2, ...ids }: CheckedIds & { version?: number } = {}
+): ResponseConfig {
+  const notFoundText = `The ${what} doesn't exist`
+  if (message == null) {
+    return empty(`${notFoundText}; the response has no body.`)
+  }
+  const invalidIds = version >= 3 ? describeIds(ids) : ''
+  if (!invalidIds) {
+    return errors(`${notFoundText}.`, [generalError(message)])
+  }
+  return errorCases(`${notFoundText}, or ${invalidIds} is not a valid id.`, {
+    missing: { summary: notFoundText, errors: [generalError(message)] },
+    invalidId: { summary: 'Not a valid id', errors: [invalidIdError] },
+  })
+}
+
+/** v3's 404 for an endpoint that sends 404 only when the path id isn't a valid id. */
+export const invalidPathId = errors('The path id is not a valid id.', [
+  invalidIdError,
+])
 
 /** An invalid `format` query parameter, which several list endpoints check. */
 export const formatError: ApiErrorExample = {

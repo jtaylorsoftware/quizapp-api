@@ -35,7 +35,10 @@ import { IQuizQueryService } from 'application/quizzes/quiz-query-service'
 import { IResultQueryService } from 'application/results/result-query-service'
 import { IUserQueryService } from 'application/users/user-query-service'
 import { Page } from 'application/common/paging'
-import { InvalidCredentialsError } from 'application/common/errors'
+import {
+  InvalidCredentialsError,
+  NotFoundError,
+} from 'application/common/errors'
 
 type UserParams = {
   id: string
@@ -259,7 +262,7 @@ export default class UserController {
   ) => {
     const userData = await this.userQueries.findPublicById(req.params.id)
     if (userData == null) {
-      return res.status(404).end()
+      throw new NotFoundError('User could not be found')
     }
     return res.json(userData)
   }

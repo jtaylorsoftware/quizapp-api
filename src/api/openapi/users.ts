@@ -14,6 +14,7 @@ import {
   json,
   jsonBody,
   limitError,
+  invalidPathId,
   notFound,
   ObjectId,
   pageOf,
@@ -342,8 +343,14 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
     request: { params: idParams },
     responses: {
       200: json("The user's public data.", schemas.user),
-      400: badRequest(version, { pathId: true }),
-      404: notFound('user'),
+      ...(version < 3 && { 400: badRequest(version, { pathId: true }) }),
+      404: forVersion(version, {
+        2: notFound('user'),
+        3: notFound('user', 'User could not be found', {
+          version,
+          pathId: true,
+        }),
+      })!,
     },
   })
 
@@ -366,6 +373,7 @@ export function registerUserPaths(registry: OpenAPIRegistry, version: number) {
         400: badRequest(version, { pathId: true, example: [formatError] }),
         401: unauthorized,
         403: wrongRole,
+        404: invalidPathId,
       },
     })
   }

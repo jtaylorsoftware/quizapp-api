@@ -294,7 +294,13 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
       400: badRequest(version, { pathId: true, example: [formatError] }),
       401: unauthorized,
       403: notOwner('You do not have permission to access this quiz'),
-      404: notFound('quiz'),
+      404: forVersion(version, {
+        2: notFound('quiz'),
+        3: notFound('quiz', 'Quiz could not be found', {
+          version,
+          pathId: true,
+        }),
+      })!,
     },
   })
 
@@ -307,10 +313,13 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
     request: { params: idParams },
     responses: {
       204: empty('The quiz was deleted.'),
-      400: badRequest(version, { pathId: true }),
+      ...(version < 3 && { 400: badRequest(version, { pathId: true }) }),
       401: unauthorized,
       403: notOwner('You do not have permission to delete this quiz'),
-      404: notFound('quiz', 'Quiz could not be found'),
+      404: notFound('quiz', 'Quiz could not be found', {
+        version,
+        pathId: true,
+      }),
     },
   })
 
@@ -323,7 +332,7 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
     request: { params: idParams },
     responses: {
       200: json('The quiz form.', schemas.form),
-      400: badRequest(version, { pathId: true }),
+      ...(version < 3 && { 400: badRequest(version, { pathId: true }) }),
       401: unauthorized,
       403: forbidden(
         'The quiz is private and the user is neither its owner nor one of its allowedUsers.',
@@ -332,7 +341,10 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
       ),
       404: forVersion(version, {
         2: notFound('quiz'),
-        3: notFound('quiz', 'Quiz could not be found'),
+        3: notFound('quiz', 'Quiz could not be found', {
+          version,
+          pathId: true,
+        }),
       })!,
     },
   })
@@ -368,7 +380,10 @@ export function registerQuizPaths(registry: OpenAPIRegistry, version: number) {
       400: badRequest(version, { pathId: true, example: quizErrors }),
       401: unauthorized,
       403: notOwner('You do not have permission to edit this quiz'),
-      404: notFound('quiz', 'Quiz could not be found'),
+      404: notFound('quiz', 'Quiz could not be found', {
+        version,
+        pathId: true,
+      }),
       409: errors(
         "The edits change something that can't change: the number of questions, a question's type or correct answer, or an expiration moved into the past.",
         [

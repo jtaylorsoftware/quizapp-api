@@ -2,7 +2,7 @@ import request from 'supertest'
 
 import jwt from 'jsonwebtoken'
 import express from 'express'
-import mongo from 'mongodb'
+import mongo, { ObjectId } from 'mongodb'
 
 import bootstrap from 'bootstrap-app'
 
@@ -499,6 +499,34 @@ describe('/api/v3/users', () => {
     })
   })
 
+  describe('GET /:id', () => {
+    const get = (id: string) => request(app).get(`/api/v3/users/${id}`)
+
+    it('returns public user data', async () => {
+      const res = await get(users.teacherA._id!.toHexString()).expect(200)
+      expect(res.body).toMatchObject({
+        id: users.teacherA._id!.toHexString(),
+        username: teacherA.username,
+      })
+      expect(res.body).not.toHaveProperty('email')
+      expect(res.body).not.toHaveProperty('password')
+    })
+
+    it('if user does not exist returns status 404 and a not found error', async () => {
+      const res = await get(new ObjectId().toHexString()).expect(404)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'User could not be found', value: null },
+      ])
+    })
+
+    it('if the id is invalid returns status 404 and a not found error', async () => {
+      const res = await get('not-an-id').expect(404)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Resource could not be found', value: null },
+      ])
+    })
+  })
+
   describe('GET /:id/results', () => {
     const password = 'password'
     const login = async (username: string) => {
@@ -536,8 +564,11 @@ describe('/api/v3/users', () => {
       await get(studentBId, studentAToken).expect(403)
     })
 
-    it('if the id is invalid returns status 400', async () => {
-      await get('not-an-id', teacherAToken).expect(400)
+    it('if the id is invalid returns status 404 and a not found error', async () => {
+      const res = await get('not-an-id', teacherAToken).expect(404)
+      expect(res.body.errors).toEqual([
+        { field: null, message: 'Resource could not be found', value: null },
+      ])
     })
 
     it('if the format or paging query is invalid returns status 400', async () => {
