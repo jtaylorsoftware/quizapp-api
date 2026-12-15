@@ -418,7 +418,7 @@ describe('/api/v3/results', () => {
         {
           field: 'answers',
           index: 0,
-          message: 'Answer choice must be between 0 and 2',
+          message: 'Answer choice must be between 0 and 1',
           value: 5,
         },
       ])

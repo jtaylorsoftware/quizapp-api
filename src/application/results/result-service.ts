@@ -242,7 +242,7 @@ export default class ResultService {
             errors.push({
               field: 'answers',
               message: `Answer choice must be between 0 and ${
-                (question as MultipleChoiceQuestion).answers.length
+                (question as MultipleChoiceQuestion).answers.length - 1
               }`,
               index: i,
               value: answer.choice,
