@@ -1655,9 +1655,9 @@ paths:
             application/json:
               example:
                 errors:
-                  - field: format
-                    message: 'Valid formats: listing, full'
-                    value: summary
+                  - field: limit
+                    message: Limit must be an integer from 1 to 100.
+                    value: '500'
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':

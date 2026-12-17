@@ -9,6 +9,7 @@ import {
   errors,
   forbidden,
   formatError,
+  limitError,
   forVersion,
   generalError,
   idParams,
@@ -288,7 +289,7 @@ export function registerResultPaths(
           "A page of the quiz's results in the requested format.",
           ResultPage
         ),
-        400: badRequest(version, { example: [formatError] }),
+        400: badRequest(version, { example: [limitError] }),
         401: unauthorized,
         403: forbidden(
           'The user does not own the quiz.',

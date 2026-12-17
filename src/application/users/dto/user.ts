@@ -78,8 +78,8 @@ export interface PublicUserResponse {
 
 /**
  * The signed-in user's own data, returned by `GET /api/v2/users/me`. Same as
- * {@link UserProfileResponse} with its id as `_id`, plus the ids of the user's
- * quizzes and results.
+ * {@link UserProfileResponse} with its id as `_id` and its `createdAt` as
+ * `date`, plus the ids of the user's quizzes and results.
  */
 export type UserProfileResponseV2 = ResponseV2<UserProfileResponse> & {
   /** Ids of the quizzes the user created, oldest first. */

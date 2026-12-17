@@ -87,12 +87,14 @@ export interface QuizResultsResponseV2 {
 }
 
 /**
- * A result listing in v2: {@link ResultListingResponse} with its id as `_id`.
+ * A result listing in v2: {@link ResultListingResponse} with its id as `_id`
+ * and its `createdAt` as `date`.
  */
 export type ResultListingResponseV2 = ResponseV2<ResultListingResponse>
 
 /**
- * A full result in v2: {@link ResultResponse} with its id as `_id`.
+ * A full result in v2: {@link ResultResponse} with its id as `_id` and its
+ * `createdAt` as `date`.
  */
 export type ResultResponseV2 = ResponseV2<ResultResponse>
 

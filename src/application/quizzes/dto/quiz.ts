@@ -111,13 +111,13 @@ export interface QuizResponse extends QuizListingResponse {
 
 /**
  * The listing format for a quiz in v2: {@link QuizListingResponse} with its id
- * as `_id`.
+ * as `_id` and its `createdAt` as `date`.
  */
 export type QuizListingResponseV2 = ResponseV2<QuizListingResponse>
 
 /**
- * The full format for a quiz in v2: {@link QuizResponse} with its id as `_id`,
- * plus the ids of the quiz's results.
+ * The full format for a quiz in v2: {@link QuizResponse} with its id as `_id`
+ * and its `createdAt` as `date`, plus the ids of the quiz's results.
  */
 export type QuizResponseV2 = ResponseV2<QuizResponse> & {
   /** Ids of the results submitted for the quiz, oldest first. */
@@ -140,7 +140,8 @@ export interface QuizFormResponse {
 }
 
 /**
- * A quiz form in v2: {@link QuizFormResponse} with its id as `_id`.
+ * A quiz form in v2: {@link QuizFormResponse} with its id as `_id` and its
+ * `createdAt` as `date`.
  */
 export type QuizFormResponseV2 = ResponseV2<QuizFormResponse>
 
