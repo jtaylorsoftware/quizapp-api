@@ -91,39 +91,6 @@ describe('/api/v3/results', () => {
       ])
     })
 
-    it('returns status 403 when requesting all quiz results if user does not own the quiz', async () => {
-      // Get the token for a different user that doesn't own the quiz
-      let res = await request(app)
-        .post('/api/v3/users/auth')
-        .send({ username: studentB.username, password })
-      let { token: testToken } = res.body
-      res = await get(quizIds[0], undefined, testToken).expect(403)
-    })
-
-    it('if userId is not part of query, returns all results for quiz', async () => {
-      // The first teacherA quiz has one result
-      let res = await get(quizIds[0], undefined, token).expect(200)
-      expect(res.body.items).toHaveLength(1)
-    })
-
-    it('if userId is not part of query, returns the requested page with paging info', async () => {
-      const getPage = (qs: string) =>
-        request(app)
-          .get(`/api/v3/results?quiz=${quizIds[0]}&${qs}`)
-          .set('x-auth-token', token)
-
-      // The first teacherA quiz has one result
-      let res = await getPage('page=1&limit=1').expect(200)
-      expect(res.body).toMatchObject({ total: 1, page: 1, limit: 1 })
-      expect(res.body.items).toHaveLength(1)
-
-      res = await getPage('page=2&limit=1').expect(200)
-      expect(res.body).toMatchObject({ items: [], total: 1, page: 2 })
-
-      res = await getPage('limit=101').expect(400)
-      expect(res.body.errors[0].field).toEqual('limit')
-    })
-
     it('if userId is in the query, returns just the result for the user', async () => {
       // @ts-ignore
       let res = await get(
@@ -173,43 +140,6 @@ describe('/api/v3/results', () => {
       )
     })
 
-    it('returns status 200 and full quiz by default or if format=full ', async () => {
-      // @ts-ignore
-      const expectFullResult = (result) => {
-        expect(result).toHaveProperty('id')
-        expect(result).not.toHaveProperty('_id')
-        expect(result).toHaveProperty('answers')
-        expect(result).toHaveProperty('score')
-      }
-
-      // default case
-      // @ts-ignore
-      let res = await get(quizIds[0], undefined, token).expect(200)
-      expect(res.body.items).not.toHaveLength(0)
-      res.body.items.forEach(expectFullResult)
-
-      // try with full query string
-      // @ts-ignore
-      await get(quizIds[0], undefined, token, 'full').expect(200)
-      expect(res.body.items).not.toHaveLength(0)
-      res.body.items.forEach(expectFullResult)
-    })
-
-    it('returns results with answers and scores if user owns quiz, format=full, quiz results not published', async () => {
-      // @ts-ignore
-      const expectResultListing = (result) => {
-        expect(result).toHaveProperty('id')
-        expect(result).not.toHaveProperty('_id')
-        expect(result).toHaveProperty('answers')
-        expect(result).toHaveProperty('score')
-      }
-
-      // quizIds[1] has publishResults set to false
-      let res = await get(quizIds[1], undefined, token, 'full').expect(200)
-      expect(res.body.items).not.toHaveLength(0)
-      res.body.items.forEach(expectResultListing)
-    })
-
     it('returns results without answers or scores if user does not own quiz, format=full, quiz results not published', async () => {
       // Get the token for a different user that doesn't own the quiz
       let authRes = await request(app)
@@ -235,36 +165,6 @@ describe('/api/v3/results', () => {
       expect(result).not.toHaveProperty('score')
     })
 
-    it('returns status 200 and listings if format=listing', async () => {
-      // @ts-ignore
-      const expectResultListing = (result) => {
-        expect(result).toHaveProperty('id')
-        expect(result).not.toHaveProperty('_id')
-        expect(result).not.toHaveProperty('answers')
-        expect(result).toHaveProperty('score')
-      }
-
-      // @ts-ignore
-      let res = await get(quizIds[0], undefined, token, 'listing').expect(200)
-      expect(res.body.items).not.toHaveLength(0)
-      res.body.items.forEach(expectResultListing)
-    })
-
-    it('returns results without answers but with score if user owns quiz, format=listing, quiz results not published', async () => {
-      // @ts-ignore
-      const expectResultListing = (result) => {
-        expect(result).toHaveProperty('id')
-        expect(result).not.toHaveProperty('_id')
-        expect(result).not.toHaveProperty('answers')
-        expect(result).toHaveProperty('score')
-      }
-
-      // quizIds[1] has publishResults set to false
-      let res = await get(quizIds[1], undefined, token, 'listing').expect(200)
-      expect(res.body.items).not.toHaveLength(0)
-      res.body.items.forEach(expectResultListing)
-    })
-
     it('returns results without answers or scores if user does not own quiz, format=listing, quiz results not published', async () => {
       // Get the token for a different user that doesn't own the quiz
       let authRes = await request(app)
@@ -288,6 +188,123 @@ describe('/api/v3/results', () => {
       const result = resultRes.body
       expect(result).not.toHaveProperty('answers')
       expect(result).not.toHaveProperty('score')
+    })
+  })
+
+  describe('GET /quizzes/:id/results', () => {
+    const password = 'password'
+    let token = ''
+    let quizIds: string[] = []
+
+    const get = (quizId: string, token?: string, qs?: string) =>
+      request(app)
+        .get(`/api/v3/quizzes/${quizId}/results${qs != null ? '?' + qs : ''}`)
+        .set('x-auth-token', token ?? '')
+
+    // @ts-ignore
+    const expectResult = (result, { answers }: { answers: boolean }) => {
+      expect(result).toHaveProperty('id')
+      expect(result).not.toHaveProperty('_id')
+      if (answers) {
+        expect(result).toHaveProperty('answers')
+      } else {
+        expect(result).not.toHaveProperty('answers')
+      }
+      expect(result).toHaveProperty('score')
+    }
+
+    beforeAll(async () => {
+      // Requests are made as the teacher who owns the quizzes by default
+      const res = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: teacherA.username, password })
+      ;({ token } = res.body)
+
+      quizIds = teacherAQuizzes.map((quiz) => quiz._id!.toString())
+    })
+
+    it('if no auth token in request returns status 401', async () => {
+      await get(quizIds[0]).expect(401)
+    })
+
+    it('if the user does not own the quiz returns status 403', async () => {
+      const authRes = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: studentB.username, password })
+
+      const res = await get(quizIds[0], authRes.body.token).expect(403)
+      expect(res.body.errors[0].message).toEqual(
+        'You do not have permission to view these results'
+      )
+    })
+
+    it("if the quiz doesn't exist returns status 404", async () => {
+      const res = await get(new ObjectId().toString(), token).expect(404)
+      expect(res.body.errors[0].message).toEqual('Quiz could not be found')
+    })
+
+    it('if the quiz id is not a valid id returns status 404', async () => {
+      const res = await get('abc', token).expect(404)
+      expect(res.body.errors[0].message).toEqual('Resource could not be found')
+    })
+
+    it('if the format is invalid returns status 400 and a format error', async () => {
+      const res = await get(quizIds[0], token, 'format=summary').expect(400)
+      expect(res.body.errors[0].field).toEqual('format')
+    })
+
+    it("returns all of the quiz's results", async () => {
+      // The first teacherA quiz has one result
+      const res = await get(quizIds[0], token).expect(200)
+      expect(res.body.items).toHaveLength(1)
+    })
+
+    it('returns the requested page with paging info', async () => {
+      // The first teacherA quiz has one result
+      let res = await get(quizIds[0], token, 'page=1&limit=1').expect(200)
+      expect(res.body).toMatchObject({ total: 1, page: 1, limit: 1 })
+      expect(res.body.items).toHaveLength(1)
+
+      res = await get(quizIds[0], token, 'page=2&limit=1').expect(200)
+      expect(res.body).toMatchObject({ items: [], total: 1, page: 2 })
+
+      res = await get(quizIds[0], token, 'limit=101').expect(400)
+      expect(res.body.errors[0].field).toEqual('limit')
+    })
+
+    it('returns full results by default or if format=full', async () => {
+      let res = await get(quizIds[0], token).expect(200)
+      expect(res.body.items).not.toHaveLength(0)
+      // @ts-ignore
+      res.body.items.forEach((r) => expectResult(r, { answers: true }))
+
+      res = await get(quizIds[0], token, 'format=full').expect(200)
+      expect(res.body.items).not.toHaveLength(0)
+      // @ts-ignore
+      res.body.items.forEach((r) => expectResult(r, { answers: true }))
+    })
+
+    it('returns answers and scores to the owner if format=full and the quiz results are not published', async () => {
+      // quizIds[1] has publishResults set to false
+      const res = await get(quizIds[1], token, 'format=full').expect(200)
+      expect(res.body.items).not.toHaveLength(0)
+      // @ts-ignore
+      res.body.items.forEach((r) => expectResult(r, { answers: true }))
+    })
+
+    it('returns listings if format=listing', async () => {
+      const res = await get(quizIds[0], token, 'format=listing').expect(200)
+      expect(res.body.items).not.toHaveLength(0)
+      // @ts-ignore
+      res.body.items.forEach((r) => expectResult(r, { answers: false }))
+    })
+
+    it('returns scores to the owner if format=listing and the quiz results are not published', async () => {
+      // quizIds[1] has publishResults set to false
+      const res = await get(quizIds[1], token, 'format=listing').expect(200)
+      expect(res.body.items).not.toHaveLength(0)
+      // @ts-ignore
+      res.body.items.forEach((r) => expectResult(r, { answers: false }))
     })
   })
 

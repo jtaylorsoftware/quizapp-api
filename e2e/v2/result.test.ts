@@ -242,6 +242,13 @@ describe('/api/v2/results', () => {
     })
   })
 
+  describe('/quizzes/:id/results', () => {
+    it('does not exist in v2', async () => {
+      const quizId = teacherAQuizzes[0]._id!.toString()
+      await request(app).get(`/api/v2/quizzes/${quizId}/results`).expect(404)
+    })
+  })
+
   describe('POST /', () => {
     const username = studentB.username
     const password = 'password'

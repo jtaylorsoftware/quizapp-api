@@ -1,7 +1,10 @@
 import { Request, Response } from 'express'
 
 import { withErrorsV2 } from 'api/common/errors-v2'
-import { getPageOptions } from 'api/middleware/validation/paging'
+import {
+  getPageOptions,
+  pagedFormatQuery,
+} from 'api/middleware/validation/paging'
 import {
   getResultsQuery,
   getResultsQueryV2,
@@ -131,6 +134,32 @@ export default class ResultController {
     ResultController.assertCanView(result, requestUser)
 
     return res.json(result)
+  }
+
+  /**
+   * Gets a page of a quiz's results as listings or full, if the request user owns the quiz
+   */
+  getQuizResults = async (req: Request<{ id: string }>, res: Response) => {
+    const { id: requestUser } = req.user!
+    const { id: quizId } = req.params
+    const { format } = pagedFormatQuery.parse(req.query)
+    const pageOptions = getPageOptions(req)
+
+    let page: Page<ResultResponse> | Page<ResultListingResponse> // must be list of same type
+    if (format === 'full') {
+      page = await this.resultService.getAllFullResultsForQuiz(
+        quizId,
+        requestUser,
+        pageOptions
+      )
+    } else {
+      page = await this.resultService.getAllResultListingForQuiz(
+        quizId,
+        requestUser,
+        pageOptions
+      )
+    }
+    return res.json(page)
   }
 
   /**

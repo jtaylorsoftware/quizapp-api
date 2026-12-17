@@ -8,8 +8,10 @@ import {
   errorCases,
   errors,
   forbidden,
+  formatError,
   forVersion,
   generalError,
+  idParams,
   invalidIdError,
   IdResponse,
   json,
@@ -29,6 +31,7 @@ import {
   submitResultBodyV2,
   submitResultQuery,
 } from 'api/middleware/validation/result'
+import { pagedFormatQuery } from 'api/middleware/validation/paging'
 import { Page } from 'application/common/paging'
 import {
   GradedAnswerDto,
@@ -272,6 +275,35 @@ export function registerResultPaths(
       ),
     },
   })
+
+  if (version >= 3) {
+    registry.registerPath({
+      method: 'get',
+      path: versionPath(version, '/quizzes/{id}/results'),
+      tags: ['quizzes', 'results'],
+      summary: "Gets a page of a quiz's results.",
+      description: 'The signed-in user must own the quiz.',
+      security: authenticated,
+      request: { params: idParams, query: pagedFormatQuery },
+      responses: {
+        200: json(
+          "A page of the quiz's results in the requested format.",
+          ResultPage
+        ),
+        400: badRequest(version, { example: [formatError] }),
+        401: unauthorized,
+        403: forbidden(
+          'The user does not own the quiz.',
+          'You do not have permission to view these results',
+          { anyRole: true }
+        ),
+        404: notFound('quiz', 'Quiz could not be found', {
+          version,
+          pathId: true,
+        }),
+      },
+    })
+  }
 
   registry.registerPath({
     method: 'post',
