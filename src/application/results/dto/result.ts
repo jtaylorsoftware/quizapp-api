@@ -1,6 +1,6 @@
 import Result from 'domain/results/result'
 import Saved from 'domain/common/saved'
-import { WithIdV2 } from 'application/common/dto'
+import { ResponseV2 } from 'application/common/dto'
 import { GradedAnswer } from 'domain/results/answertypes'
 
 // ---- Requests ----
@@ -56,7 +56,7 @@ export type GradedAnswerDto =
  */
 export interface ResultListingResponse {
   id: string
-  date: string
+  createdAt: string
   /** Id of the user who submitted the result. */
   user: string
   /** Id of the quiz the result is for. */
@@ -89,12 +89,12 @@ export interface QuizResultsResponseV2 {
 /**
  * A result listing in v2: {@link ResultListingResponse} with its id as `_id`.
  */
-export type ResultListingResponseV2 = WithIdV2<ResultListingResponse>
+export type ResultListingResponseV2 = ResponseV2<ResultListingResponse>
 
 /**
  * A full result in v2: {@link ResultResponse} with its id as `_id`.
  */
-export type ResultResponseV2 = WithIdV2<ResultResponse>
+export type ResultResponseV2 = ResponseV2<ResultResponse>
 
 // ---- Converters ----
 
@@ -142,7 +142,7 @@ export function toResultListingResponse(
 ): ResultListingResponse {
   return {
     id: result.id,
-    date: result.createdAt.toISOString(),
+    createdAt: result.createdAt.toISOString(),
     user: result.user,
     quiz: result.quiz,
     quizOwner: result.quizOwner,

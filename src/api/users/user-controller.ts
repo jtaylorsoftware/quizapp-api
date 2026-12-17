@@ -4,7 +4,7 @@ import { withErrorsV2 } from 'api/common/errors-v2'
 import { getFormat } from 'api/middleware/validation/format'
 import { getPageOptions } from 'api/middleware/validation/paging'
 
-import { TokenResponse, withIdV2 } from 'application/common/dto'
+import { TokenResponse, toResponseV2 } from 'application/common/dto'
 import {
   QuizListingResponse,
   QuizListingResponseV2,
@@ -105,7 +105,7 @@ export default class UserController {
       return res.json(withResultIds)
     }
     const listings = await this.quizQueries.findListingsByUser(userId)
-    return res.json(listings.map(withIdV2))
+    return res.json(listings.map(toResponseV2))
   }
 
   /**
@@ -142,10 +142,12 @@ export default class UserController {
     const { id: userId } = req.user!
     let results: ResultResponseV2[] | ResultListingResponseV2[] // list must be all same type
     if (format === 'full') {
-      results = (await this.resultQueries.findFullByUser(userId)).map(withIdV2)
+      results = (await this.resultQueries.findFullByUser(userId)).map(
+        toResponseV2
+      )
     } else {
       results = (await this.resultQueries.findListingsByUser(userId)).map(
-        withIdV2
+        toResponseV2
       )
     }
     return res.json(results)

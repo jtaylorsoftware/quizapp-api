@@ -49,7 +49,7 @@ describe('UserQueryService', () => {
 
     expect(profile).toEqual({
       id: insertedId.toHexString(),
-      date: user.createdAt.toISOString(),
+      createdAt: user.createdAt.toISOString(),
       username: 'dana',
       email: 'dana@example.com',
       role: 'student',

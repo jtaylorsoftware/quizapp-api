@@ -91,6 +91,8 @@ describe('/api/v3/quizzes', () => {
       const expectQuizIsFull = (quiz) => {
         expect(quiz).toHaveProperty('id')
         expect(quiz).not.toHaveProperty('_id')
+        expect(quiz).toHaveProperty('createdAt')
+        expect(quiz).not.toHaveProperty('date')
         expect(quiz).toHaveProperty('allowedUsers')
         expect(quiz).toHaveProperty('questions')
       }
@@ -111,6 +113,8 @@ describe('/api/v3/quizzes', () => {
       const expectQuizIsListing = (quiz) => {
         expect(quiz).toHaveProperty('id')
         expect(quiz).not.toHaveProperty('_id')
+        expect(quiz).toHaveProperty('createdAt')
+        expect(quiz).not.toHaveProperty('date')
         expect(quiz).toHaveProperty('resultsCount')
         expect(quiz).toHaveProperty('questionCount')
         expect(quiz).not.toHaveProperty('allowedUsers')
@@ -137,6 +141,8 @@ describe('/api/v3/quizzes', () => {
       const expectIsAnswerForm = (quiz) => {
         expect(quiz).toHaveProperty('id')
         expect(quiz).not.toHaveProperty('_id')
+        expect(quiz).toHaveProperty('createdAt')
+        expect(quiz).not.toHaveProperty('date')
         expect(quiz).not.toHaveProperty('allowedUsers')
         expect(quiz).not.toHaveProperty('showCorrectAnswers')
         expect(quiz).not.toHaveProperty('allowMultipleResponses')

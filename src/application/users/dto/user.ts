@@ -1,7 +1,7 @@
 import User from 'domain/users/user'
 import Saved from 'domain/common/saved'
 import { UserRole } from 'domain/users/user'
-import { WithIdV2, withIdV2 } from 'application/common/dto'
+import { ResponseV2, toResponseV2 } from 'application/common/dto'
 
 // ---- Requests ----
 
@@ -61,7 +61,7 @@ export type ChangePasswordRequestV2 = Omit<
  */
 export interface UserProfileResponse {
   id: string
-  date: string
+  createdAt: string
   username: string
   email: string
   role: UserRole
@@ -81,7 +81,7 @@ export interface PublicUserResponse {
  * {@link UserProfileResponse} with its id as `_id`, plus the ids of the user's
  * quizzes and results.
  */
-export type UserProfileResponseV2 = WithIdV2<UserProfileResponse> & {
+export type UserProfileResponseV2 = ResponseV2<UserProfileResponse> & {
   /** Ids of the quizzes the user created, oldest first. */
   quizzes: string[]
   /** Ids of the results the user submitted, oldest first. */
@@ -93,7 +93,7 @@ export type UserProfileResponseV2 = WithIdV2<UserProfileResponse> & {
  * {@link PublicUserResponse} with its id as `_id`, plus the ids of the user's
  * quizzes.
  */
-export type PublicUserResponseV2 = WithIdV2<PublicUserResponse> & {
+export type PublicUserResponseV2 = ResponseV2<PublicUserResponse> & {
   /** Ids of the quizzes the user created, oldest first. */
   quizzes: string[]
 }
@@ -103,7 +103,7 @@ export type PublicUserResponseV2 = WithIdV2<PublicUserResponse> & {
 export function toUserProfileResponse(user: Saved<User>): UserProfileResponse {
   return {
     id: user.id,
-    date: user.createdAt.toISOString(),
+    createdAt: user.createdAt.toISOString(),
     username: user.username,
     email: user.email,
     role: user.role,
@@ -124,7 +124,7 @@ export function toUserProfileResponseV2(
   resultIds: string[]
 ): UserProfileResponseV2 {
   return {
-    ...withIdV2(profile),
+    ...toResponseV2(profile),
     quizzes: quizIds,
     results: resultIds,
   }
@@ -135,7 +135,7 @@ export function toPublicUserResponseV2(
   quizIds: string[]
 ): PublicUserResponseV2 {
   return {
-    ...withIdV2(user),
+    ...toResponseV2(user),
     quizzes: quizIds,
   }
 }

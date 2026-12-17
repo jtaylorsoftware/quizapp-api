@@ -98,6 +98,8 @@ describe('v3 results', () => {
       expect(res.body.user).toEqual(studentAId)
       expect(res.body).toHaveProperty('id')
       expect(res.body).not.toHaveProperty('_id')
+      expect(res.body).toHaveProperty('createdAt')
+      expect(res.body).not.toHaveProperty('date')
     })
 
     it('returns the result to the user who submitted it', async () => {
@@ -183,6 +185,8 @@ describe('v3 results', () => {
     const expectResult = (result, { answers }: { answers: boolean }) => {
       expect(result).toHaveProperty('id')
       expect(result).not.toHaveProperty('_id')
+      expect(result).toHaveProperty('createdAt')
+      expect(result).not.toHaveProperty('date')
       if (answers) {
         expect(result).toHaveProperty('answers')
       } else {

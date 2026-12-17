@@ -7,18 +7,28 @@ export interface IdResponse {
 
 /**
  * A response as v2 sends it: the same as `T`, but with its id named `_id`
- * instead of `id`.
+ * instead of `id`, and its `createdAt` (if it has one) named `date`.
  */
-export type WithIdV2<T extends { id: string }> = Omit<T, 'id'> & {
-  _id: string
-}
+export type ResponseV2<T extends { id: string }> = Omit<
+  T,
+  'id' | 'createdAt'
+> & { _id: string } & (T extends { createdAt: string }
+    ? { date: string }
+    : unknown)
 
 /**
- * Renames a response's `id` to `_id`, for v2.
+ * Converts a response to the v2 format: renames its `id` to `_id`, and its
+ * `createdAt` (if it has one) to `date`.
  */
-export function withIdV2<T extends { id: string }>(response: T): WithIdV2<T> {
-  const { id, ...rest } = response
-  return { _id: id, ...rest }
+export function toResponseV2<T extends { id: string; createdAt?: string }>(
+  response: T
+): ResponseV2<T> {
+  const { id, createdAt, ...rest } = response
+  return {
+    _id: id,
+    ...(createdAt !== undefined && { date: createdAt }),
+    ...rest,
+  } as ResponseV2<T>
 }
 
 /**

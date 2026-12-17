@@ -20,7 +20,7 @@ import {
   schemaFor,
   unauthorized,
   versionPath,
-  withIdV2,
+  schemaV2,
   wrongRole,
 } from 'api/openapi/common'
 import { formatQuery } from 'api/middleware/validation/format'
@@ -111,7 +111,7 @@ export const QuizListing = schemaFor<QuizListingResponse>()(
   z
     .object({
       id: Id,
-      date: DateTime,
+      createdAt: DateTime,
       user: Id.openapi({ description: 'The id of the quiz owner.' }),
       title: z.string(),
       expiration: DateTime,
@@ -146,14 +146,14 @@ export const Quiz = schemaFor<QuizResponse>()(
 )
 
 export const QuizListingV2 = schemaFor<QuizListingResponseV2>()(
-  withIdV2(QuizListing).openapi('QuizListing', {
+  schemaV2(QuizListing).openapi('QuizListing', {
     description:
       "A quiz's settings with counts in place of its questions and results.",
   })
 )
 
 export const QuizV2 = schemaFor<QuizResponseV2>()(
-  withIdV2(Quiz)
+  schemaV2(Quiz)
     .extend({
       results: z.array(Id).openapi({
         description: 'Ids of the results submitted for the quiz, oldest first.',
@@ -166,7 +166,7 @@ const QuizForm = schemaFor<QuizFormResponse>()(
   z
     .object({
       id: Id,
-      date: DateTime,
+      createdAt: DateTime,
       user: z.string().openapi({ description: 'The username of the owner.' }),
       title: z.string(),
       expiration: DateTime,
@@ -182,7 +182,7 @@ const QuizForm = schemaFor<QuizFormResponse>()(
 )
 
 const QuizFormV2 = schemaFor<QuizFormResponseV2>()(
-  withIdV2(QuizForm).openapi('QuizForm', {
+  schemaV2(QuizForm).openapi('QuizForm', {
     description:
       'A quiz for users to answer, without its correct answers or the settings only its owner needs.',
   })

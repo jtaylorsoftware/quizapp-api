@@ -1,6 +1,6 @@
 import Quiz from 'domain/quizzes/quiz'
 import Saved from 'domain/common/saved'
-import { WithIdV2, withIdV2 } from 'application/common/dto'
+import { ResponseV2, toResponseV2 } from 'application/common/dto'
 import { Question } from 'domain/quizzes/questiontypes'
 
 // ---- Questions ----
@@ -87,7 +87,7 @@ export interface EditQuizRequest {
  */
 export interface QuizListingResponse {
   id: string
-  date: string
+  createdAt: string
   /** Id of the quiz owner. */
   user: string
   title: string
@@ -113,13 +113,13 @@ export interface QuizResponse extends QuizListingResponse {
  * The listing format for a quiz in v2: {@link QuizListingResponse} with its id
  * as `_id`.
  */
-export type QuizListingResponseV2 = WithIdV2<QuizListingResponse>
+export type QuizListingResponseV2 = ResponseV2<QuizListingResponse>
 
 /**
  * The full format for a quiz in v2: {@link QuizResponse} with its id as `_id`,
  * plus the ids of the quiz's results.
  */
-export type QuizResponseV2 = WithIdV2<QuizResponse> & {
+export type QuizResponseV2 = ResponseV2<QuizResponse> & {
   /** Ids of the results submitted for the quiz, oldest first. */
   results: string[]
 }
@@ -130,7 +130,7 @@ export type QuizResponseV2 = WithIdV2<QuizResponse> & {
  */
 export interface QuizFormResponse {
   id: string
-  date: string
+  createdAt: string
   /** Username of the quiz owner. */
   user: string
   title: string
@@ -142,7 +142,7 @@ export interface QuizFormResponse {
 /**
  * A quiz form in v2: {@link QuizFormResponse} with its id as `_id`.
  */
-export type QuizFormResponseV2 = WithIdV2<QuizFormResponse>
+export type QuizFormResponseV2 = ResponseV2<QuizFormResponse>
 
 // ---- Converters ----
 
@@ -204,7 +204,7 @@ export function toQuizListingResponse(
 ): QuizListingResponse {
   return {
     id: quiz.id,
-    date: quiz.createdAt.toISOString(),
+    createdAt: quiz.createdAt.toISOString(),
     user: quiz.user,
     title: quiz.title,
     expiration: quiz.expiration.toISOString(),
@@ -235,7 +235,7 @@ export function toQuizFormResponse(
 ): QuizFormResponse {
   return {
     id: quiz.id,
-    date: quiz.createdAt.toISOString(),
+    createdAt: quiz.createdAt.toISOString(),
     user: ownerUsername,
     title: quiz.title,
     expiration: quiz.expiration.toISOString(),
@@ -249,7 +249,7 @@ export function toQuizResponseV2(
   resultIds: string[]
 ): QuizResponseV2 {
   return {
-    ...withIdV2(quiz),
+    ...toResponseV2(quiz),
     results: resultIds,
   }
 }

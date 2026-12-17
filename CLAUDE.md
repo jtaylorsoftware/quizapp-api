@@ -49,7 +49,7 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 - Domain types are interfaces with `readonly` fields and arrays, built as object literals.
 - Ids are typed `IdType` (`domain/common/entity-id.ts`, an alias for `string`) and named `id`, not `_id`.
 - `id`, `createdAt` and (on users and quizzes) `updatedAt` are optional, because the persistence layer assigns them. Code that needs them, such as DTO converters, takes `Saved<T>` (`domain/common/saved.ts`), which guarantees them.
-- Timestamps are `Date`s. Response DTOs send the creation time as an ISO string named `date`.
+- Timestamps are `Date`s. Response DTOs send the creation time as an ISO string named `createdAt`; v2 sends it as `date`.
 - Never change a domain object in place: build a new one.
 
 ### Repositories
@@ -92,10 +92,10 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 - `versioned({ 2: [...], 3: [...] })` (`api/common/versioning.ts`) picks a handler chain by API version. Each chain also serves later versions until a newer key replaces it; a `null` chain (`3: null`) removes the endpoint from that version on.
 - Unsuffixed handlers and DTOs are current. A `V<n>` suffix (`getQuizV2`, `QuizResponseV2`) marks a legacy one serving version n and earlier.
 - When a change breaks an endpoint: rename its current handler/DTO to `V<last version it served>`, give the new behavior the unsuffixed name, and add e2e tests under `e2e/v<n>/`.
-- Response DTOs use `id`. v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
+- Response DTOs use `id`. v2 handlers convert them with `toResponseV2` (`application/common/dto.ts`) so v2 responses keep `_id` and `date` (for `createdAt`).
 - Where a current handler's errors would change a v2 status or body, the v2 handler wraps it with `withErrorsV2` (`api/common/errors-v2.ts`), which sends the listed errors as v2 did.
 - The OpenAPI documents are defined in `src/api/openapi/` with `@asteasolutions/zod-to-openapi`, one module per resource. Each registers its paths for a version, using the routes' request schemas and `forVersion` (picks per version as `versioned` does). When the API changes, update these modules and run `npm run openapi`.
-- Response bodies are described by zod schemas in those modules, wrapped in `schemaFor<Dto>()(...)` so they fail to compile if they drift from their DTO. v2 variants are built with `withIdV2` from `api/openapi/common`.
+- Response bodies are described by zod schemas in those modules, wrapped in `schemaFor<Dto>()(...)` so they fail to compile if they drift from their DTO. v2 variants are built with `schemaV2` from `api/openapi/common`.
 - Every error response gets an example taken from what the server really sends (`errors`, `badRequest`, `forbidden` and `notFound` in `api/openapi/common` require one; `errorCases` takes one per case when the same status sends different errors). Without one, Swagger UI builds an example from the schema with every optional field filled in, including `index`. Only v3 validation errors in array items have an `index`.
 - Import `z` from `api/openapi/zod` there; it adds `.openapi()`. Name a schema from outside `api/openapi/` (a request schema) with `openapi(schema, 'Name')`: zod copies methods onto a schema when it's built, so one built before the extension has no `.openapi`.
 - The documents show the schema a value is checked against, so keep schemas readable to the generator: a check that must hide its inner schema's issues (as `firstIssueOnly` does) is a `z.preprocess` into it, not `z.unknown().superRefine`. Regexes can't use flags; the generator appends them to the `pattern`.

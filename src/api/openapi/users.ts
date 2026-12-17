@@ -24,7 +24,7 @@ import {
   unauthorized,
   unauthorizedOrDeleted,
   versionPath,
-  withIdV2,
+  schemaV2,
   wrongRole,
 } from 'api/openapi/common'
 import { Quiz, QuizListing, QuizListingV2, QuizV2 } from 'api/openapi/quizzes'
@@ -72,7 +72,7 @@ const UserProfile = schemaFor<UserProfileResponse>()(
   z
     .object({
       id: Id,
-      date: DateTime,
+      createdAt: DateTime,
       username: z.string(),
       email: z.string(),
       role: Role,
@@ -81,7 +81,7 @@ const UserProfile = schemaFor<UserProfileResponse>()(
 )
 
 const UserProfileV2 = schemaFor<UserProfileResponseV2>()(
-  withIdV2(UserProfile)
+  schemaV2(UserProfile)
     .extend({
       quizzes: z.array(Id).openapi({
         description: 'Ids of the quizzes the user created, oldest first.',
@@ -100,7 +100,7 @@ const User = schemaFor<PublicUserResponse>()(
 )
 
 const UserV2 = schemaFor<PublicUserResponseV2>()(
-  withIdV2(User)
+  schemaV2(User)
     .extend({
       quizzes: z.array(Id).openapi({
         description: 'Ids of the quizzes the user created, oldest first.',

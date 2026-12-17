@@ -322,7 +322,10 @@ describe('/api/v3/users', () => {
           .expect(200)
         expect(res.body.username).toEqual(username)
         expect(res.body.id).toEqual(user._id!.toHexString())
+        expect(res.body.createdAt).toEqual(user.createdAt.toISOString())
         expect(res.body).not.toHaveProperty('_id')
+        expect(res.body).toHaveProperty('createdAt')
+        expect(res.body).not.toHaveProperty('date')
       })
     })
 
@@ -350,6 +353,8 @@ describe('/api/v3/users', () => {
         const expectQuizIsFull = (quiz: Quiz) => {
           expect(quiz).toHaveProperty('id')
           expect(quiz).not.toHaveProperty('_id')
+          expect(quiz).toHaveProperty('createdAt')
+          expect(quiz).not.toHaveProperty('date')
           expect(quiz).toHaveProperty('allowedUsers')
           expect(quiz).toHaveProperty('questions')
         }
@@ -367,6 +372,8 @@ describe('/api/v3/users', () => {
         const expectQuizIsListing = (quiz: Quiz) => {
           expect(quiz).toHaveProperty('id')
           expect(quiz).not.toHaveProperty('_id')
+          expect(quiz).toHaveProperty('createdAt')
+          expect(quiz).not.toHaveProperty('date')
           expect(quiz).toHaveProperty('questionCount')
           expect(quiz).not.toHaveProperty('allowedUsers')
           expect(quiz).not.toHaveProperty('questions')
@@ -452,6 +459,8 @@ describe('/api/v3/users', () => {
         const expectFullResult = (result: Result) => {
           expect(result).toHaveProperty('id')
           expect(result).not.toHaveProperty('_id')
+          expect(result).toHaveProperty('createdAt')
+          expect(result).not.toHaveProperty('date')
           expect(result).toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
@@ -475,6 +484,8 @@ describe('/api/v3/users', () => {
         const expectFullResult = (result: Result) => {
           expect(result).toHaveProperty('id')
           expect(result).not.toHaveProperty('_id')
+          expect(result).toHaveProperty('createdAt')
+          expect(result).not.toHaveProperty('date')
           expect(result).not.toHaveProperty('score')
         }
 
@@ -491,6 +502,8 @@ describe('/api/v3/users', () => {
         const expectResultListing = (result: Result) => {
           expect(result).toHaveProperty('id')
           expect(result).not.toHaveProperty('_id')
+          expect(result).toHaveProperty('createdAt')
+          expect(result).not.toHaveProperty('date')
           expect(result).not.toHaveProperty('answers')
           expect(result).toHaveProperty('score')
         }
@@ -510,6 +523,8 @@ describe('/api/v3/users', () => {
         const expectResultListing = (result: Result) => {
           expect(result).toHaveProperty('id')
           expect(result).not.toHaveProperty('_id')
+          expect(result).toHaveProperty('createdAt')
+          expect(result).not.toHaveProperty('date')
           expect(result).not.toHaveProperty('answers')
           expect(result).not.toHaveProperty('score')
         }
@@ -630,6 +645,8 @@ describe('/api/v3/users', () => {
       })
       expect(res.body.items[0]).toHaveProperty('answers')
       expect(res.body.items[0]).not.toHaveProperty('_id')
+      expect(res.body.items[0]).toHaveProperty('createdAt')
+      expect(res.body.items[0]).not.toHaveProperty('date')
 
       res = await get(studentBId, teacherAToken, '?format=listing').expect(200)
       expect(res.body.items).toHaveLength(1)

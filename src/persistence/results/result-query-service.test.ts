@@ -95,7 +95,7 @@ describe('ResultQueryService', () => {
 
     expect(result).toEqual({
       id,
-      date: expect.any(String),
+      createdAt: expect.any(String),
       user: student.toHexString(),
       quiz: quiz.toHexString(),
       quizOwner: owner.toHexString(),

@@ -3,7 +3,7 @@ import { Request, Response } from 'express'
 import { withErrorsV2 } from 'api/common/errors-v2'
 import { getFormat } from 'api/middleware/validation/format'
 
-import { IdResponse, withIdV2 } from 'application/common/dto'
+import { IdResponse, toResponseV2 } from 'application/common/dto'
 import {
   CreateQuizRequest,
   EditQuizRequest,
@@ -58,7 +58,7 @@ export default class QuizController {
         return res.status(404).end()
       }
       QuizController.assertOwns(quiz, userId)
-      return res.json(withIdV2(quiz))
+      return res.json(toResponseV2(quiz))
     }
   }
 
@@ -99,7 +99,7 @@ export default class QuizController {
       const { id: userId } = req.user!
       const { id: quizId } = req.params
       const form = await this.quizService.getQuizForm(quizId, userId)
-      return res.json(withIdV2(form))
+      return res.json(toResponseV2(form))
     },
     { 404: [NotFoundError] }
   )

@@ -122,6 +122,8 @@ describe('/api/v2/results', () => {
       expect(res.body.user).toEqual(users.studentA._id!.toString())
       expect(res.body).toHaveProperty('_id')
       expect(res.body).not.toHaveProperty('id')
+      expect(res.body).toHaveProperty('date')
+      expect(res.body).not.toHaveProperty('createdAt')
     })
 
     it('returns status 200 and full quiz by default or if format=full ', async () => {
@@ -129,6 +131,8 @@ describe('/api/v2/results', () => {
       const expectFullResult = (result) => {
         expect(result).toHaveProperty('_id')
         expect(result).not.toHaveProperty('id')
+        expect(result).toHaveProperty('date')
+        expect(result).not.toHaveProperty('createdAt')
         expect(result).toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }
@@ -151,6 +155,8 @@ describe('/api/v2/results', () => {
       const expectResultListing = (result) => {
         expect(result).toHaveProperty('_id')
         expect(result).not.toHaveProperty('id')
+        expect(result).toHaveProperty('date')
+        expect(result).not.toHaveProperty('createdAt')
         expect(result).toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }
@@ -191,6 +197,8 @@ describe('/api/v2/results', () => {
       const expectResultListing = (result) => {
         expect(result).toHaveProperty('_id')
         expect(result).not.toHaveProperty('id')
+        expect(result).toHaveProperty('date')
+        expect(result).not.toHaveProperty('createdAt')
         expect(result).not.toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }
@@ -206,6 +214,8 @@ describe('/api/v2/results', () => {
       const expectResultListing = (result) => {
         expect(result).toHaveProperty('_id')
         expect(result).not.toHaveProperty('id')
+        expect(result).toHaveProperty('date')
+        expect(result).not.toHaveProperty('createdAt')
         expect(result).not.toHaveProperty('answers')
         expect(result).toHaveProperty('score')
       }

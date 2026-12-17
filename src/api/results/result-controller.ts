@@ -11,7 +11,7 @@ import {
   submitResultQueryV2,
 } from 'api/middleware/validation/result'
 
-import { IdResponse, withIdV2 } from 'application/common/dto'
+import { IdResponse, toResponseV2 } from 'application/common/dto'
 import {
   QuizResultsResponseV2,
   ResultListingResponse,
@@ -54,11 +54,11 @@ export default class ResultController {
       if (format === 'full') {
         results = (
           await this.resultService.listFullResultsForQuiz(quizId, requestUser)
-        ).map(withIdV2)
+        ).map(toResponseV2)
       } else {
         results = (
           await this.resultService.listResultListingForQuiz(quizId, requestUser)
-        ).map(withIdV2)
+        ).map(toResponseV2)
       }
       const body: QuizResultsResponseV2 = { results }
       return res.json(body)
@@ -66,7 +66,7 @@ export default class ResultController {
 
     // User and quiz both specified, so return a single result for that user
     const result = await this.findResult(quizId, queryUser, requestUser, format)
-    return res.json(withIdV2(result))
+    return res.json(toResponseV2(result))
   }
 
   /**

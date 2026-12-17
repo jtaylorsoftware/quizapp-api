@@ -116,12 +116,25 @@ export const pageOf = <T extends z.ZodType>(item: T, items: string) =>
     }),
   })
 
-/** A v3 response schema as v2 sends it: its `id` as `_id`. */
-export const withIdV2 = <Shape extends { id: z.ZodType }>(
+/**
+ * A v3 response schema as v2 sends it: its `id` as `_id`, and its `createdAt`
+ * (if it has one) as `date`.
+ */
+export const schemaV2 = <
+  Shape extends { id: z.ZodType; createdAt?: z.ZodType },
+>(
   schema: z.ZodObject<Shape>
 ) => {
-  const { id: _id, ...rest } = schema.shape
-  return z.object({ _id: Id, ...(rest as Omit<Shape, 'id'>) })
+  const { id: _id, createdAt, ...rest } = schema.shape
+  return z.object({
+    _id: Id,
+    ...((createdAt === undefined ? {} : { date: createdAt }) as Shape extends {
+      createdAt: infer C
+    }
+      ? { date: C }
+      : {}),
+    ...(rest as Omit<Shape, 'id' | 'createdAt'>),
+  })
 }
 
 // ---- Request parts ----

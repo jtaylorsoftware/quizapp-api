@@ -22,7 +22,7 @@ import {
   schemaFor,
   unauthorized,
   versionPath,
-  withIdV2,
+  schemaV2,
 } from 'api/openapi/common'
 import {
   getResultsQueryV2,
@@ -89,7 +89,7 @@ export const ResultListing = schemaFor<ResultListingResponse>()(
   z
     .object({
       id: Id,
-      date: DateTime,
+      createdAt: DateTime,
       user: Id.openapi({
         description: 'The id of the user who submitted the result.',
       }),
@@ -126,13 +126,13 @@ export const Result = schemaFor<ResultResponse>()(
 )
 
 export const ResultListingV2 = schemaFor<ResultListingResponseV2>()(
-  withIdV2(ResultListing).openapi('ResultListing', {
+  schemaV2(ResultListing).openapi('ResultListing', {
     description: 'A quiz result without its graded answers.',
   })
 )
 
 export const ResultV2 = schemaFor<ResultResponseV2>()(
-  withIdV2(Result).openapi('Result', {
+  schemaV2(Result).openapi('Result', {
     description: 'A quiz result with its graded answers.',
   })
 )

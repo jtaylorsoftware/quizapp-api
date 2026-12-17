@@ -102,7 +102,7 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/Id'
-        date:
+        createdAt:
           $ref: '#/components/schemas/DateTime'
         username:
           type: string
@@ -112,7 +112,7 @@ components:
           $ref: '#/components/schemas/Role'
       required:
         - id
-        - date
+        - createdAt
         - username
         - email
         - role
@@ -236,7 +236,7 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/Id'
-        date:
+        createdAt:
           $ref: '#/components/schemas/DateTime'
         user:
           allOf:
@@ -265,7 +265,7 @@ components:
           type: integer
       required:
         - id
-        - date
+        - createdAt
         - user
         - title
         - expiration
@@ -396,7 +396,7 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/Id'
-        date:
+        createdAt:
           $ref: '#/components/schemas/DateTime'
         user:
           allOf:
@@ -425,7 +425,7 @@ components:
           description: The username of the quiz owner.
       required:
         - id
-        - date
+        - createdAt
         - user
         - quiz
         - quizOwner
@@ -507,7 +507,7 @@ components:
       properties:
         id:
           $ref: '#/components/schemas/Id'
-        date:
+        createdAt:
           $ref: '#/components/schemas/DateTime'
         user:
           type: string
@@ -525,7 +525,7 @@ components:
             $ref: '#/components/schemas/FormQuestion'
       required:
         - id
-        - date
+        - createdAt
         - user
         - title
         - expiration

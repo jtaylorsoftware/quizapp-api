@@ -90,6 +90,8 @@ describe('/api/v2/quizzes', () => {
       const expectQuizIsFull = (quiz) => {
         expect(quiz).toHaveProperty('_id')
         expect(quiz).not.toHaveProperty('id')
+        expect(quiz).toHaveProperty('date')
+        expect(quiz).not.toHaveProperty('createdAt')
         expect(quiz).toHaveProperty('allowedUsers')
         expect(quiz).toHaveProperty('results')
         expect(quiz).toHaveProperty('questions')
@@ -111,6 +113,8 @@ describe('/api/v2/quizzes', () => {
       const expectQuizIsListing = (quiz) => {
         expect(quiz).toHaveProperty('_id')
         expect(quiz).not.toHaveProperty('id')
+        expect(quiz).toHaveProperty('date')
+        expect(quiz).not.toHaveProperty('createdAt')
         expect(quiz).toHaveProperty('resultsCount')
         expect(quiz).toHaveProperty('questionCount')
         expect(quiz).not.toHaveProperty('allowedUsers')
@@ -138,6 +142,8 @@ describe('/api/v2/quizzes', () => {
       const expectIsAnswerForm = (quiz) => {
         expect(quiz).toHaveProperty('_id')
         expect(quiz).not.toHaveProperty('id')
+        expect(quiz).toHaveProperty('date')
+        expect(quiz).not.toHaveProperty('createdAt')
         expect(quiz).not.toHaveProperty('allowedUsers')
         expect(quiz).not.toHaveProperty('showCorrectAnswers')
         expect(quiz).not.toHaveProperty('allowMultipleResponses')
