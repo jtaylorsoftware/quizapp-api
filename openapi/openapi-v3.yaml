@@ -1694,6 +1694,136 @@ paths:
                         value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags:
+        - quizzes
+        - results
+      summary: Submits answers to a quiz for grading.
+      description: A user may respond to a quiz once, unless it allows multiple responses.
+      security:
+        - BearerToken: []
+      parameters:
+        - schema:
+            $ref: '#/components/schemas/Id'
+          required: true
+          description: An opaque identifier for some object.
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitResultRequest'
+      responses:
+        '200':
+          description: The id of the created result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdResponse'
+        '400':
+          description:
+            Values in the request are invalid. There is one error per invalid
+            value; an error in an array item has its `index`.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: answers
+                    index: 0
+                    message: Multiple-choice choice must be a non-negative integer
+                    value: -1
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: The auth token is missing or invalid.
+        '403':
+          description: The quiz is private and the user is not one of its allowedUsers.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: You do not have permission to answer this quiz
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The quiz doesn't exist, or the path id is not a valid id.
+          content:
+            application/json:
+              examples:
+                missing:
+                  summary: The quiz doesn't exist
+                  value:
+                    errors:
+                      - field: null
+                        message: Quiz could not be found
+                        value: null
+                invalidId:
+                  summary: Not a valid id
+                  value:
+                    errors:
+                      - field: null
+                        message: Resource could not be found
+                        value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description:
+            The user has already responded to the quiz, and it allows only one
+            response.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: You already responded to this quiz.
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: The quiz has expired.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: Quiz has expired
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description:
+            The answers don't fit the quiz's questions. There is one error per
+            answer that doesn't fit, with its `index`.
+          content:
+            application/json:
+              examples:
+                count:
+                  summary: The number of answers differs from the questions
+                  value:
+                    errors:
+                      - field: answers
+                        message: Answers length must equal questions length. Expected 2.
+                        value: 1
+                        expected: 2
+                answers:
+                  summary: Answers don't match their questions
+                  value:
+                    errors:
+                      - field: answers
+                        index: 0
+                        message: Answer choice must be between 0 and 1
+                        value: 5
+                      - field: answers
+                        index: 1
+                        message: Answer type does not match Question type. Expected FillIn
+                        value: MultipleChoice
+                        expected: FillIn
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/quizzes/{id}/results/{userId}:
     get:
       tags:
@@ -1781,140 +1911,5 @@ paths:
                       - field: null
                         message: Resource could not be found
                         value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/results/:
-    post:
-      tags:
-        - results
-      summary: Submits answers to a quiz for grading.
-      description: A user may respond to a quiz once, unless it allows multiple responses.
-      security:
-        - BearerToken: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          description: The quiz's id.
-          name: quiz
-          in: query
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SubmitResultRequest'
-      responses:
-        '200':
-          description: The id of the created result.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/IdResponse'
-        '400':
-          description:
-            Values in the request are invalid. There is one error per invalid
-            value; an error in an array item has its `index`.
-          content:
-            application/json:
-              example:
-                errors:
-                  - field: answers
-                    index: 0
-                    message: Multiple-choice choice must be a non-negative integer
-                    value: -1
-                  - field: quiz
-                    message: Quiz id is required
-                    value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          description: The auth token is missing or invalid.
-        '403':
-          description: The quiz is private and the user is not one of its allowedUsers.
-          content:
-            application/json:
-              example:
-                errors:
-                  - field: null
-                    message: You do not have permission to answer this quiz
-                    value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description:
-            The quiz doesn't exist, or the `quiz` query parameter is not a
-            valid id.
-          content:
-            application/json:
-              examples:
-                missing:
-                  summary: The quiz doesn't exist
-                  value:
-                    errors:
-                      - field: null
-                        message: Quiz could not be found
-                        value: null
-                invalidId:
-                  summary: Not a valid id
-                  value:
-                    errors:
-                      - field: null
-                        message: Resource could not be found
-                        value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description:
-            The user has already responded to the quiz, and it allows only one
-            response.
-          content:
-            application/json:
-              example:
-                errors:
-                  - field: null
-                    message: You already responded to this quiz.
-                    value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '410':
-          description: The quiz has expired.
-          content:
-            application/json:
-              example:
-                errors:
-                  - field: null
-                    message: Quiz has expired
-                    value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '422':
-          description:
-            The answers don't fit the quiz's questions. There is one error per
-            answer that doesn't fit, with its `index`.
-          content:
-            application/json:
-              examples:
-                count:
-                  summary: The number of answers differs from the questions
-                  value:
-                    errors:
-                      - field: answers
-                        message: Answers length must equal questions length. Expected 2.
-                        value: 1
-                        expected: 2
-                answers:
-                  summary: Answers don't match their questions
-                  value:
-                    errors:
-                      - field: answers
-                        index: 0
-                        message: Answer choice must be between 0 and 1
-                        value: 5
-                      - field: answers
-                        index: 1
-                        message: Answer type does not match Question type. Expected FillIn
-                        value: MultipleChoice
-                        expected: FillIn
               schema:
                 $ref: '#/components/schemas/ErrorResponse'

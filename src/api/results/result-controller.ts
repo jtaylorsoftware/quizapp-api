@@ -8,7 +8,7 @@ import {
 import { Format, getFormat } from 'api/middleware/validation/format'
 import {
   getResultsQueryV2,
-  submitResultQuery,
+  submitResultQueryV2,
 } from 'api/middleware/validation/result'
 
 import { IdResponse, withIdV2 } from 'application/common/dto'
@@ -117,8 +117,13 @@ export default class ResultController {
    * quiz against the field `expiration`.
    */
   submitResultV2 = withErrorsV2(
-    (req: Request<{}, IdResponse, SubmitResultRequest>, res: Response) =>
-      this.submitResult(req, res),
+    async (
+      req: Request<{}, IdResponse, SubmitResultRequest>,
+      res: Response
+    ) => {
+      const { quiz: quizId } = submitResultQueryV2.parse(req.query)
+      return res.json(await this.respondToQuiz(quizId, req))
+    },
     { 400: [ExpiredError, ConflictError, DomainValidationError] },
     (err) =>
       err instanceof ExpiredError
@@ -130,21 +135,25 @@ export default class ResultController {
    * Posts a response to a quiz
    */
   submitResult = async (
-    req: Request<{}, IdResponse, SubmitResultRequest>,
+    req: Request<{ id: string }, IdResponse, SubmitResultRequest>,
     res: Response
   ) => {
+    return res.json(await this.respondToQuiz(req.params.id, req))
+  }
+
+  /** Grades and saves the request user's answers to a quiz. */
+  private async respondToQuiz(
+    quizId: string,
+    req: Request<object, IdResponse, SubmitResultRequest>
+  ): Promise<IdResponse> {
     const { id: userId } = req.user!
     const { answers } = req.body
-    const { quiz: quizId } = submitResultQuery.parse(req.query)
-
     const resultId = await this.resultService.createResult(
       answers,
       userId,
       quizId
     )
-
-    const body: IdResponse = { id: resultId }
-    return res.json(body)
+    return { id: resultId }
   }
 
   /**

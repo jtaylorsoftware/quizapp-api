@@ -28,7 +28,7 @@ import {
   getResultsQueryV2,
   submitResultBody,
   submitResultBodyV2,
-  submitResultQuery,
+  submitResultQueryV2,
 } from 'api/middleware/validation/result'
 import { pagedFormatQuery } from 'api/middleware/validation/paging'
 import { formatQuery } from 'api/middleware/validation/format'
@@ -159,8 +159,8 @@ export const ResultPage = schemaFor<
 
 // ---- Requests ----
 
-// The ids in the queries, described. Every query shares the same `quiz` and `user` schemas
-const quizId = openapi(submitResultQuery.shape.quiz, {
+// The ids in v2's queries, described. Both queries share the same `quiz` schema
+const quizId = openapi(submitResultQueryV2.shape.quiz, {
   param: { description: "The quiz's id." },
 })
 const userId = openapi(getResultsQueryV2.shape.user, {
@@ -194,8 +194,8 @@ export function registerResultPaths(
     value: null,
   }
 
-  // A negative choice, and no quiz id: v3 reports the answer's index, v2 one error for
-  // the whole answers field, with it as the value
+  // A negative choice: v3 reports the answer's index, v2 one error for the whole
+  // answers field, with it as the value. v2 also reports a missing quiz id
   const submitErrors = forVersion(version, {
     2: [
       {
@@ -212,7 +212,6 @@ export function registerResultPaths(
         message: 'Multiple-choice choice must be a non-negative integer',
         value: -1,
       },
-      quizError,
     ],
   })!
 
@@ -343,14 +342,24 @@ export function registerResultPaths(
 
   registry.registerPath({
     method: 'post',
-    path: versionPath(version, '/results/'),
-    tags: ['results'],
+    ...forVersion(version, {
+      2: {
+        path: versionPath(version, '/results/'),
+        tags: ['results'],
+      },
+      3: {
+        path: versionPath(version, '/quizzes/{id}/results'),
+        tags: ['quizzes', 'results'],
+      },
+    })!,
     summary: 'Submits answers to a quiz for grading.',
     description:
       'A user may respond to a quiz once, unless it allows multiple responses.',
     security: authenticated,
     request: {
-      query: submitResultQuery.extend({ quiz: quizId }),
+      ...(version < 3
+        ? { query: submitResultQueryV2.extend({ quiz: quizId }) }
+        : { params: idParams }),
       body: jsonBody(
         openapi(schemas.submit, 'SubmitResultRequest', {
           description: 'One answer per quiz question, in question order.',
@@ -367,7 +376,7 @@ export function registerResultPaths(
       ),
       404: notFound('quiz', 'Quiz could not be found', {
         version,
-        queryIds: ['quiz'],
+        pathId: version >= 3,
       }),
       ...forVersion<Record<number, ResponseConfig>>(version, {
         2: {
@@ -379,7 +388,6 @@ export function registerResultPaths(
         },
         3: {
           400: badRequest(version, {
-            queryIds: ['quiz'],
             example: submitErrors,
           }),
           409: errors(

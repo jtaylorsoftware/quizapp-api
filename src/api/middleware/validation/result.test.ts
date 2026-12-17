@@ -5,7 +5,7 @@ import {
   getResultsQueryV2,
   submitResultBody,
   submitResultBodyV2,
-  submitResultQuery,
+  submitResultQueryV2,
 } from './result'
 
 const fillInAnswer = (): FillInAnswer => ({ type: 'FillIn', answer: 'Answer' })
@@ -168,13 +168,13 @@ describe('result (answer) validators', () => {
 
   describe('result queries', () => {
     it('should require a quiz id', () => {
-      expect(schemaErrors(submitResultQuery, {})).toEqual([
+      expect(schemaErrors(submitResultQueryV2, {})).toEqual([
         { field: 'quiz', message: 'Quiz id is required', value: null },
       ])
     })
 
     it('should report a repeated quiz id', () => {
-      expect(schemaErrors(submitResultQuery, { quiz: ['a', 'b'] })).toEqual([
+      expect(schemaErrors(submitResultQueryV2, { quiz: ['a', 'b'] })).toEqual([
         {
           field: 'quiz',
           message: 'Quiz id must be a string',

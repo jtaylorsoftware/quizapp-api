@@ -286,18 +286,30 @@ describe('v3 results', () => {
     })
   })
 
-  describe('POST /', () => {
+  describe('POST /results', () => {
+    it('does not exist in v3', async () => {
+      const authRes = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: studentB.username, password: 'password' })
+      const quizId = teacherAQuizzes[0]._id!.toString()
+
+      await request(app)
+        .post(`/api/v3/results?quiz=${quizId}`)
+        .set('x-auth-token', authRes.body.token)
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
+        .expect(404)
+    })
+  })
+
+  describe('POST /quizzes/:id/results', () => {
     const username = studentB.username
     const password = 'password'
     let token = ''
 
-    const post = (quizId?: string, token?: string) => {
-      const url = `/api/v3/results${quizId != null ? '?quiz=' + quizId : ''}`
-
-      return request(app)
-        .post(url)
+    const post = (quizId: string, token?: string) =>
+      request(app)
+        .post(`/api/v3/quizzes/${quizId}/results`)
         .set('x-auth-token', token ?? '')
-    }
 
     beforeAll(async () => {
       let res = await request(app)
@@ -311,25 +323,18 @@ describe('v3 results', () => {
       await post('abc').send().expect(401)
     })
 
-    it('if no quiz id in request returns status 400', async () => {
-      await post(undefined, token)
+    it("if the quiz doesn't exist returns status 404", async () => {
+      const res = await post(new ObjectId().toString(), token)
         .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
-        .expect(400)
+        .expect(404)
+      expect(res.body.errors[0].message).toEqual('Quiz could not be found')
     })
 
-    it('if the quiz id is repeated returns status 400 and a quiz error', async () => {
-      const quizId = teacherAQuizzes[0]._id!.toString()
-      const res = await request(app)
-        .post(`/api/v3/results?quiz=${quizId}&quiz=${quizId}`)
-        .set('x-auth-token', token)
+    it('if the quiz id is not a valid id returns status 404', async () => {
+      const res = await post('abc', token)
         .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
-        .expect(400)
-      expect(res.body.errors).toEqual([
-        expect.objectContaining({
-          field: 'quiz',
-          message: 'Quiz id must be a string',
-        }),
-      ])
+        .expect(404)
+      expect(res.body.errors[0].message).toEqual('Resource could not be found')
     })
 
     it('if no answers are given returns status 400', async () => {

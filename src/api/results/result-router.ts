@@ -9,12 +9,15 @@ import { versioned } from 'api/common/versioning'
 import { pagedFormatQuery } from 'api/middleware/validation/paging'
 import { formatQuery } from 'api/middleware/validation/format'
 
-export default function resultRoutes(c: ResultController): Router {
+/**
+ * v2's `/results`. v3 moved these routes under `/quizzes/:id/results`, so auth
+ * is inside each chain: a v3 request gets 404, not 401.
+ */
+export function resultRoutesV2(c: ResultController): Router {
   const router = Router()
 
   // v2 only: gets a user's result, or all results for a quiz, as listings or full.
-  // Replaced by /quizzes/:id/results in v3, so auth is inside the chain: a v3
-  // request gets 404, not 401.
+  // Replaced by /quizzes/:id/results in v3.
   router.get(
     '/',
     versioned({
@@ -27,25 +30,19 @@ export default function resultRoutes(c: ResultController): Router {
     })
   )
 
-  // Posts a response to a quiz
+  // v2 only: posts a response to a quiz. Replaced by POST /quizzes/:id/results in v3
   router.post(
     '/',
-    authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
     versioned({
       2: [
+        authenticate({ allowedRoles: ALLOWED_ROLES_ANY }),
         validateRequest({
           body: schemas.submitResultBodyV2,
-          query: schemas.submitResultQuery,
+          query: schemas.submitResultQueryV2,
         }),
         c.submitResultV2,
       ],
-      3: [
-        validateRequest({
-          body: schemas.submitResultBody,
-          query: schemas.submitResultQuery,
-        }),
-        c.submitResult,
-      ],
+      3: null,
     })
   )
 
@@ -74,6 +71,18 @@ export function quizResultRoutes(c: ResultController): Router {
     '/:userId',
     versioned({
       3: [auth, validateRequest({ query: formatQuery }), c.getQuizResult],
+    })
+  )
+
+  // Posts a response to the quiz
+  router.post(
+    '/',
+    versioned({
+      3: [
+        auth,
+        validateRequest({ body: schemas.submitResultBody }),
+        c.submitResult,
+      ],
     })
   )
 

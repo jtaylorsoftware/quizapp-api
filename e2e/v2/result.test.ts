@@ -246,6 +246,10 @@ describe('/api/v2/results', () => {
     it('does not exist in v2', async () => {
       const quizId = teacherAQuizzes[0]._id!.toString()
       await request(app).get(`/api/v2/quizzes/${quizId}/results`).expect(404)
+      await request(app)
+        .post(`/api/v2/quizzes/${quizId}/results`)
+        .send({ answers: [{ type: 'MultipleChoice', choice: 0 }] })
+        .expect(404)
     })
   })
 

@@ -85,7 +85,7 @@ const checkQuiz = z.string({
 })
 const checkUser = z.string({ error: 'User id must be a string' }).optional()
 
-export const submitResultQuery = z.object({ quiz: checkQuiz })
+export const submitResultQueryV2 = z.object({ quiz: checkQuiz })
 
 export const getResultsQueryV2 = z.object({
   format: checkFormat,
