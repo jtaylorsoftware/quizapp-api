@@ -2,7 +2,7 @@ import { FillInAnswer, MultipleChoiceAnswer } from 'domain/results/answertypes'
 import { schemaErrors } from '@test-helpers/validation'
 
 import {
-  getResultsQuery,
+  getResultsQueryV2,
   submitResultBody,
   submitResultBodyV2,
   submitResultQuery,
@@ -185,7 +185,7 @@ describe('result (answer) validators', () => {
 
     it('should report a repeated user id', () => {
       expect(
-        schemaErrors(getResultsQuery, { quiz: 'a', user: ['b', 'c'] })
+        schemaErrors(getResultsQueryV2, { quiz: 'a', user: ['b', 'c'] })
       ).toEqual([
         {
           field: 'user',
@@ -195,12 +195,10 @@ describe('result (answer) validators', () => {
       ])
     })
 
-    it('should default the format and paging of a results query', () => {
-      expect(getResultsQuery.parse({ quiz: 'a' })).toEqual({
+    it('should default the format of a v2 results query', () => {
+      expect(getResultsQueryV2.parse({ quiz: 'a' })).toEqual({
         quiz: 'a',
         format: 'full',
-        page: 1,
-        limit: 20,
       })
     })
   })

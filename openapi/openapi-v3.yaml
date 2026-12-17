@@ -1598,41 +1598,22 @@ paths:
                     value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/results/:
+  /api/v3/quizzes/{id}/results:
     get:
       tags:
+        - quizzes
         - results
-      summary: Gets a quiz's results, or one user's result for a quiz.
-      description:
-        All results for a quiz need the signed-in user to own the quiz. One
-        user's result needs them to own the quiz or to have submitted the
-        result.
+      summary: Gets a page of a quiz's results.
+      description: The signed-in user must own the quiz.
       security:
         - BearerToken: []
       parameters:
         - schema:
-            type: string
-            enum:
-              - listing
-              - full
-            default: full
-          required: false
-          name: format
-          in: query
-        - schema:
-            type: string
+            $ref: '#/components/schemas/Id'
           required: true
-          description: The quiz's id.
-          name: quiz
-          in: query
-        - schema:
-            type: string
-          required: false
-          description:
-            The id of the user whose result to get. Without it, gets all of the
-            quiz's results.
-          name: user
-          in: query
+          description: An opaque identifier for some object.
+          name: id
+          in: path
         - schema:
             type: integer
             minimum: 1
@@ -1648,17 +1629,109 @@ paths:
           required: false
           name: limit
           in: query
+        - schema:
+            type: string
+            enum:
+              - listing
+              - full
+            default: full
+          required: false
+          name: format
+          in: query
       responses:
         '200':
-          description:
-            Without `user`, a page of the quiz's results (`page` and `limit`
-            apply). With `user`, that user's result.
+          description: A page of the quiz's results in the requested format.
           content:
             application/json:
               schema:
                 anyOf:
                   - $ref: '#/components/schemas/ResultPage'
                   - $ref: '#/components/schemas/ResultListingPage'
+        '400':
+          description:
+            Values in the request are invalid. There is one error per invalid
+            value; an error in an array item has its `index`.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: format
+                    message: 'Valid formats: listing, full'
+                    value: summary
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: The auth token is missing or invalid.
+        '403':
+          description: The user does not own the quiz.
+          content:
+            application/json:
+              example:
+                errors:
+                  - field: null
+                    message: You do not have permission to view these results
+                    value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The quiz doesn't exist, or the path id is not a valid id.
+          content:
+            application/json:
+              examples:
+                missing:
+                  summary: The quiz doesn't exist
+                  value:
+                    errors:
+                      - field: null
+                        message: Quiz could not be found
+                        value: null
+                invalidId:
+                  summary: Not a valid id
+                  value:
+                    errors:
+                      - field: null
+                        message: Resource could not be found
+                        value: null
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/quizzes/{id}/results/{userId}:
+    get:
+      tags:
+        - quizzes
+        - results
+      summary: Gets one user's result for a quiz.
+      description: The signed-in user must own the quiz or have submitted the result.
+      security:
+        - BearerToken: []
+      parameters:
+        - schema:
+            $ref: '#/components/schemas/Id'
+          required: true
+          description: An opaque identifier for some object.
+          name: id
+          in: path
+        - schema:
+            $ref: '#/components/schemas/Id'
+          required: true
+          description: The id of the user whose result to get.
+          name: userId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - listing
+              - full
+            default: full
+          required: false
+          name: format
+          in: query
+      responses:
+        '200':
+          description: The user's result in the requested format.
+          content:
+            application/json:
+              schema:
+                anyOf:
                   - $ref: '#/components/schemas/Result'
                   - $ref: '#/components/schemas/ResultListing'
         '400':
@@ -1669,53 +1742,33 @@ paths:
             application/json:
               example:
                 errors:
-                  - field: quiz
-                    message: Quiz id is required
-                    value: null
+                  - field: format
+                    message: 'Valid formats: listing, full'
+                    value: summary
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: The auth token is missing or invalid.
         '403':
-          description:
-            Without `user`, the user does not own the quiz. With `user`, the
-            user neither owns the quiz nor submitted the result.
+          description: The user neither owns the quiz nor submitted the result.
           content:
             application/json:
-              examples:
-                quiz:
-                  summary: Without `user`
-                  value:
-                    errors:
-                      - field: null
-                        message: You do not have permission to view these results
-                        value: null
-                result:
-                  summary: With `user`
-                  value:
-                    errors:
-                      - field: null
-                        message: You do not have permission to view this result
-                        value: null
+              example:
+                errors:
+                  - field: null
+                    message: You do not have permission to view this result
+                    value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description:
-            Without `user`, the quiz doesn't exist. With `user`, the user has
-            no result for the quiz, which includes a quiz that doesn't exist. Or
-            the `quiz` or `user` query parameter is not a valid id.
+            The user has no result for the quiz, which includes a quiz that
+            doesn't exist. Or a path id is not a valid id.
           content:
             application/json:
               examples:
-                quiz:
-                  summary: Without `user`
-                  value:
-                    errors:
-                      - field: null
-                        message: Quiz could not be found
-                        value: null
-                result:
-                  summary: With `user`
+                missing:
+                  summary: No result
                   value:
                     errors:
                       - field: null
@@ -1730,6 +1783,7 @@ paths:
                         value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/results/:
     post:
       tags:
         - results
@@ -1862,101 +1916,5 @@ paths:
                         message: Answer type does not match Question type. Expected FillIn
                         value: MultipleChoice
                         expected: FillIn
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/quizzes/{id}/results:
-    get:
-      tags:
-        - quizzes
-        - results
-      summary: Gets a page of a quiz's results.
-      description: The signed-in user must own the quiz.
-      security:
-        - BearerToken: []
-      parameters:
-        - schema:
-            $ref: '#/components/schemas/Id'
-          required: true
-          description: An opaque identifier for some object.
-          name: id
-          in: path
-        - schema:
-            type: integer
-            minimum: 1
-            default: 1
-          required: false
-          name: page
-          in: query
-        - schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-          required: false
-          name: limit
-          in: query
-        - schema:
-            type: string
-            enum:
-              - listing
-              - full
-            default: full
-          required: false
-          name: format
-          in: query
-      responses:
-        '200':
-          description: A page of the quiz's results in the requested format.
-          content:
-            application/json:
-              schema:
-                anyOf:
-                  - $ref: '#/components/schemas/ResultPage'
-                  - $ref: '#/components/schemas/ResultListingPage'
-        '400':
-          description:
-            Values in the request are invalid. There is one error per invalid
-            value; an error in an array item has its `index`.
-          content:
-            application/json:
-              example:
-                errors:
-                  - field: format
-                    message: 'Valid formats: listing, full'
-                    value: summary
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          description: The auth token is missing or invalid.
-        '403':
-          description: The user does not own the quiz.
-          content:
-            application/json:
-              example:
-                errors:
-                  - field: null
-                    message: You do not have permission to view these results
-                    value: null
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: The quiz doesn't exist, or the path id is not a valid id.
-          content:
-            application/json:
-              examples:
-                missing:
-                  summary: The quiz doesn't exist
-                  value:
-                    errors:
-                      - field: null
-                        message: Quiz could not be found
-                        value: null
-                invalidId:
-                  summary: Not a valid id
-                  value:
-                    errors:
-                      - field: null
-                        message: Resource could not be found
-                        value: null
               schema:
                 $ref: '#/components/schemas/ErrorResponse'

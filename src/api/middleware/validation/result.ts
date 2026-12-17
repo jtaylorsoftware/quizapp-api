@@ -7,7 +7,6 @@ import {
 } from 'api/middleware/validation/shared'
 import { QUESTION_TYPES } from 'api/middleware/validation/quiz'
 import { checkFormat } from 'api/middleware/validation/format'
-import { pagingQuery } from 'api/middleware/validation/paging'
 
 const TYPE_MESSAGE = `Answer type must be one of: ${QUESTION_TYPES.join(', ')}`
 
@@ -93,6 +92,3 @@ export const getResultsQueryV2 = z.object({
   quiz: checkQuiz,
   user: checkUser,
 })
-
-// Paging only applies without `user`, but is checked either way
-export const getResultsQuery = getResultsQueryV2.extend(pagingQuery.shape)

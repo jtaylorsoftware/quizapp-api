@@ -25,13 +25,13 @@ import {
   withIdV2,
 } from 'api/openapi/common'
 import {
-  getResultsQuery,
   getResultsQueryV2,
   submitResultBody,
   submitResultBodyV2,
   submitResultQuery,
 } from 'api/middleware/validation/result'
 import { pagedFormatQuery } from 'api/middleware/validation/paging'
+import { formatQuery } from 'api/middleware/validation/format'
 import { Page } from 'application/common/paging'
 import {
   GradedAnswerDto,
@@ -170,6 +170,13 @@ const userId = openapi(getResultsQueryV2.shape.user, {
   },
 })
 
+// The path of one user's result for a quiz
+const quizResultParams = idParams.extend({
+  userId: openapi(Id, {
+    param: { description: 'The id of the user whose result to get.' },
+  }),
+})
+
 // ---- Paths ----
 
 export function registerResultPaths(
@@ -177,20 +184,8 @@ export function registerResultPaths(
   version: number
 ) {
   const schemas = forVersion(version, {
-    2: {
-      query: getResultsQueryV2,
-      found: z.union([QuizResultsV2, ResultV2, ResultListingV2]),
-      foundDescription:
-        "Without `user`, all of the quiz's results in `results`. With `user`, that user's result.",
-      submit: submitResultBodyV2,
-    },
-    3: {
-      query: getResultsQuery,
-      found: z.union([ResultPage, Result, ResultListing]),
-      foundDescription:
-        "Without `user`, a page of the quiz's results (`page` and `limit` apply). With `user`, that user's result.",
-      submit: submitResultBody,
-    },
+    2: { submit: submitResultBodyV2 },
+    3: { submit: submitResultBody },
   })!
 
   const quizError = {
@@ -221,60 +216,64 @@ export function registerResultPaths(
     ],
   })!
 
-  registry.registerPath({
-    method: 'get',
-    path: versionPath(version, '/results/'),
-    tags: ['results'],
-    summary: "Gets a quiz's results, or one user's result for a quiz.",
-    description:
-      "All results for a quiz need the signed-in user to own the quiz. One user's result needs them to own the quiz or to have submitted the result.",
-    security: authenticated,
-    request: { query: schemas.query.extend({ quiz: quizId, user: userId }) },
-    responses: {
-      200: json(schemas.foundDescription, schemas.found),
-      400: badRequest(version, {
-        queryIds: ['quiz', 'user'],
-        example: [quizError],
-      }),
-      401: unauthorized,
-      403: errorCases(
-        'Without `user`, the user does not own the quiz. With `user`, the user neither owns the quiz nor submitted the result.',
-        {
-          quiz: {
-            summary: 'Without `user`',
-            errors: [
-              generalError('You do not have permission to view these results'),
-            ],
-          },
-          result: {
-            summary: 'With `user`',
-            errors: [
-              generalError('You do not have permission to view this result'),
-            ],
-          },
-        }
-      ),
-      404: errorCases(
-        `Without \`user\`, the quiz doesn't exist. With \`user\`, the user has no result for the quiz, which includes a quiz that doesn't exist.${version >= 3 ? ' Or the `quiz` or `user` query parameter is not a valid id.' : ''}`,
-        {
-          quiz: {
-            summary: 'Without `user`',
-            errors: [generalError('Quiz could not be found')],
-          },
-          result: {
-            summary: 'With `user`',
-            errors: [generalError('Result could not be found')],
-          },
-          ...(version >= 3 && {
-            invalidId: {
-              summary: 'Not a valid id',
-              errors: [invalidIdError],
+  // v2 only: replaced by the /quizzes/{id}/results paths in v3
+  if (version < 3) {
+    registry.registerPath({
+      method: 'get',
+      path: versionPath(version, '/results/'),
+      tags: ['results'],
+      summary: "Gets a quiz's results, or one user's result for a quiz.",
+      description:
+        "All results for a quiz need the signed-in user to own the quiz. One user's result needs them to own the quiz or to have submitted the result.",
+      security: authenticated,
+      request: {
+        query: getResultsQueryV2.extend({ quiz: quizId, user: userId }),
+      },
+      responses: {
+        200: json(
+          "Without `user`, all of the quiz's results in `results`. With `user`, that user's result.",
+          z.union([QuizResultsV2, ResultV2, ResultListingV2])
+        ),
+        400: badRequest(version, {
+          queryIds: ['quiz', 'user'],
+          example: [quizError],
+        }),
+        401: unauthorized,
+        403: errorCases(
+          'Without `user`, the user does not own the quiz. With `user`, the user neither owns the quiz nor submitted the result.',
+          {
+            quiz: {
+              summary: 'Without `user`',
+              errors: [
+                generalError(
+                  'You do not have permission to view these results'
+                ),
+              ],
             },
-          }),
-        }
-      ),
-    },
-  })
+            result: {
+              summary: 'With `user`',
+              errors: [
+                generalError('You do not have permission to view this result'),
+              ],
+            },
+          }
+        ),
+        404: errorCases(
+          `Without \`user\`, the quiz doesn't exist. With \`user\`, the user has no result for the quiz, which includes a quiz that doesn't exist.`,
+          {
+            quiz: {
+              summary: 'Without `user`',
+              errors: [generalError('Quiz could not be found')],
+            },
+            result: {
+              summary: 'With `user`',
+              errors: [generalError('Result could not be found')],
+            },
+          }
+        ),
+      },
+    })
+  }
 
   if (version >= 3) {
     registry.registerPath({
@@ -301,6 +300,43 @@ export function registerResultPaths(
           version,
           pathId: true,
         }),
+      },
+    })
+
+    registry.registerPath({
+      method: 'get',
+      path: versionPath(version, '/quizzes/{id}/results/{userId}'),
+      tags: ['quizzes', 'results'],
+      summary: "Gets one user's result for a quiz.",
+      description:
+        'The signed-in user must own the quiz or have submitted the result.',
+      security: authenticated,
+      request: { params: quizResultParams, query: formatQuery },
+      responses: {
+        200: json(
+          "The user's result in the requested format.",
+          z.union([Result, ResultListing])
+        ),
+        400: badRequest(version, { example: [formatError] }),
+        401: unauthorized,
+        403: forbidden(
+          'The user neither owns the quiz nor submitted the result.',
+          'You do not have permission to view this result',
+          { anyRole: true }
+        ),
+        404: errorCases(
+          "The user has no result for the quiz, which includes a quiz that doesn't exist. Or a path id is not a valid id.",
+          {
+            missing: {
+              summary: 'No result',
+              errors: [generalError('Result could not be found')],
+            },
+            invalidId: {
+              summary: 'Not a valid id',
+              errors: [invalidIdError],
+            },
+          }
+        ),
       },
     })
   }

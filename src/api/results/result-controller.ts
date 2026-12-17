@@ -5,8 +5,8 @@ import {
   getPageOptions,
   pagedFormatQuery,
 } from 'api/middleware/validation/paging'
+import { Format, getFormat } from 'api/middleware/validation/format'
 import {
-  getResultsQuery,
   getResultsQueryV2,
   submitResultQuery,
 } from 'api/middleware/validation/result'
@@ -65,75 +65,8 @@ export default class ResultController {
     }
 
     // User and quiz both specified, so return a single result for that user
-    let result: ResultResponse | ResultListingResponse | null
-    if (format === 'full') {
-      result = await this.resultQueries.findFullByUserAndQuiz(
-        queryUser,
-        quizId,
-        requestUser
-      )
-    } else {
-      result = await this.resultQueries.findListingByUserAndQuiz(
-        queryUser,
-        quizId,
-        requestUser
-      )
-    }
-    ResultController.assertCanView(result, requestUser)
-
+    const result = await this.findResult(quizId, queryUser, requestUser, format)
     return res.json(withIdV2(result))
-  }
-
-  /**
-   * Gets a user's or all results for a quiz as listings or full
-   */
-  getResults = async (req: Request, res: Response) => {
-    const { id: userId } = req.user!
-    const {
-      format,
-      user: queryUser,
-      quiz: quizId,
-    } = getResultsQuery.parse(req.query)
-    const requestUser = userId
-
-    if (!queryUser) {
-      // No user specified in query, so return a page of all results for quiz if user owns quiz
-      const pageOptions = getPageOptions(req)
-      let page: Page<ResultResponse> | Page<ResultListingResponse> // must be list of same type
-      if (format === 'full') {
-        page = await this.resultService.getAllFullResultsForQuiz(
-          quizId,
-          requestUser,
-          pageOptions
-        )
-      } else {
-        page = await this.resultService.getAllResultListingForQuiz(
-          quizId,
-          requestUser,
-          pageOptions
-        )
-      }
-      return res.json(page)
-    }
-
-    // User and quiz both specified, so return a single result for that user
-    let result: ResultResponse | ResultListingResponse | null
-    if (format === 'full') {
-      result = await this.resultQueries.findFullByUserAndQuiz(
-        queryUser,
-        quizId,
-        requestUser
-      )
-    } else {
-      result = await this.resultQueries.findListingByUserAndQuiz(
-        queryUser,
-        quizId,
-        requestUser
-      )
-    }
-    ResultController.assertCanView(result, requestUser)
-
-    return res.json(result)
   }
 
   /**
@@ -160,6 +93,22 @@ export default class ResultController {
       )
     }
     return res.json(page)
+  }
+
+  /**
+   * Gets one user's result for a quiz as listing or full, if the request user
+   * submitted it or owns the quiz
+   */
+  getQuizResult = async (
+    req: Request<{ id: string; userId: string }>,
+    res: Response
+  ) => {
+    const { id: requestUser } = req.user!
+    const { id: quizId, userId } = req.params
+    const format = getFormat(req)
+
+    const result = await this.findResult(quizId, userId, requestUser, format)
+    return res.json(result)
   }
 
   /**
@@ -196,6 +145,35 @@ export default class ResultController {
 
     const body: IdResponse = { id: resultId }
     return res.json(body)
+  }
+
+  /**
+   * Finds `userId`'s result for a quiz in `format`, if the request user may see it.
+   *
+   * @throws NotFoundError If the user has no result for the quiz.
+   * @throws PermissionError If `requestUserId` neither submitted the result
+   *   nor owns its quiz.
+   */
+  private async findResult(
+    quizId: string,
+    userId: string,
+    requestUserId: string,
+    format: Format
+  ): Promise<ResultResponse | ResultListingResponse> {
+    const result =
+      format === 'full'
+        ? await this.resultQueries.findFullByUserAndQuiz(
+            userId,
+            quizId,
+            requestUserId
+          )
+        : await this.resultQueries.findListingByUserAndQuiz(
+            userId,
+            quizId,
+            requestUserId
+          )
+    ResultController.assertCanView(result, requestUserId)
+    return result
   }
 
   /**

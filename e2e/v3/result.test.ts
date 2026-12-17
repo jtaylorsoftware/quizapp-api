@@ -17,7 +17,7 @@ import {
   teacherAQuizzes,
 } from '../data'
 
-describe('/api/v3/results', () => {
+describe('v3 results', () => {
   let dbClient: mongo.MongoClient
   let app: express.Express
 
@@ -38,156 +38,134 @@ describe('/api/v3/results', () => {
     await dbClient.close()
   })
 
-  describe('GET /', () => {
-    const username = teacherA.username
+  describe('GET /results', () => {
+    it('does not exist in v3', async () => {
+      const authRes = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: teacherA.username, password: 'password' })
+      const quizId = teacherAQuizzes[0]._id!.toString()
+
+      await request(app)
+        .get(`/api/v3/results?quiz=${quizId}`)
+        .set('x-auth-token', authRes.body.token)
+        .expect(404)
+    })
+  })
+
+  describe('GET /quizzes/:id/results/:userId', () => {
     const password = 'password'
     let token = ''
+    let studentBToken = ''
     let quizIds: string[] = []
+    const studentAId = users.studentA._id!.toString()
+    const studentBId = users.studentB._id!.toString()
 
     const get = (
-      quizId?: string,
-      userId?: string,
+      quizId: string,
+      userId: string,
       token?: string,
       format?: string
-    ) => {
-      const url = `/api/v3/results${quizId != null ? '?quiz=' + quizId : ''}${
-        userId != null ? `&user=${userId}` : ''
-      }${format != null ? `&format=${format}` : ''}`
-
-      return request(app)
-        .get(url)
+    ) =>
+      request(app)
+        .get(
+          `/api/v3/quizzes/${quizId}/results/${userId}${
+            format != null ? `?format=${format}` : ''
+          }`
+        )
         .set('x-auth-token', token ?? '')
-    }
 
     beforeAll(async () => {
-      // Set up the test harness by authenticating as the teacher user
-      // and saving their token, so requests are made as the teacher by default.
+      // Requests are made as the teacher who owns the quizzes by default
       let res = await request(app)
         .post('/api/v3/users/auth')
-        .send({ username, password })
+        .send({ username: teacherA.username, password })
       ;({ token } = res.body)
+
+      res = await request(app)
+        .post('/api/v3/users/auth')
+        .send({ username: studentB.username, password })
+      studentBToken = res.body.token
 
       quizIds = teacherAQuizzes.map((quiz) => quiz._id!.toString())
     })
 
     it('if no auth token in request returns status 401', async () => {
-      await get('abc', '123').expect(401)
+      await get(quizIds[0], studentAId).expect(401)
     })
 
-    it('if no quiz id in request returns status 400', async () => {
-      await get(undefined, undefined, token).expect(400)
-    })
-
-    it('if the quiz id is repeated returns status 400 and a quiz error', async () => {
-      const res = await request(app)
-        .get(`/api/v3/results?quiz=${quizIds[0]}&quiz=${quizIds[0]}`)
-        .set('x-auth-token', token)
-        .expect(400)
-      expect(res.body.errors).toEqual([
-        expect.objectContaining({
-          field: 'quiz',
-          message: 'Quiz id must be a string',
-        }),
-      ])
-    })
-
-    it('if userId is in the query, returns just the result for the user', async () => {
-      // @ts-ignore
-      let res = await get(
-        quizIds[0],
-        users.studentA._id!.toString(),
-        token
-      ).expect(200)
-      expect(res.body.user).toEqual(users.studentA._id!.toString())
+    it('returns the result to the quiz owner', async () => {
+      const res = await get(quizIds[0], studentAId, token).expect(200)
+      expect(res.body.user).toEqual(studentAId)
       expect(res.body).toHaveProperty('id')
       expect(res.body).not.toHaveProperty('_id')
     })
 
-    it('if userId is in the query, returns status 200 to the user who submitted the result', async () => {
-      const res = await request(app)
-        .post('/api/v3/users/auth')
-        .send({ username: studentB.username, password })
-      const studentBId = users.studentB._id!.toString()
-
-      const result = await get(quizIds[1], studentBId, res.body.token).expect(
-        200
-      )
-      expect(result.body.user).toEqual(studentBId)
+    it('returns the result to the user who submitted it', async () => {
+      const res = await get(quizIds[1], studentBId, studentBToken).expect(200)
+      expect(res.body.user).toEqual(studentBId)
     })
 
-    it('if userId is in the query and the user has no result for the quiz, returns status 404', async () => {
+    it('if the user has no result for the quiz returns status 404', async () => {
       // studentB's only result is for the second quiz
+      const res = await get(quizIds[0], studentBId, token).expect(404)
+      expect(res.body.errors[0].message).toEqual('Result could not be found')
+    })
+
+    it("if the quiz doesn't exist returns status 404", async () => {
       const res = await get(
-        quizIds[0],
-        users.studentB._id!.toString(),
+        new ObjectId().toString(),
+        studentAId,
         token
       ).expect(404)
       expect(res.body.errors[0].message).toEqual('Result could not be found')
     })
 
-    it('if userId is in the query and the request user neither submitted the result nor owns the quiz, returns status 403', async () => {
-      const res = await request(app)
-        .post('/api/v3/users/auth')
-        .send({ username: studentB.username, password })
+    it('if either path id is not a valid id returns status 404', async () => {
+      let res = await get('abc', studentAId, token).expect(404)
+      expect(res.body.errors[0].message).toEqual('Resource could not be found')
 
-      const result = await get(
-        quizIds[0],
-        users.studentA._id!.toString(),
-        res.body.token
-      ).expect(403)
-      expect(result.body.errors[0].message).toEqual(
+      res = await get(quizIds[0], 'abc', token).expect(404)
+      expect(res.body.errors[0].message).toEqual('Resource could not be found')
+    })
+
+    it('if the format is invalid returns status 400 and a format error', async () => {
+      const res = await get(quizIds[0], studentAId, token, 'summary').expect(
+        400
+      )
+      expect(res.body.errors[0].field).toEqual('format')
+    })
+
+    it('if the request user neither submitted the result nor owns the quiz returns status 403', async () => {
+      const res = await get(quizIds[0], studentAId, studentBToken).expect(403)
+      expect(res.body.errors[0].message).toEqual(
         'You do not have permission to view this result'
       )
     })
 
-    it('returns results without answers or scores if user does not own quiz, format=full, quiz results not published', async () => {
-      // Get the token for a different user that doesn't own the quiz
-      let authRes = await request(app)
-        .post('/api/v3/users/auth')
-        .send({ username: studentB.username, password })
-      let { token: testToken } = authRes.body
-
-      const studentId = users.studentB._id!.toString()
-
-      // quizIds[1] has publishResults set to false
-      let resultRes = await get(
-        quizIds[1],
-        studentId,
-        testToken,
-        'full'
-      ).expect(200)
-
-      // A single result should be returned since userId is in query, so results should not be an array
-      expect(resultRes.body.items).not.toBeDefined()
-
-      const result = resultRes.body
-      expect(result).not.toHaveProperty('answers')
-      expect(result).not.toHaveProperty('score')
+    it('returns the full result by default or if format=full', async () => {
+      for (const format of [undefined, 'full']) {
+        const res = await get(quizIds[0], studentAId, token, format).expect(200)
+        expect(res.body).toHaveProperty('answers')
+        expect(res.body).toHaveProperty('score')
+      }
     })
 
-    it('returns results without answers or scores if user does not own quiz, format=listing, quiz results not published', async () => {
-      // Get the token for a different user that doesn't own the quiz
-      let authRes = await request(app)
-        .post('/api/v3/users/auth')
-        .send({ username: studentB.username, password })
-      let { token: testToken } = authRes.body
+    it('returns a listing if format=listing', async () => {
+      const res = await get(quizIds[0], studentAId, token, 'listing').expect(
+        200
+      )
+      expect(res.body).not.toHaveProperty('answers')
+      expect(res.body).toHaveProperty('score')
+    })
 
-      const studentId = users.studentB._id!.toString()
-
+    it('leaves out answers and score for the submitter if the quiz results are not published', async () => {
       // quizIds[1] has publishResults set to false
-      let resultRes = await get(
-        quizIds[1],
-        studentId,
-        testToken,
-        'listing'
-      ).expect(200)
-
-      // A single result should be returned since userId is in query, so results should not be an array
-      expect(resultRes.body.items).not.toBeDefined()
-
-      const result = resultRes.body
-      expect(result).not.toHaveProperty('answers')
-      expect(result).not.toHaveProperty('score')
+      for (const format of ['full', 'listing']) {
+        const res = await get(quizIds[1], studentBId, studentBToken, format)
+        expect(res.status).toEqual(200)
+        expect(res.body).not.toHaveProperty('answers')
+        expect(res.body).not.toHaveProperty('score')
+      }
     })
   })
 
