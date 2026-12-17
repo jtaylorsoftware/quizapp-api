@@ -16,7 +16,7 @@ import {
   json,
   jsonBody,
   notFound,
-  ObjectId,
+  Id,
   schemaFor,
   unauthorized,
   versionPath,
@@ -110,9 +110,9 @@ const FormQuestion = schemaFor<FormQuestionDto>()(
 export const QuizListing = schemaFor<QuizListingResponse>()(
   z
     .object({
-      id: ObjectId,
+      id: Id,
       date: DateTime,
-      user: ObjectId.openapi({ description: 'The id of the quiz owner.' }),
+      user: Id.openapi({ description: 'The id of the quiz owner.' }),
       title: z.string(),
       expiration: DateTime,
       isPublic: z.boolean().openapi({
@@ -155,7 +155,7 @@ export const QuizListingV2 = schemaFor<QuizListingResponseV2>()(
 export const QuizV2 = schemaFor<QuizResponseV2>()(
   withIdV2(Quiz)
     .extend({
-      results: z.array(ObjectId).openapi({
+      results: z.array(Id).openapi({
         description: 'Ids of the results submitted for the quiz, oldest first.',
       }),
     })
@@ -165,7 +165,7 @@ export const QuizV2 = schemaFor<QuizResponseV2>()(
 const QuizForm = schemaFor<QuizFormResponse>()(
   z
     .object({
-      id: ObjectId,
+      id: Id,
       date: DateTime,
       user: z.string().openapi({ description: 'The username of the owner.' }),
       title: z.string(),

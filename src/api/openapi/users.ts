@@ -17,7 +17,7 @@ import {
   limitError,
   invalidPathId,
   notFound,
-  ObjectId,
+  Id,
   pageOf,
   schemaFor,
   TokenResponse,
@@ -71,7 +71,7 @@ const Role = schemaFor<UserRole>()(
 const UserProfile = schemaFor<UserProfileResponse>()(
   z
     .object({
-      id: ObjectId,
+      id: Id,
       date: DateTime,
       username: z.string(),
       email: z.string(),
@@ -83,10 +83,10 @@ const UserProfile = schemaFor<UserProfileResponse>()(
 const UserProfileV2 = schemaFor<UserProfileResponseV2>()(
   withIdV2(UserProfile)
     .extend({
-      quizzes: z.array(ObjectId).openapi({
+      quizzes: z.array(Id).openapi({
         description: 'Ids of the quizzes the user created, oldest first.',
       }),
-      results: z.array(ObjectId).openapi({
+      results: z.array(Id).openapi({
         description: 'Ids of the results the user submitted, oldest first.',
       }),
     })
@@ -95,14 +95,14 @@ const UserProfileV2 = schemaFor<UserProfileResponseV2>()(
 
 const User = schemaFor<PublicUserResponse>()(
   z
-    .object({ id: ObjectId, username: z.string(), role: Role })
+    .object({ id: Id, username: z.string(), role: Role })
     .openapi('User', { description: "Any user's public data." })
 )
 
 const UserV2 = schemaFor<PublicUserResponseV2>()(
   withIdV2(User)
     .extend({
-      quizzes: z.array(ObjectId).openapi({
+      quizzes: z.array(Id).openapi({
         description: 'Ids of the quizzes the user created, oldest first.',
       }),
     })

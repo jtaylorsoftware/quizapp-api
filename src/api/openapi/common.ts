@@ -54,9 +54,9 @@ export function schemaFor<T>() {
 
 // ---- Shared schemas ----
 
-export const ObjectId = z
+export const Id = z
   .string()
-  .openapi('ObjectId', { description: 'A unique identifier for some object.' })
+  .openapi('Id', { description: 'An opaque identifier for some object.' })
 
 export const DateTime = z.iso.datetime().openapi('DateTime', {
   description: 'An ISO-8601 date and time in UTC.',
@@ -92,7 +92,7 @@ export const ErrorResponse = z
   .openapi('ErrorResponse')
 
 export const IdResponse = z
-  .object({ id: ObjectId })
+  .object({ id: Id })
   .openapi('IdResponse', { description: 'The id of a created resource.' })
 
 export const TokenResponse = z
@@ -121,7 +121,7 @@ export const withIdV2 = <Shape extends { id: z.ZodType }>(
   schema: z.ZodObject<Shape>
 ) => {
   const { id: _id, ...rest } = schema.shape
-  return z.object({ _id: ObjectId, ...(rest as Omit<Shape, 'id'>) })
+  return z.object({ _id: Id, ...(rest as Omit<Shape, 'id'>) })
 }
 
 // ---- Request parts ----
@@ -129,7 +129,7 @@ export const withIdV2 = <Shape extends { id: z.ZodType }>(
 export const BEARER_TOKEN = 'BearerToken'
 export const authenticated = [{ [BEARER_TOKEN]: [] }]
 
-export const idParams = z.object({ id: ObjectId })
+export const idParams = z.object({ id: Id })
 
 export const jsonBody = (schema: z.ZodType) => ({
   required: true,

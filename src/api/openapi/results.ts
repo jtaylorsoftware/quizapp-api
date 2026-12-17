@@ -15,7 +15,7 @@ import {
   json,
   jsonBody,
   notFound,
-  ObjectId,
+  Id,
   pageOf,
   schemaFor,
   unauthorized,
@@ -85,13 +85,13 @@ const GradedAnswer = schemaFor<GradedAnswerDto>()(
 export const ResultListing = schemaFor<ResultListingResponse>()(
   z
     .object({
-      id: ObjectId,
+      id: Id,
       date: DateTime,
-      user: ObjectId.openapi({
+      user: Id.openapi({
         description: 'The id of the user who submitted the result.',
       }),
-      quiz: ObjectId.openapi({ description: 'The id of the quiz.' }),
-      quizOwner: ObjectId.openapi({
+      quiz: Id.openapi({ description: 'The id of the quiz.' }),
+      quizOwner: Id.openapi({
         description: 'The id of the quiz owner.',
       }),
       score: z.number().optional().openapi({

@@ -99,7 +99,7 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         date:
           $ref: '#/components/schemas/DateTime'
         username:
@@ -111,12 +111,12 @@ components:
         quizzes:
           type: array
           items:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           description: Ids of the quizzes the user created, oldest first.
         results:
           type: array
           items:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           description: Ids of the results the user submitted, oldest first.
       required:
         - _id
@@ -127,9 +127,9 @@ components:
         - quizzes
         - results
       description: The signed-in user's own data.
-    ObjectId:
+    Id:
       type: string
-      description: A unique identifier for some object.
+      description: An opaque identifier for some object.
     DateTime:
       type: string
       format: date-time
@@ -144,12 +144,12 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         date:
           $ref: '#/components/schemas/DateTime'
         user:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the quiz owner.
         title:
           type: string
@@ -184,7 +184,7 @@ components:
         results:
           type: array
           items:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           description: Ids of the results submitted for the quiz, oldest first.
       required:
         - _id
@@ -264,12 +264,12 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         date:
           $ref: '#/components/schemas/DateTime'
         user:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the quiz owner.
         title:
           type: string
@@ -309,20 +309,20 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         date:
           $ref: '#/components/schemas/DateTime'
         user:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the user who submitted the result.
         quiz:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the quiz.
         quizOwner:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the quiz owner.
         score:
           type: number
@@ -410,20 +410,20 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         date:
           $ref: '#/components/schemas/DateTime'
         user:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the user who submitted the result.
         quiz:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the quiz.
         quizOwner:
           allOf:
-            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/Id'
             - description: The id of the quiz owner.
         score:
           type: number
@@ -469,7 +469,7 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         username:
           type: string
         role:
@@ -477,7 +477,7 @@ components:
         quizzes:
           type: array
           items:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           description: Ids of the quizzes the user created, oldest first.
       required:
         - _id
@@ -489,7 +489,7 @@ components:
       type: object
       properties:
         _id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
         date:
           $ref: '#/components/schemas/DateTime'
         user:
@@ -571,7 +571,7 @@ components:
       type: object
       properties:
         id:
-          $ref: '#/components/schemas/ObjectId'
+          $ref: '#/components/schemas/Id'
       required:
         - id
       description: The id of a created resource.
@@ -1085,9 +1085,9 @@ paths:
         - BearerToken: []
       parameters:
         - schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           required: true
-          description: A unique identifier for some object.
+          description: An opaque identifier for some object.
           name: id
           in: path
       responses:
@@ -1112,9 +1112,9 @@ paths:
         - BearerToken: []
       parameters:
         - schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           required: true
-          description: A unique identifier for some object.
+          description: An opaque identifier for some object.
           name: id
           in: path
         - schema:
@@ -1174,9 +1174,9 @@ paths:
         - BearerToken: []
       parameters:
         - schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           required: true
-          description: A unique identifier for some object.
+          description: An opaque identifier for some object.
           name: id
           in: path
       responses:
@@ -1219,9 +1219,9 @@ paths:
         - BearerToken: []
       parameters:
         - schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           required: true
-          description: A unique identifier for some object.
+          description: An opaque identifier for some object.
           name: id
           in: path
       responses:
@@ -1319,9 +1319,9 @@ paths:
         - BearerToken: []
       parameters:
         - schema:
-            $ref: '#/components/schemas/ObjectId'
+            $ref: '#/components/schemas/Id'
           required: true
-          description: A unique identifier for some object.
+          description: An opaque identifier for some object.
           name: id
           in: path
       requestBody:
