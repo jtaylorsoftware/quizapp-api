@@ -15,8 +15,9 @@ export function apiVersion(version: number): RequestHandler {
  * Picks a middleware chain by API version. Keys are the version that
  * introduced each chain; a request runs the chain with the highest version
  * that is not above its own, so a chain keeps serving later versions until a
- * newer one replaces it. If no chain applies, the request continues to the
- * next matching route (usually a 404).
+ * newer one replaces it. A `null` chain removes the endpoint from its version
+ * on. If no chain applies, the request continues to the next matching route
+ * (usually a 404).
  *
  * Naming: unsuffixed handlers and DTOs are current. A `V<n>` suffix marks a
  * legacy one kept only for version n and older. When a new version breaks an
@@ -25,12 +26,15 @@ export function apiVersion(version: number): RequestHandler {
  */
 export function versioned(
   // Handlers may declare their own route params, body and query types
-  chains: Record<number, RequestHandler<any, any, any, any>[]>
+  chains: Record<number, RequestHandler<any, any, any, any>[] | null>
 ): RequestHandler {
   const routers = Object.entries(chains)
     .map(([version, chain]) => {
-      const router = Router({ mergeParams: true })
-      router.use(...chain)
+      let router: Router | null = null
+      if (chain != null) {
+        router = Router({ mergeParams: true })
+        router.use(...chain)
+      }
       return { version: Number(version), router }
     })
     .sort((a, b) => b.version - a.version)
@@ -41,7 +45,7 @@ export function versioned(
       requested == null
         ? undefined
         : routers.find(({ version }) => version <= requested)
-    if (match == null) {
+    if (match?.router == null) {
       return next()
     }
     return match.router(req, res, next)

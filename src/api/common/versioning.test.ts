@@ -44,6 +44,13 @@ describe('versioned', () => {
     await request(app).get('/v2/thing/1').expect(404, 'not found')
   })
 
+  it('continues to the next route from a version whose chain is null', async () => {
+    const app = appFor(versioned({ 2: [reply('two')], 3: null }))
+    await request(app).get('/v2/thing/1').expect(200, 'two')
+    await request(app).get('/v3/thing/1').expect(404, 'not found')
+    await request(app).get('/v4/thing/1').expect(404, 'not found')
+  })
+
   it('runs every middleware in the chain and keeps route params', async () => {
     const tag: RequestHandler = (req, _res, next) => {
       req.headers['x-tag'] = 'tagged'

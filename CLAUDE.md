@@ -89,7 +89,7 @@ Imports are bare paths rooted at `src`, e.g. `import QuizService from 'applicati
 
 ### API versioning
 
-- `versioned({ 2: [...], 3: [...] })` (`api/common/versioning.ts`) picks a handler chain by API version. Each chain also serves later versions until a newer key replaces it.
+- `versioned({ 2: [...], 3: [...] })` (`api/common/versioning.ts`) picks a handler chain by API version. Each chain also serves later versions until a newer key replaces it; a `null` chain (`3: null`) removes the endpoint from that version on.
 - Unsuffixed handlers and DTOs are current. A `V<n>` suffix (`getQuizV2`, `QuizResponseV2`) marks a legacy one serving version n and earlier.
 - When a change breaks an endpoint: rename its current handler/DTO to `V<last version it served>`, give the new behavior the unsuffixed name, and add e2e tests under `e2e/v<n>/`.
 - Response DTOs use `id`. v2 handlers convert them with `withIdV2` (`application/common/dto.ts`) so v2 responses keep `_id`.
